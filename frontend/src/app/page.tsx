@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { auth, signIn, signOut } from "@/auth";
 import { Icon } from "@/components/icon";
+import { getIdentityAccessSummary } from "@/lib/identity-access-presentation.mjs";
 import { loadCurrentPrincipal, type IdentityLookup } from "@/lib/identity-api";
 import { navigation } from "@/lib/navigation.mjs";
 import { getToken } from "next-auth/jwt";
@@ -111,6 +112,7 @@ export default async function Home() {
     ? await loadCurrentPrincipal(token.accessToken)
     : { status: "unauthorized" };
   const identityPresentation = getIdentityPresentation(identity);
+  const accessSummary = getIdentityAccessSummary(identity);
   const displayName = session.user?.name ?? session.user?.email ?? "Người dùng";
 
   return (
@@ -225,6 +227,78 @@ export default async function Home() {
               <span className="notice-badge">{identityPresentation.badge}</span>
             )}
           </div>
+
+          <section className="panel identity-profile-panel" aria-labelledby="identity-profile-title">
+            <div className="panel-heading">
+              <div>
+                <p className="eyebrow">IDENTITY</p>
+                <h2 id="identity-profile-title">Hồ sơ truy cập</h2>
+              </div>
+              <span
+                className={`identity-profile-status ${accessSummary ? "status-success" : identityPresentation.className}`}
+              >
+                {accessSummary ? "Đã xác thực" : identityPresentation.serviceLabel}
+              </span>
+            </div>
+            {accessSummary ? (
+              <>
+                <dl className="identity-profile-details">
+                  <div>
+                    <dt>ID người dùng nội bộ</dt>
+                    <dd>
+                      <code>{accessSummary.userId}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Party liên kết</dt>
+                    <dd>
+                      {accessSummary.partyId ? (
+                        <code>{accessSummary.partyId}</code>
+                      ) : (
+                        <span className="identity-empty-value">Chưa liên kết Party</span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                {!accessSummary.partyId ? (
+                  <p className="identity-profile-note">
+                    Quyền khách hàng trong scope SELF cần Party liên kết. Một số hồ sơ nhân viên có
+                    thể không cần Party.
+                  </p>
+                ) : null}
+                <div className="identity-grants">
+                  <div className="identity-grants-heading">
+                    <h3>Quyền do Identity trả về</h3>
+                    <span>{accessSummary.grants.length}</span>
+                  </div>
+                  {accessSummary.grantStatus === "none" ? (
+                    <p className="identity-empty-state">
+                      Identity chưa trả về quyền nghiệp vụ nào cho hồ sơ này.
+                    </p>
+                  ) : (
+                    <ul className="identity-grant-list">
+                      {accessSummary.grants.map((grant) => (
+                        <li key={`${grant.permission}:${grant.scopeType}:${grant.scopeId ?? ""}`}>
+                          <strong>{grant.permission}</strong>
+                          <span>
+                            {grant.scopeType} · {grant.scopeId ?? "Chưa có mã scope"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="identity-profile-note">
+                    Đây là quyền từ Identity; các dịch vụ nghiệp vụ vẫn tự kiểm tra quyền trên tài
+                    nguyên của mình.
+                  </p>
+                </div>
+              </>
+            ) : (
+              <p className="identity-empty-state" role="status">
+                {identityPresentation.message}
+              </p>
+            )}
+          </section>
 
           <section className="summary-grid" aria-label="Tóm tắt vận hành">
             {summaries.map((summary) => (

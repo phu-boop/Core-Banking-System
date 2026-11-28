@@ -846,8 +846,8 @@
     "semantic_hash": ""
   },
   "docs/plan/phase/Phase-2-Identity-Party-Corporate-Branch.md": {
-    "mtime": 1795269868.9137468,
-    "seen": 1795270576.2568822,
+    "mtime": 1795755984.2906132,
+    "seen": 1795843018.7734601,
     "ast_hash": "c63b9cb0c5e988fcaaeb051e8e5f12e8",
     "semantic_hash": ""
   },
@@ -2328,9 +2328,9 @@
     "semantic_hash": ""
   },
   "services/identity-service/src/main/resources/application-local.yml": {
-    "mtime": 1795420675.87949,
-    "seen": 1795420713.1127067,
-    "ast_hash": "2cc15ea883bbcc0af8fc47b5699c0f21",
+    "mtime": 1795663666.055339,
+    "seen": 1795843018.7630997,
+    "ast_hash": "b647067a14d7b057a619fa0ff514fba0",
     "semantic_hash": ""
   },
   "services/identity-service/src/main/resources/application-production.yml": {
@@ -2442,9 +2442,9 @@
     "semantic_hash": ""
   },
   "frontend/src/app/page.tsx": {
-    "mtime": 1795496697.891074,
-    "seen": 1795496760.5147948,
-    "ast_hash": "a88aea0c073686520eb04525aca35e45",
+    "mtime": 1795842548.6223257,
+    "seen": 1795843018.7542992,
+    "ast_hash": "868db57fd12f4735c94de2a51aedef60",
     "semantic_hash": ""
   },
   "frontend/src/components/icon.tsx": {
@@ -2649,6 +2649,36 @@
     "mtime": 1795662652.5674965,
     "seen": 1795662703.9211807,
     "ast_hash": "ee59c57e3bdebcb8f059fb5305e855b7",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/identity-access-presentation.d.mts": {
+    "mtime": 1795842548.5743256,
+    "seen": 1795843018.7543771,
+    "ast_hash": "18d7bf833f3ab5ed94cb58f19b7b150a",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/identity-access-presentation.mjs": {
+    "mtime": 1795842548.5463254,
+    "seen": 1795843018.7543871,
+    "ast_hash": "e81d9dbf7009596b655d1032ff023d0b",
+    "semantic_hash": ""
+  },
+  "frontend/test/identity-access-presentation.test.mjs": {
+    "mtime": 1795842548.6023254,
+    "seen": 1795843018.7547476,
+    "ast_hash": "a6ee3d0009829bcf196787d715b4c78f",
+    "semantic_hash": ""
+  },
+  "services/identity-service/.vscode/launch.json": {
+    "mtime": 1795754300.903124,
+    "seen": 1795843018.7621446,
+    "ast_hash": "c2cd6be00a47f4a8e2d0aa72e5cd48a2",
+    "semantic_hash": ""
+  },
+  "docs/plan/USER-MANAGEMENT-UI-PLAN.md": {
+    "mtime": 1795842548.7023258,
+    "seen": 1795843018.7733562,
+    "ast_hash": "661fb01f56a3e2d5ecc116bae6ba1bc7",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
