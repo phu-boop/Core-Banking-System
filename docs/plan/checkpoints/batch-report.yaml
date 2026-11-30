@@ -5,6 +5,7 @@ completed_tasks:
   - "PROVISIONING-INTEGRATION-TEST"
   - "PRIVATE-IDENTITY-CONTRACT"
   - "PRIVATE-PARTY-CONTRACT"
+  - "CORPORATE-CANONICAL-IDENTITY"
 blocked_tasks: []
 files_changed:
   PRIVATE-IDENTITY-CONTRACT:
@@ -51,6 +52,14 @@ traceability:
       - "services/identity-service/src/main/java/com/banking/platform/identity/web/IdentityPrincipalController.java"
       - "services/identity-service/src/main/java/com/banking/platform/identity/config/IdentitySecurityConfiguration.java"
     status: "completed"
+  - requirement: "Canonical Identity userId and fail-closed Corporate eligibility"
+    plan_item: "Stage 3 Corporate service-to-service integration"
+    task: "CORPORATE-CANONICAL-IDENTITY"
+    files:
+      - "services/corporate-service/src/main/java/com/banking/platform/corporate/integration/OidcIdentityPrincipalClient.java"
+      - "services/corporate-service/src/main/resources/db/migration/V5__add_membership_user_id.sql"
+      - "services/corporate-service/src/main/java/com/banking/platform/corporate/application/JdbcApproverEligibilityClient.java"
+    status: "completed"
   - requirement: "Minimal Party reference lookup"
     plan_item: "Stage 3"
     task: "PRIVATE-PARTY-CONTRACT"
@@ -72,6 +81,12 @@ test_results:
   PRIVATE-PARTY-CONTRACT:
     command: "./mvnw -f services/party-service/pom.xml -Dtest=PartyEndpointIntegrationTests test"
     passed: 4
+    failed: 0
+    skipped: 0
+    failures: []
+  CORPORATE-CANONICAL-IDENTITY:
+    command: "./mvnw -f services/corporate-service/pom.xml -Dtest=OrganizationEndpointIntegrationTests,OidcPartyReferenceClientTests,OidcIdentityPrincipalClientTests test"
+    passed: 22
     failed: 0
     skipped: 0
     failures: []

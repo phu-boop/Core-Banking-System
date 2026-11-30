@@ -4,8 +4,8 @@ metadata:
   last_updated: "2026-11-30"
 
 summary:
-  total_tasks: 5
-  completed_tasks: 5
+  total_tasks: 6
+  completed_tasks: 6
   in_progress_tasks: 0
   pending_tasks: 0
   completion_percentage: 100.0
@@ -110,6 +110,28 @@ tasks:
         failed: 0
         skipped: 0
 
+  - task_id: "CORPORATE-CANONICAL-IDENTITY"
+    description: "Use canonical Identity userId for Corporate Membership and approver eligibility"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/corporate-service/src/main/java/com/banking/platform/corporate/integration/OidcIdentityPrincipalClient.java"
+          change_type: "created"
+          description: "Added machine-client Identity lookup"
+        - file: "services/corporate-service/src/main/resources/db/migration/V5__add_membership_user_id.sql"
+          change_type: "created"
+          description: "Added canonical userId to Membership while preserving legacy subject"
+        - file: "services/corporate-service/src/main/java/com/banking/platform/corporate/application/JdbcApproverEligibilityClient.java"
+          change_type: "modified"
+          description: "Eligibility now compares canonical userId instead of issuer-subject text"
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/corporate-service/pom.xml -Dtest=OrganizationEndpointIntegrationTests,OidcPartyReferenceClientTests,OidcIdentityPrincipalClientTests test"
+        passed: 22
+        failed: 0
+        skipped: 0
+
 pending_tasks: []
 
 traceability_chain:
@@ -122,6 +144,17 @@ traceability_chain:
       - "services/identity-service/src/main/java/com/banking/platform/identity/web/IdentityPrincipalController.java"
       - "services/party-service/src/main/java/com/banking/platform/party/web/PartyReferenceController.java"
       - "docs/api/API-CONTRACTS.md"
+    status: "complete"
+
+  - chain_id: "TRACE-CORPORATE-IDENTITY"
+    requirement: "Canonical Identity userId and fail-closed Corporate eligibility"
+    plan_phase: "Stage 3"
+    plan_item: "Corporate service-to-service integration"
+    tasks: ["CORPORATE-CANONICAL-IDENTITY"]
+    files:
+      - "services/corporate-service/src/main/java/com/banking/platform/corporate/integration/OidcIdentityPrincipalClient.java"
+      - "services/corporate-service/src/main/resources/db/migration/V5__add_membership_user_id.sql"
+      - "services/corporate-service/src/main/java/com/banking/platform/corporate/application/JdbcApproverEligibilityClient.java"
     status: "complete"
 
 validation:

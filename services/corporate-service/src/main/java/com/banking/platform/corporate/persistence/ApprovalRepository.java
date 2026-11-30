@@ -203,8 +203,15 @@ public class ApprovalRepository {
             throw new ApprovalRequestConflictException("No pending approval step is available");
         }
         StepRow step = steps.getFirst();
+        UUID actorUserId;
+        try {
+            actorUserId = UUID.fromString(actorSubject);
+        } catch (IllegalArgumentException exception) {
+            throw new IneligibleApproverException(
+                    "Actor is not a resolved canonical Identity principal");
+        }
         if (!eligibilityClient.isEligible(
-                organizationId, actorSubject, step.roleCode(), step.mandateScope())) {
+                organizationId, actorUserId, step.roleCode(), step.mandateScope())) {
             throw new IneligibleApproverException(
                     "Actor is not eligible for the current approval step");
         }

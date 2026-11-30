@@ -42,11 +42,11 @@ Approval workflow endpoints:
 - `POST /v1/organizations/{organizationId}/approval-requests/{approvalId}/decisions` approves or rejects the current step. Send `Idempotency-Key` as a header or body field.
 - `GET /v1/organizations/{organizationId}/approval-requests/{approvalId}/history` reads append-only decision history.
 
-The `ApproverEligibilityClient` is implemented by `JdbcApproverEligibilityClient`. It requires all of the following: matching organization, exact authenticated subject, active Membership role, and active Mandate scope. It must not derive approver eligibility from caller-supplied JWT role or mandate values.
+The `ApproverEligibilityClient` is implemented by `JdbcApproverEligibilityClient`. It requires all of the following: matching organization, canonical authenticated `userId`, active Membership role, and active Mandate scope. It must not derive approver eligibility from caller-supplied JWT role or mandate values. Unresolved legacy subjects fail closed until migrated with verified Identity evidence.
 
 Membership endpoints:
 
-- `POST /v1/organizations/{organizationId}/members` creates an active Membership.
+- `POST /v1/organizations/{organizationId}/members` accepts canonical `userId`, verifies it through Identity, and creates an active Membership.
 - `GET /v1/organizations/{organizationId}/members` lists Membership records.
 - `POST /v1/organizations/{organizationId}/members/{membershipId}/mandates` creates an active Mandate.
 
@@ -54,11 +54,11 @@ Operation type values are preserved as supplied (1–64 non-whitespace character
 
 ## Party owner API
 
-Corporate calls `GET /v1/customers/{partyId}` using a Keycloak Client Credentials token. The client must be configured so that:
+Corporate calls `GET /internal/v1/parties/{partyId}/reference` using a Keycloak Client Credentials token. The client must be configured so that:
 
 - the token audience includes `PARTY_TOKEN_AUDIENCE`;
-- the validated token provides `party:read` to Party Service (for example via the configured `party_permissions` claim);
-- the `party.read` client scope and client permission are assigned in Keycloak.
+- the token contains `resource_access.party-service.roles` with `party-reference-reader`;
+- the separate client credential is assigned only to that service authority.
 
 Configure these values through secret/environment management; never put client secrets in source:
 
@@ -72,6 +72,9 @@ Configure these values through secret/environment management; never put client s
 | `CORPORATE_PARTY_CLIENT_SECRET` | Service identity secret |
 | `CORPORATE_PARTY_SCOPE` | Requested client scope; defaults to `party.read` |
 | `PARTY_SERVICE_BASE_URL` | Party Service base URL |
+| `CORPORATE_IDENTITY_CLIENT_ID` | Separate Identity service-client ID |
+| `CORPORATE_IDENTITY_CLIENT_SECRET` | Separate Identity service-client secret |
+| `IDENTITY_SERVICE_BASE_URL` | Identity Service base URL |
 | `CORPORATE_DATASOURCE_URL` | PostgreSQL JDBC URL |
 | `CORPORATE_DATASOURCE_USERNAME` | `corporate_service_app` runtime role |
 | `CORPORATE_DATASOURCE_PASSWORD` | Runtime role secret |
