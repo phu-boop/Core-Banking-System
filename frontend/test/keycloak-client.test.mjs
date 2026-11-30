@@ -44,7 +44,8 @@ test("provisioner CLI is a public device-flow client with its dedicated audience
   assert.equal(client.serviceAccountsEnabled, false);
   assert.equal(client.standardFlowEnabled, false);
   assert.equal(client.directAccessGrantsEnabled, false);
-  assert.equal(client.oauth2DeviceAuthorizationGrantEnabled, true);
+  assert.equal(client.implicitFlowEnabled, false);
+  assert.equal(client.attributes["oauth2.device.authorization.grant.enabled"], "true");
   assert.equal(audienceMapper?.config["included.client.audience"], "identity-provisioner");
   assert.equal(audienceMapper?.config["access.token.claim"], "true");
   assert.equal(audienceMapper?.config["id.token.claim"], "false");
