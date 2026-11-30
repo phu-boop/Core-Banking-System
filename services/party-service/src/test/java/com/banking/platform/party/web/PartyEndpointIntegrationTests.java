@@ -112,6 +112,11 @@ class PartyEndpointIntegrationTests {
         }
         when(jwtDecoder.decode("staff-token")).thenReturn(jwt(
                 "staff-token", "staff-subject", List.of("create", "read", "update")));
+        when(jwtDecoder.decode("party-reference-token")).thenReturn(jwtWithRole(
+                "party-reference-token", "party-reference-subject",
+                "party-reference-reader"));
+        when(jwtDecoder.decode("no-role-token")).thenReturn(jwt(
+                "no-role-token", "no-role-subject", List.of()));
     }
 
     @Test
@@ -174,6 +179,37 @@ class PartyEndpointIntegrationTests {
     }
 
     @Test
+    void privatePartyReferenceRequiresAndEnforcesTheDedicatedRole() {
+        UUID partyId = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO party_schema.party
+                    (party_id, party_type, status, display_name, managing_branch_id, version)
+                VALUES (?, 'INDIVIDUAL', 'ACTIVE', 'Private Reference', NULL, 0)
+                """, partyId);
+
+        ResponseEntity<String> denied = restTemplate.exchange(
+                "/internal/v1/parties/" + partyId + "/reference",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders("no-role-token")),
+                String.class);
+        assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<String> allowed = restTemplate.exchange(
+                "/internal/v1/parties/" + partyId + "/reference",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders("party-reference-token")),
+                String.class);
+        assertThat(allowed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(allowed.getBody())
+                .contains(partyId.toString())
+                .contains("\"partyType\":\"INDIVIDUAL\"")
+                .contains("\"status\":\"ACTIVE\"");
+        assertThat(allowed.getBody())
+                .doesNotContain("displayName")
+                .doesNotContain("managingBranchId");
+    }
+
+    @Test
     void runtimeRoleCanMutateOwnedPartyButCannotAccessFlywayOrOtherSchema() {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM party_schema.party", Integer.class)).isZero();
@@ -206,6 +242,26 @@ class PartyEndpointIntegrationTests {
             headers.set("Idempotency-Key", idempotencyKey);
         }
         return headers;
+    }
+
+    private HttpHeaders bearerHeaders(String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return headers;
+    }
+
+    private static Jwt jwtWithRole(String token, String subject, String role) {
+        Instant now = Instant.now();
+        return Jwt.withTokenValue(token)
+                .header("alg", "RS256")
+                .issuer(ISSUER)
+                .subject(subject)
+                .audience(List.of(AUDIENCE))
+                .claim("resource_access", java.util.Map.of(
+                        "party-service", java.util.Map.of("roles", List.of(role))))
+                .issuedAt(now.minusSeconds(30))
+                .expiresAt(now.plusSeconds(300))
+                .build();
     }
 
     private static Jwt jwt(String token, String subject, List<String> permissions) {

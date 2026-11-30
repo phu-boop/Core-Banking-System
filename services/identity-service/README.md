@@ -5,6 +5,8 @@ Read-only identity mapping, principal resolution, and the shared Role/Permission
 ## Current scope
 
 - `GET /v1/identity/me` returns `userId`, optional `partyId` and scoped grants.
+- `POST /internal/v1/principals:resolve` resolves a validated issuer/subject pair to the canonical active `userId`.
+- `GET /internal/v1/principals/{userId}` returns only the canonical active principal reference.
 - Only pre-provisioned mappings with status `ACTIVE` are accepted. Unknown and `DISABLED` mappings receive `403 Forbidden`.
 - The shared catalog contains the ten default global roles and permission status metadata. No role is assigned to a default user.
 - Only `account:read` is `ACTIVE`, and the published `RETAIL_CUSTOMER` version grants it with `SELF` scope. Other seeded versions remain `DRAFT` until their API enforcement is implemented and verified.
@@ -38,6 +40,7 @@ Also set the database username/password in `.env` to match a provisioned databas
 | `IDENTITY_DATASOURCE_URL` | PostgreSQL JDBC URL |
 | `IDENTITY_DATASOURCE_USERNAME` | Read-only `identity_service_app` runtime role |
 | `IDENTITY_DATASOURCE_PASSWORD` | Runtime role secret |
+| `IDENTITY_SERVICE_PROVISIONER_PASSWORD` | Dedicated `identity_service_provisioner` password for provisioning workloads |
 
 The service validates JWT signature, issuer, expiration, not-before, non-empty subject and configured audience. It does not expose Actuator endpoints other than health/liveness/readiness. Health endpoints are public; business routes require a bearer token.
 
@@ -47,6 +50,7 @@ The service validates JWT signature, issuer, expiration, not-before, non-empty s
 
 - `IDENTITY_SERVICE_MIGRATOR_PASSWORD`
 - `IDENTITY_SERVICE_APP_PASSWORD`
+- `IDENTITY_SERVICE_PROVISIONER_PASSWORD`
 
 Apply migrations explicitly as `identity_service_migrator`:
 
@@ -54,7 +58,9 @@ Apply migrations explicitly as `identity_service_migrator`:
 ./mvnw -f services/identity-service/pom.xml flyway:migrate
 ```
 
-Flyway is disabled at application startup. `V1` creates the issuer/subject mapping and legacy scoped-grant tables; `V2` creates Identity resolution audit; `V3` adds the Permission/Role/Role Version/Role Assignment schema; `V4` seeds the shared catalog and default Role Versions. Do not edit or rerun V1/V2 on an existing database. V4 is idempotent and does not update role assignments or existing grants. The runtime role receives `SELECT` on the catalog and assignment tables, not write access or access to Flyway history/other schemas.
+Flyway is disabled at application startup. `V1` creates the issuer/subject mapping and legacy scoped-grant tables; `V2` creates Identity resolution audit; `V3` adds the Permission/Role/Role Version/Role Assignment schema; `V4` seeds the shared catalog and default Role Versions; `V5` creates immutable provisioning request/approval state, external operation steps and append-only provisioning audit. Do not edit or rerun V1/V2/V3/V4 on an existing database. V4 is idempotent and does not update role assignments or existing grants. The runtime role receives `SELECT` on the catalog and assignment tables, not write access or access to Flyway history/other schemas.
+
+The separate `identity_service_provisioner` role receives only table-specific DML for provisioning state and audit. It must not run Flyway, own the Identity schema or receive the runtime application's principal-resolution credential. Provisioning audit updates/deletes are blocked by a PostgreSQL trigger. The bootstrap is required before applying V5 on a fresh database; an existing database must have the role created and granted through the approved ownership procedure, not by the application runtime.
 
 For an existing database, run Flyway with the `identity_service_migrator` credentials after taking the normal database backup. Do not run the one-time ownership bootstrap again. For a fresh database, run the ownership bootstrap once, then apply Flyway as the migrator. Do not use the migration role as the runtime credential. Do not provision production mappings or role assignments until a controlled, auditable provisioning process is approved.
 

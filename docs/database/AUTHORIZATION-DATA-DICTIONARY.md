@@ -14,8 +14,13 @@
 | `identity_schema.role_version` | UUID `role_version_id` PK; role FK; positive version; `DRAFT`/`PUBLISHED`; created/published actor and time; unique `(role_code, version)` | DB triggers permit only DRAFT-to-PUBLISHED and reject updates/deletes after publication. |
 | `identity_schema.role_version_permission` | PK `(role_version_id, permission_code)`; FKs to Role Version and Permission | Changes are rejected for a published Role Version. |
 | `identity_schema.role_assignment` | UUID assignment PK; `user_id` FK; published `role_version_id` FK; scope type/id; status `ACTIVE`/`REVOKED`; `assigned_by`, `assigned_at`, `valid_from`, optional `expires_at`, revocation actor/time/reason | Scope constraint accepts only `SELF`, `ORGANIZATION`, `BRANCH`; assignment trigger rejects draft/inactive Role Versions. Expired/revoked assignments are ignored at resolution. |
+| `identity_schema.provisioning_request` | UUID request PK; actor/target; action; canonical JSON payload/hash; reason/ticket; lifecycle status; submitted/correlation time | Immutable after submission. Idempotency is unique per actor and key. |
+| `identity_schema.provisioning_approval` | UUID approval PK; request FK; approver subject/user; payload hash; approval time | One approval per request; approver subject must differ from requester and payload hash must match. |
+| `identity_schema.provisioning_operation` | Operation UUID; request FK; lifecycle status; retry count; start/completion/correlation fields | One durable operation per request for cross-system state. |
+| `identity_schema.provisioning_step` | External step PK; operation FK; system/step/status/retry/error/time | Tracks Identity/Keycloak/Party steps; no credentials or tokens are stored. |
+| `identity_schema.provisioning_audit` | Append-only audit UUID; actor/approver/target/action/before/after/reason/ticket/result/time/correlation | Updates and deletes are blocked by a PostgreSQL trigger. |
 
-The Identity runtime role is granted `SELECT` on the catalog and assignment tables. It cannot write these tables. `identity_service_migrator` owns schema changes and catalog seed operations.
+The Identity runtime role is granted `SELECT` on the catalog and assignment tables. It cannot write these tables or provisioning state. `identity_service_migrator` owns schema changes and catalog seed operations. `identity_service_provisioner` receives table-specific provisioning DML and append-only audit insert/read; it is not a migrator or runtime credential.
 
 ## Seeded Role Versions and matrix
 
@@ -63,7 +68,7 @@ Corporate Membership, `role_code`, Mandate, Maker/Checker and Approval Policy re
 
 ## Migration and initialization
 
-- V1/V2 are unchanged. V3 creates the additive catalog/version/assignment schema and runtime `SELECT` grants; V4 idempotently seeds Permissions and Roles.
+- V1/V2 are unchanged. V3 creates the additive catalog/version/assignment schema and runtime `SELECT` grants; V4 idempotently seeds Permissions and Roles; V5 adds provisioning request/approval/operation/step/audit state and provisioner table grants.
 - On a fresh database, run `database/bootstrap/identity-service-ownership.sql` once, then apply Flyway using `identity_service_migrator`.
 - On an existing database, do not rerun ownership bootstrap; apply pending Flyway migrations using the migrator credentials. Do not use `identity_service_app` for migrations or provisioning.
 - Application startup leaves Flyway disabled. See [Identity Service README](../../services/identity-service/README.md) for build and migration commands.

@@ -10,6 +10,8 @@ public interface IdentityMappingRepository {
 
     Optional<IdentityMapping> findByIssuerAndSubject(String issuer, String subject);
 
+    Optional<IdentityMapping> findByUserId(UUID userId);
+
     List<ScopedGrant> findGrantsByUserId(UUID userId);
 
     void recordResolutionAudit(
