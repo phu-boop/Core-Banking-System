@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: identity-provisioner
+  datasource:
+    url: ${IDENTITY_PROVISIONER_DATASOURCE_URL}
+    username: ${IDENTITY_PROVISIONER_DATASOURCE_USERNAME:identity_service_provisioner}
+    password: ${IDENTITY_PROVISIONER_DATASOURCE_PASSWORD}
+  flyway:
+    enabled: false
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+provisioner:
+  security:
+    issuer-uri: ${KEYCLOAK_ISSUER_URI:}
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+    audience: ${IDENTITY_PROVISIONER_AUDIENCE:}
+    cli-client-id: ${IDENTITY_PROVISIONER_CLI_CLIENT_ID:identity-provisioner-cli}
+
+server:
+  port: ${SERVER_PORT:8084}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+      show-details: never
+
+logging:
+  structured:
+    format:
+      console: logstash

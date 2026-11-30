@@ -13,6 +13,7 @@
     <modules>
         <module>services/service-template</module>
         <module>services/identity-service</module>
+        <module>services/identity-provisioner</module>
         <module>services/party-service</module>
         <module>services/branch-service</module>
         <module>services/corporate-service</module>
