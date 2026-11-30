@@ -1,6 +1,7 @@
 package com.banking.platform.identity.application;
 
 import com.banking.platform.identity.domain.IdentityPrincipalResponse;
+import com.banking.platform.identity.domain.PrivateIdentityPrincipalResponse;
 import com.banking.platform.identity.domain.IdentityMapping;
 import com.banking.platform.identity.domain.IdentityStatus;
 import com.banking.platform.identity.persistence.IdentityMappingRepository;
@@ -50,5 +51,27 @@ public class IdentityPrincipalService {
                 active.userId(),
                 active.partyId(),
                 identityMappingRepository.findGrantsByUserId(active.userId()));
+    }
+
+    @Transactional(readOnly = true)
+    public PrivateIdentityPrincipalResponse resolveReference(String issuer, String subject) {
+        var mapping = identityMappingRepository.findByIssuerAndSubject(issuer, subject);
+        if (mapping.isEmpty() || mapping.get().status() != IdentityStatus.ACTIVE) {
+            throw new AccessDeniedException("Identity mapping is not active");
+        }
+        return new PrivateIdentityPrincipalResponse(
+                mapping.get().userId(),
+                "ACTIVE");
+    }
+
+    @Transactional(readOnly = true)
+    public PrivateIdentityPrincipalResponse resolveReference(UUID userId) {
+        var mapping = identityMappingRepository.findByUserId(userId);
+        if (mapping.isEmpty() || mapping.get().status() != IdentityStatus.ACTIVE) {
+            throw new AccessDeniedException("Identity mapping is not active");
+        }
+        return new PrivateIdentityPrincipalResponse(
+                mapping.get().userId(),
+                "ACTIVE");
     }
 }

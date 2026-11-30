@@ -74,6 +74,13 @@ public class PartySecurityConfiguration {
                 roles.forEach(role -> authorities.add(
                         new SimpleGrantedAuthority("party:" + role)));
             }
+            Object resourceAccess = jwt.getClaims().get("resource_access");
+            if (resourceAccess instanceof Map<?, ?> resources
+                    && resources.get("party-service") instanceof Map<?, ?> client
+                    && client.get("roles") instanceof Collection<?> roles) {
+                roles.forEach(role -> authorities.add(
+                        new SimpleGrantedAuthority(role.toString())));
+            }
             return authorities;
         });
         return converter;

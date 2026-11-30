@@ -63,4 +63,24 @@ class IdentityPrincipalServiceTests {
                 .hasMessage("Identity mapping is not active");
         verify(repository, never()).findGrantsByUserId(USER_ID);
     }
+
+    @Test
+    void resolvesMinimalPrivateReferenceByIssuerAndSubject() {
+        when(repository.findByIssuerAndSubject(ISSUER, SUBJECT))
+                .thenReturn(Optional.of(new IdentityMapping(USER_ID, PARTY_ID, IdentityStatus.ACTIVE)));
+
+        var reference = service.resolveReference(ISSUER, SUBJECT);
+
+        assertThat(reference.userId()).isEqualTo(USER_ID);
+        assertThat(reference.status()).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void resolvesMinimalPrivateReferenceByUserIdAndFailsClosedForDisabledMapping() {
+        when(repository.findByUserId(USER_ID))
+                .thenReturn(Optional.of(new IdentityMapping(USER_ID, PARTY_ID, IdentityStatus.DISABLED)));
+
+        assertThatThrownBy(() -> service.resolveReference(USER_ID))
+                .isInstanceOf(AccessDeniedException.class);
+    }
 }
