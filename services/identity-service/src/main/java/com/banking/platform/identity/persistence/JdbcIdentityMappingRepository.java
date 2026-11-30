@@ -26,6 +26,12 @@ public class JdbcIdentityMappingRepository implements IdentityMappingRepository 
             WHERE issuer = ? AND subject = ?
             """;
 
+    private static final String FIND_MAPPING_BY_USER_ID_SQL = """
+            SELECT user_id, party_id, status
+            FROM identity_schema.user_identity
+            WHERE user_id = ?
+            """;
+
     private static final String FIND_GRANTS_SQL = """
             SELECT permission, scope_type, scope_id
             FROM (
@@ -89,6 +95,13 @@ public class JdbcIdentityMappingRepository implements IdentityMappingRepository 
     @Override
     public Optional<IdentityMapping> findByIssuerAndSubject(String issuer, String subject) {
         return jdbcTemplate.query(FIND_MAPPING_SQL, IDENTITY_MAPPING_ROW_MAPPER, issuer, subject)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    public Optional<IdentityMapping> findByUserId(UUID userId) {
+        return jdbcTemplate.query(FIND_MAPPING_BY_USER_ID_SQL, IDENTITY_MAPPING_ROW_MAPPER, userId)
                 .stream()
                 .findFirst();
     }

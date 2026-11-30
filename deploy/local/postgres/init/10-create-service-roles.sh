@@ -65,3 +65,15 @@ SELECT format('GRANT USAGE ON SCHEMA %I TO %I',
 \gexec
 SQL
 done
+
+provisioner_password="${IDENTITY_SERVICE_PROVISIONER_PASSWORD:?Missing IDENTITY_SERVICE_PROVISIONER_PASSWORD}"
+PROVISIONER_PASSWORD="$provisioner_password" \
+psql --username "$admin" --dbname "$database" --set ON_ERROR_STOP=1 <<'SQL'
+\set provisioner_password `echo "$PROVISIONER_PASSWORD"`
+SELECT format('CREATE ROLE identity_service_provisioner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD %L',
+              :'provisioner_password')
+WHERE NOT EXISTS (
+  SELECT 1 FROM pg_roles WHERE rolname = 'identity_service_provisioner'
+) \gexec
+GRANT USAGE ON SCHEMA identity_schema TO identity_service_provisioner;
+SQL

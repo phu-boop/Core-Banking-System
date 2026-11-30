@@ -6,7 +6,7 @@ import java.util.UUID;
 public record MembershipResponse(
         UUID membershipId,
         UUID organizationId,
-        String subject,
+        UUID userId,
         String roleCode,
         String status,
         Instant createdAt,

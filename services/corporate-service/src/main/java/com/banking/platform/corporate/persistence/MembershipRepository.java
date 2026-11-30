@@ -20,16 +20,16 @@ public class MembershipRepository {
     }
 
     @Transactional
-    public MembershipResponse createMembership(UUID organizationId, String subject,
+    public MembershipResponse createMembership(UUID organizationId, UUID userId,
                                                String roleCode, String actor,
                                                String correlationId) {
         requireOrganization(organizationId);
         UUID membershipId = UUID.randomUUID();
         jdbcTemplate.update("""
                 INSERT INTO corporate_schema.membership
-                    (membership_id, organization_id, subject, role_code, status)
-                VALUES (?, ?, ?, ?, 'ACTIVE')
-                """, membershipId, organizationId, subject, roleCode);
+                    (membership_id, organization_id, subject, user_id, role_code, status)
+                VALUES (?, ?, ?, ?, ?, 'ACTIVE')
+                """, membershipId, organizationId, userId.toString(), userId, roleCode);
         writeAudit(actor, "CORPORATE_MEMBERSHIP_CREATE",
                 membershipId, correlationId);
         List<MembershipResponse> memberships =
@@ -43,7 +43,7 @@ public class MembershipRepository {
     public List<MembershipResponse> listMemberships(UUID organizationId) {
         requireOrganization(organizationId);
         return jdbcTemplate.query("""
-                SELECT membership_id, organization_id, subject, role_code, status,
+                SELECT membership_id, organization_id, user_id, role_code, status,
                        created_at, updated_at
                 FROM corporate_schema.membership
                 WHERE organization_id = ?
@@ -51,7 +51,7 @@ public class MembershipRepository {
                 """, (resultSet, rowNum) -> new MembershipResponse(
                         resultSet.getObject("membership_id", UUID.class),
                         resultSet.getObject("organization_id", UUID.class),
-                        resultSet.getString("subject"),
+                        resultSet.getObject("user_id", UUID.class),
                         resultSet.getString("role_code"),
                         resultSet.getString("status"),
                         resultSet.getTimestamp("created_at").toInstant(),
@@ -98,14 +98,14 @@ public class MembershipRepository {
     private List<MembershipResponse> findMembership(UUID organizationId,
                                                      UUID membershipId) {
         return jdbcTemplate.query("""
-                SELECT membership_id, organization_id, subject, role_code, status,
+                SELECT membership_id, organization_id, user_id, role_code, status,
                        created_at, updated_at
                 FROM corporate_schema.membership
                 WHERE organization_id = ? AND membership_id = ?
                 """, (resultSet, rowNum) -> new MembershipResponse(
                         resultSet.getObject("membership_id", UUID.class),
                         resultSet.getObject("organization_id", UUID.class),
-                        resultSet.getString("subject"),
+                        resultSet.getObject("user_id", UUID.class),
                         resultSet.getString("role_code"),
                         resultSet.getString("status"),
                         resultSet.getTimestamp("created_at").toInstant(),

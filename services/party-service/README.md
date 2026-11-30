@@ -7,6 +7,7 @@ Party/Customer master-data service for Phase 2.
 - `POST /v1/customers`
 - `GET /v1/customers/{partyId}`
 - `PATCH /v1/customers/{partyId}`
+- `GET /internal/v1/parties/{partyId}/reference` returns only `partyId`, `partyType` and `status` for private owner lookups.
 - `party_schema` owns Party, IndividualProfile, durable audit and idempotency records.
 - Individual profile stores a National ID hash, not raw National ID.
 - Duplicate detection is not automatic: soft-match fields and human review remain approval work.

@@ -1,3 +1,5 @@
 package com.banking.platform.corporate.web;
 
-public record CreateMembershipRequest(String subject, String roleCode) {}
+import java.util.UUID;
+
+public record CreateMembershipRequest(UUID userId, String roleCode) {}

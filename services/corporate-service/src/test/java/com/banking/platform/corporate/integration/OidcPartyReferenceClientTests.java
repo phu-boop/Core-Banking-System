@@ -39,7 +39,7 @@ class OidcPartyReferenceClientTests {
 
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        server.expect(requestTo("https://party.example/v1/customers/" + partyId))
+        server.expect(requestTo("https://party.example/internal/v1/parties/" + partyId + "/reference"))
                 .andExpect(header("Authorization", "Bearer service-access-token"))
                 .andRespond(withSuccess("""
                         {"partyId":"%s","partyType":"ORGANIZATION","status":"ACTIVE",
@@ -54,6 +54,7 @@ class OidcPartyReferenceClientTests {
 
         assertThat(party.partyId()).isEqualTo(partyId);
         assertThat(party.partyType()).isEqualTo(PartyType.ORGANIZATION);
+        assertThat(party.status()).isEqualTo("ACTIVE");
         server.verify();
         verify(manager).authorize(argThat(request ->
                 "party-service".equals(request.getClientRegistrationId())));

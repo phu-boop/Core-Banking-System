@@ -48,6 +48,7 @@ class IdentityPrincipalEndpointIntegrationTests {
 
     private static final String MIGRATOR_ROLE = "identity_service_migrator";
     private static final String APP_ROLE = "identity_service_app";
+    private static final String PROVISIONER_ROLE = "identity_service_provisioner";
     private static final String OWNED_SCHEMA = "identity_schema";
     private static final String OTHER_SCHEMA = "other_service_schema";
     private static final String ISSUER = "https://idp.example/realms/banking";
@@ -55,6 +56,7 @@ class IdentityPrincipalEndpointIntegrationTests {
     private static final String ADMIN_PASSWORD = "test-admin-password";
     private static final String MIGRATOR_PASSWORD = UUID.randomUUID().toString();
     private static final String APP_PASSWORD = UUID.randomUUID().toString();
+    private static final String PROVISIONER_PASSWORD = UUID.randomUUID().toString();
     private static final UUID ACTIVE_USER_ID =
             UUID.fromString("94f30fc9-66ab-436f-a8f4-4f4aa97f0908");
     private static final UUID ACTIVE_PARTY_ID =
@@ -69,7 +71,8 @@ class IdentityPrincipalEndpointIntegrationTests {
                     .withUsername("postgres")
                     .withPassword(ADMIN_PASSWORD)
                     .withEnv("IDENTITY_SERVICE_MIGRATOR_PASSWORD", MIGRATOR_PASSWORD)
-                    .withEnv("IDENTITY_SERVICE_APP_PASSWORD", APP_PASSWORD);
+                    .withEnv("IDENTITY_SERVICE_APP_PASSWORD", APP_PASSWORD)
+                    .withEnv("IDENTITY_SERVICE_PROVISIONER_PASSWORD", PROVISIONER_PASSWORD);
 
     @Autowired
     private TestRestTemplate restTemplate;
@@ -167,10 +170,30 @@ class IdentityPrincipalEndpointIntegrationTests {
         try (Connection migrator = migratorConnection(); Statement statement = migrator.createStatement()) {
             statement.execute("TRUNCATE TABLE identity_schema.identity_audit");
             statement.execute("TRUNCATE TABLE identity_schema.role_assignment");
+            statement.execute("""
+                    TRUNCATE TABLE
+                        identity_schema.identity_directory_party_access,
+                        identity_schema.provisioning_audit,
+                        identity_schema.provisioning_step,
+                        identity_schema.provisioning_operation,
+                        identity_schema.provisioning_approval,
+                        identity_schema.provisioning_request
+                    """);
         }
         when(jwtDecoder.decode("active-token")).thenReturn(jwt("active-token", "active-subject"));
         when(jwtDecoder.decode("disabled-token")).thenReturn(jwt("disabled-token", "disabled-subject"));
         when(jwtDecoder.decode("unknown-token")).thenReturn(jwt("unknown-token", "unknown-subject"));
+        when(jwtDecoder.decode("corporate-token")).thenReturn(jwtWithRoles(
+                "corporate-token", "corporate-subject",
+                "identity-service", List.of("identity-principal-resolver")));
+        when(jwtDecoder.decode("no-role-token")).thenReturn(jwt(
+                "no-role-token", "corporate-subject"));
+        when(jwtDecoder.decode("directory-reader-token")).thenReturn(jwtWithRoles(
+                "directory-reader-token", "active-subject",
+                "core-banking-web", List.of("user-directory-reader")));
+        when(jwtDecoder.decode("disabled-directory-reader-token")).thenReturn(jwtWithRoles(
+                "disabled-directory-reader-token", "disabled-subject",
+                "core-banking-web", List.of("user-directory-reader")));
     }
 
     @Test
@@ -251,6 +274,17 @@ class IdentityPrincipalEndpointIntegrationTests {
                 .isInstanceOf(org.springframework.dao.DataAccessException.class);
         assertThatThrownBy(() -> jdbcTemplate.queryForObject(
                         "SELECT count(*) FROM " + OTHER_SCHEMA + ".private_probe", Integer.class))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM identity_schema.identity_directory_party_access",
+                        Integer.class))
+                .isZero();
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO identity_schema.identity_directory_party_access
+                    (access_id, operator_user_id, party_id, status, granted_by,
+                     reason, ticket_reference)
+                VALUES (?, ?, ?, 'ACTIVE', 'RUNTIME', 'Denied write', 'CHG-RUNTIME')
+                """, UUID.randomUUID(), ACTIVE_USER_ID, ACTIVE_PARTY_ID))
                 .isInstanceOf(org.springframework.dao.DataAccessException.class);
     }
 
@@ -441,6 +475,223 @@ class IdentityPrincipalEndpointIntegrationTests {
     }
 
     @Test
+    void provisioningStateIsImmutableIdempotentAndSeparateFromRuntimeRole() throws Exception {
+        UUID requestId = UUID.randomUUID();
+        String hash = "a".repeat(64);
+
+        try (Connection provisioner = provisionerConnection()) {
+            JdbcTemplate writer = new JdbcTemplate(new SingleConnectionDataSource(provisioner, true));
+            writer.update("""
+                    INSERT INTO identity_schema.provisioning_request
+                        (request_id, idempotency_key, actor_subject, target_user_id,
+                         action_type, payload_json, payload_hash, reason,
+                         ticket_reference, status, correlation_id)
+                    VALUES (?, 'change-1', 'keycloak:operator-a', ?,
+                            'ASSIGN_ROLE', '{}'::jsonb, ?, 'Approved change',
+                            'CHG-100', 'PENDING_APPROVAL', 'correlation-1')
+                    """, requestId, ACTIVE_USER_ID, hash);
+
+            assertThatThrownBy(() -> writer.update("""
+                    INSERT INTO identity_schema.provisioning_request
+                        (request_id, idempotency_key, actor_subject, target_user_id,
+                         action_type, payload_json, payload_hash, reason,
+                         ticket_reference, status, correlation_id)
+                    VALUES (?, 'change-1', 'keycloak:operator-a', ?,
+                            'ASSIGN_ROLE', '{}'::jsonb, ?, 'Different payload',
+                            'CHG-100', 'PENDING_APPROVAL', 'correlation-2')
+                    """, UUID.randomUUID(), ACTIVE_USER_ID, hash))
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
+
+            assertThatThrownBy(() -> writer.update("""
+                    UPDATE identity_schema.provisioning_request
+                    SET reason = 'Changed after submission'
+                    WHERE request_id = ?
+                    """, requestId))
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
+
+            assertThatThrownBy(() -> writer.update("""
+                    INSERT INTO identity_schema.provisioning_approval
+                        (approval_id, request_id, approver_subject, approver_user_id,
+                         payload_hash)
+                    VALUES (?, ?, 'keycloak:operator-a', ?, ?)
+                    """, UUID.randomUUID(), requestId, ACTIVE_USER_ID, hash))
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
+
+            UUID approvalId = UUID.randomUUID();
+            writer.update("""
+                    INSERT INTO identity_schema.provisioning_approval
+                        (approval_id, request_id, approver_subject, approver_user_id,
+                         payload_hash)
+                    VALUES (?, ?, 'keycloak:operator-b', ?, ?)
+                    """, approvalId, requestId, DISABLED_USER_ID, hash);
+
+            UUID auditId = UUID.randomUUID();
+            writer.update("""
+                    INSERT INTO identity_schema.provisioning_audit
+                        (audit_id, actor_subject, approver_subject, target_user_id,
+                         action, before_state, after_state, reason,
+                         ticket_reference, result, correlation_id)
+                    VALUES (?, 'keycloak:operator-a', 'keycloak:operator-b', ?,
+                            'ASSIGN_ROLE', '{}'::jsonb, '{}'::jsonb,
+                            'Approved change', 'CHG-100', 'SUCCESS', 'correlation-1')
+                    """, auditId, ACTIVE_USER_ID);
+
+            assertThatThrownBy(() -> writer.update("""
+                    UPDATE identity_schema.provisioning_audit
+                    SET result = 'FAILED'
+                    WHERE audit_id = ?
+                    """, auditId))
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        }
+
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO identity_schema.provisioning_request
+                    (request_id, idempotency_key, actor_subject, target_user_id,
+                     action_type, payload_json, payload_hash, reason,
+                     ticket_reference, status, correlation_id)
+                VALUES (?, 'runtime-change', 'keycloak:runtime', NULL,
+                        'DISABLE', '{}'::jsonb, ?, 'Runtime write',
+                        'CHG-RUNTIME', 'PENDING_APPROVAL', 'correlation-runtime')
+                """, UUID.randomUUID(), "b".repeat(64)))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+
+    @Test
+    void privatePrincipalContractsRequireTheIdentityResolverRole() {
+        HttpHeaders deniedHeaders = bearerHeaders("no-role-token");
+        deniedHeaders.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        String resolveBody = """
+                {"issuer":"https://idp.example/realms/banking","subject":"active-subject"}
+                """;
+        ResponseEntity<String> deniedResolve = restTemplate.postForEntity(
+                "/internal/v1/principals:resolve",
+                new HttpEntity<>(resolveBody, deniedHeaders),
+                String.class);
+        assertThat(deniedResolve.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        HttpHeaders allowedHeaders = bearerHeaders("corporate-token");
+        allowedHeaders.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        ResponseEntity<String> allowedResolve = restTemplate.postForEntity(
+                "/internal/v1/principals:resolve",
+                new HttpEntity<>(resolveBody, allowedHeaders),
+                String.class);
+        assertThat(allowedResolve.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(allowedResolve.getBody())
+                .contains(ACTIVE_USER_ID.toString())
+                .contains("\"status\":\"ACTIVE\"");
+        assertThat(allowedResolve.getBody()).doesNotContain("grants").doesNotContain("partyId");
+
+        ResponseEntity<String> activeLookup = restTemplate.exchange(
+                "/internal/v1/principals/" + ACTIVE_USER_ID,
+                HttpMethod.GET,
+                new HttpEntity<>(allowedHeaders),
+                String.class);
+        assertThat(activeLookup.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        ResponseEntity<String> disabledLookup = restTemplate.exchange(
+                "/internal/v1/principals/" + DISABLED_USER_ID,
+                HttpMethod.GET,
+                new HttpEntity<>(allowedHeaders),
+                String.class);
+        assertThat(disabledLookup.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void userDirectoryRequiresReaderRoleAndReturnsOnlyExplicitlyAllowedParties() throws Exception {
+        UUID allowedUserId = UUID.randomUUID();
+        UUID otherPartyUserId = UUID.randomUUID();
+        UUID otherPartyId = UUID.randomUUID();
+        UUID assignmentId = UUID.randomUUID();
+        ResponseEntity<String> missingPartyAccess = restTemplate.exchange(
+                "/v1/identity/users", HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders("directory-reader-token")), String.class);
+        assertThat(missingPartyAccess.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        ResponseEntity<String> disabledOperator = restTemplate.exchange(
+                "/v1/identity/users", HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders("disabled-directory-reader-token")), String.class);
+        assertThat(disabledOperator.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        try (Connection migrator = migratorConnection()) {
+            try (var insertUser = migrator.prepareStatement("""
+                    INSERT INTO identity_schema.user_identity
+                        (user_id, issuer, subject, party_id, status)
+                    VALUES (?, ?, ?, ?, 'ACTIVE')
+                    """)) {
+                insertUser.setObject(1, allowedUserId);
+                insertUser.setString(2, ISSUER);
+                insertUser.setString(3, "directory-allowed-" + allowedUserId);
+                insertUser.setObject(4, ACTIVE_PARTY_ID);
+                insertUser.executeUpdate();
+                insertUser.setObject(1, otherPartyUserId);
+                insertUser.setString(3, "directory-unallowed-" + otherPartyUserId);
+                insertUser.setObject(4, otherPartyId);
+                insertUser.executeUpdate();
+            }
+            try (var grant = migrator.prepareStatement("""
+                    INSERT INTO identity_schema.identity_directory_party_access
+                        (access_id, operator_user_id, party_id, status, granted_by,
+                         reason, ticket_reference)
+                    VALUES (?, ?, ?, 'ACTIVE', 'TEST_ADMIN', 'Directory test', 'CHG-TEST')
+                    """)) {
+                grant.setObject(1, UUID.randomUUID());
+                grant.setObject(2, ACTIVE_USER_ID);
+                grant.setObject(3, ACTIVE_PARTY_ID);
+                grant.executeUpdate();
+            }
+            insertRoleAssignment(migrator, assignmentId, allowedUserId,
+                    "10000000-0000-4000-8000-000000000001",
+                    "SELF", ACTIVE_PARTY_ID.toString(), "ACTIVE",
+                    Instant.now().minusSeconds(10), null, null);
+        }
+
+        try {
+            ResponseEntity<String> denied = restTemplate.exchange(
+                    "/v1/identity/users", HttpMethod.GET,
+                    new HttpEntity<>(bearerHeaders("no-role-token")), String.class);
+            assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+            ResponseEntity<String> response = restTemplate.exchange(
+                    "/v1/identity/users?limit=50&offset=0", HttpMethod.GET,
+                    new HttpEntity<>(bearerHeaders("directory-reader-token")), String.class);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+            JsonNode body = objectMapper.readTree(response.getBody());
+            assertThat(body.get("total").asLong()).isEqualTo(2);
+            assertThat(body.get("users").findValuesAsText("userId"))
+                    .containsExactlyInAnyOrder(ACTIVE_USER_ID.toString(), allowedUserId.toString());
+            assertThat(body.get("users").findValuesAsText("userId"))
+                    .doesNotContain(otherPartyUserId.toString());
+            JsonNode assignment = body.get("users").findValue("roleCode");
+            assertThat(assignment.asText()).isEqualTo("RETAIL_CUSTOMER");
+            assertThat(body.get("users").toString()).doesNotContain("directory-unallowed-");
+
+            ResponseEntity<String> outOfScopeSearch = restTemplate.exchange(
+                    "/v1/identity/users?userId=" + otherPartyUserId, HttpMethod.GET,
+                    new HttpEntity<>(bearerHeaders("directory-reader-token")), String.class);
+            assertThat(outOfScopeSearch.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(objectMapper.readTree(outOfScopeSearch.getBody()).get("total").asLong())
+                    .isZero();
+
+            ResponseEntity<String> invalidLimit = restTemplate.exchange(
+                    "/v1/identity/users?limit=101", HttpMethod.GET,
+                    new HttpEntity<>(bearerHeaders("directory-reader-token")), String.class);
+            assertThat(invalidLimit.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        } finally {
+            try (Connection migrator = migratorConnection();
+                    Statement cleanup = migrator.createStatement()) {
+                cleanup.executeUpdate("TRUNCATE TABLE identity_schema.identity_directory_party_access");
+                cleanup.executeUpdate("""
+                        DELETE FROM identity_schema.role_assignment
+                        WHERE assignment_id = '%s'
+                        """.formatted(assignmentId));
+                cleanup.executeUpdate("""
+                        DELETE FROM identity_schema.user_identity
+                        WHERE user_id IN ('%s', '%s')
+                        """.formatted(allowedUserId, otherPartyUserId));
+            }
+        }
+    }
+
+    @Test
     void issuerSubjectPairIsUnique() throws Exception {
         try (Connection migrator = migratorConnection();
                 var insert = migrator.prepareStatement(
@@ -467,6 +718,26 @@ class IdentityPrincipalEndpointIntegrationTests {
                 String.class);
     }
 
+    private HttpHeaders bearerHeaders(String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return headers;
+    }
+
+    private static Jwt jwtWithRoles(String token, String subject, String clientId, List<String> roles) {
+        Instant now = Instant.now();
+        return Jwt.withTokenValue(token)
+                .header("alg", "RS256")
+                .issuer(ISSUER)
+                .subject(subject)
+                .audience(List.of(AUDIENCE))
+                .claim("resource_access", java.util.Map.of(
+                        clientId, java.util.Map.of("roles", roles)))
+                .issuedAt(now.minusSeconds(30))
+                .expiresAt(now.plusSeconds(300))
+                .build();
+    }
+
     private static Jwt jwt(String token, String subject) {
         Instant now = Instant.now();
         return Jwt.withTokenValue(token)
@@ -488,6 +759,11 @@ class IdentityPrincipalEndpointIntegrationTests {
 
     private static Connection migratorConnection() throws SQLException {
         return DriverManager.getConnection(POSTGRES.getJdbcUrl(), MIGRATOR_ROLE, MIGRATOR_PASSWORD);
+    }
+
+    private static Connection provisionerConnection() throws SQLException {
+        return DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), PROVISIONER_ROLE, PROVISIONER_PASSWORD);
     }
 
     private static int count(Connection connection, String table) throws SQLException {

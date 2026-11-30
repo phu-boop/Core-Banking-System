@@ -1,0 +1,165 @@
+metadata:
+  generated: "2026-11-30"
+  source_tasks: "docs/plan/USER-MANAGEMENT-UI-PLAN.md"
+  last_updated: "2026-11-30"
+
+summary:
+  total_tasks: 6
+  completed_tasks: 6
+  in_progress_tasks: 0
+  pending_tasks: 0
+  completion_percentage: 100.0
+
+tasks:
+  - task_id: "V5-MIGRATION"
+    description: "Create Identity provisioning state and append-only audit migration"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/identity-service/src/main/resources/db/migration/V5__create_provisioning_state.sql"
+          changes:
+            - line_start: 1
+              line_end: 207
+              change_type: "created"
+              description: "Provisioning request, approval, operation, step and audit tables"
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/identity-service/pom.xml -Dtest=IdentityPrincipalServiceTests,IdentityPrincipalEndpointIntegrationTests test"
+        passed: 19
+        failed: 0
+        skipped: 0
+    upstream_trace:
+      plan_item: "Stage 3"
+      requirements: ["Identity provisioning migration"]
+      full_trace: "Approved provisioning design -> Stage 3 -> V5-MIGRATION -> V5 SQL"
+
+  - task_id: "PROVISIONER-ROLE"
+    description: "Add separate identity_service_provisioner bootstrap role"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/identity-service/database/bootstrap/identity-service-ownership.sql"
+          changes:
+            - line_start: 1
+              line_end: 40
+              change_type: "modified"
+              description: "Created provisioner role and table-specific schema usage"
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/identity-service/pom.xml -Dtest=IdentityPrincipalServiceTests,IdentityPrincipalEndpointIntegrationTests test"
+        passed: 19
+        failed: 0
+        skipped: 0
+
+  - task_id: "PROVISIONING-INTEGRATION-TEST"
+    description: "Test provisioning immutability, approval separation, idempotency and audit append-only behavior"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/identity-service/src/test/java/com/banking/platform/identity/web/IdentityPrincipalEndpointIntegrationTests.java"
+          changes:
+            - line_start: 454
+              line_end: 530
+              change_type: "modified"
+              description: "Validated provisioner database constraints"
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/identity-service/pom.xml -Dtest=IdentityPrincipalServiceTests,IdentityPrincipalEndpointIntegrationTests test"
+        passed: 19
+        failed: 0
+        skipped: 0
+
+  - task_id: "PRIVATE-IDENTITY-CONTRACT"
+    description: "Implement role-protected private Identity principal lookup contracts"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/identity-service/src/main/java/com/banking/platform/identity/web/IdentityPrincipalController.java"
+          change_type: "modified"
+          description: "Added issuer/subject resolution and canonical user lookup"
+        - file: "services/identity-service/src/main/java/com/banking/platform/identity/config/IdentitySecurityConfiguration.java"
+          change_type: "modified"
+          description: "Mapped the identity-principal-resolver resource_access role"
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/identity-service/pom.xml -Dtest=IdentityPrincipalServiceTests,IdentityPrincipalEndpointIntegrationTests test"
+        passed: 19
+        failed: 0
+        skipped: 0
+
+  - task_id: "PRIVATE-PARTY-CONTRACT"
+    description: "Implement role-protected minimal Party reference lookup"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/party-service/src/main/java/com/banking/platform/party/web/PartyReferenceController.java"
+          change_type: "created"
+          description: "Added minimal private Party reference endpoint"
+        - file: "services/party-service/src/main/java/com/banking/platform/party/config/PartySecurityConfiguration.java"
+          change_type: "modified"
+          description: "Mapped the party-reference-reader resource_access role"
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/party-service/pom.xml -Dtest=PartyEndpointIntegrationTests test"
+        passed: 4
+        failed: 0
+        skipped: 0
+
+  - task_id: "CORPORATE-CANONICAL-IDENTITY"
+    description: "Use canonical Identity userId for Corporate Membership and approver eligibility"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/corporate-service/src/main/java/com/banking/platform/corporate/integration/OidcIdentityPrincipalClient.java"
+          change_type: "created"
+          description: "Added machine-client Identity lookup"
+        - file: "services/corporate-service/src/main/resources/db/migration/V5__add_membership_user_id.sql"
+          change_type: "created"
+          description: "Added canonical userId to Membership while preserving legacy subject"
+        - file: "services/corporate-service/src/main/java/com/banking/platform/corporate/application/JdbcApproverEligibilityClient.java"
+          change_type: "modified"
+          description: "Eligibility now compares canonical userId instead of issuer-subject text"
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/corporate-service/pom.xml -Dtest=OrganizationEndpointIntegrationTests,OidcPartyReferenceClientTests,OidcIdentityPrincipalClientTests test"
+        passed: 22
+        failed: 0
+        skipped: 0
+
+pending_tasks: []
+
+traceability_chain:
+  - chain_id: "TRACE-PRIVATE-OWNER-CONTRACTS"
+    requirement: "Separate machine authorization for private owner lookups"
+    plan_phase: "Stage 3"
+    plan_item: "Identity/Party service contracts"
+    tasks: ["PRIVATE-IDENTITY-CONTRACT", "PRIVATE-PARTY-CONTRACT"]
+    files:
+      - "services/identity-service/src/main/java/com/banking/platform/identity/web/IdentityPrincipalController.java"
+      - "services/party-service/src/main/java/com/banking/platform/party/web/PartyReferenceController.java"
+      - "docs/api/API-CONTRACTS.md"
+    status: "complete"
+
+  - chain_id: "TRACE-CORPORATE-IDENTITY"
+    requirement: "Canonical Identity userId and fail-closed Corporate eligibility"
+    plan_phase: "Stage 3"
+    plan_item: "Corporate service-to-service integration"
+    tasks: ["CORPORATE-CANONICAL-IDENTITY"]
+    files:
+      - "services/corporate-service/src/main/java/com/banking/platform/corporate/integration/OidcIdentityPrincipalClient.java"
+      - "services/corporate-service/src/main/resources/db/migration/V5__add_membership_user_id.sql"
+      - "services/corporate-service/src/main/java/com/banking/platform/corporate/application/JdbcApproverEligibilityClient.java"
+    status: "complete"
+
+validation:
+  passed: true
+  errors: []
+  warnings:
+    - "Operator CLI, Keycloak admin integration and browser provisioning UI remain separately gated."
+  blocking_issues: []

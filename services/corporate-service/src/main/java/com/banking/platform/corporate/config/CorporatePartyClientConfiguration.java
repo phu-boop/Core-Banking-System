@@ -28,4 +28,22 @@ public class CorporatePartyClientConfiguration {
                 .baseUrl(properties.partyServiceBaseUrl())
                 .build();
     }
+
+    @Bean
+    OAuth2AuthorizedClientManager identityAuthorizedClientManager(
+            ClientRegistrationRepository registrations,
+            OAuth2AuthorizedClientService authorizedClients) {
+        var manager = new AuthorizedClientServiceOAuth2AuthorizedClientManager(
+                registrations, authorizedClients);
+        manager.setAuthorizedClientProvider(
+                OAuth2AuthorizedClientProviderBuilder.builder().clientCredentials().build());
+        return manager;
+    }
+
+    @Bean
+    RestClient identityServiceRestClient(CorporateSecurityProperties properties) {
+        return RestClient.builder()
+                .baseUrl(properties.identityServiceBaseUrl())
+                .build();
+    }
 }

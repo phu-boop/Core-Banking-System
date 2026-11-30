@@ -26,6 +26,31 @@
       "secret": "local-transfer-corporate-secret"
     },
     {
+      "clientId": "identity-provisioner-cli",
+      "name": "Identity Provisioner CLI",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "oauth2DeviceAuthorizationGrantEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "identity-provisioner-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "identity-provisioner",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "core-banking-web",
       "name": "Core Banking Web",
       "enabled": true,
@@ -65,5 +90,25 @@
         }
       ]
     }
-  ]
+  ],
+  "roles": {
+    "client": {
+      "identity-provisioner-cli": [
+        {
+          "name": "operator",
+          "description": "May submit and apply approved Identity provisioning requests"
+        },
+        {
+          "name": "approver",
+          "description": "May approve Identity provisioning requests submitted by another operator"
+        }
+      ],
+      "core-banking-web": [
+        {
+          "name": "user-directory-reader",
+          "description": "May read user mappings and Role Assignments for explicitly allowed Parties"
+        }
+      ]
+    }
+  }
 }
