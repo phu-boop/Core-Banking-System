@@ -3,11 +3,15 @@ package com.banking.platform.corporate.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 
 import com.banking.platform.corporate.domain.PartyReferenceResponse;
 import com.banking.platform.corporate.domain.PartyType;
 import com.banking.platform.corporate.integration.OidcPartyReferenceClient.PartyServiceUnavailableException;
 import com.banking.platform.corporate.integration.PartyReferenceClient;
+import com.banking.platform.corporate.integration.IdentityPrincipalClient;
+import com.banking.platform.corporate.domain.IdentityPrincipalReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Connection;
@@ -66,6 +70,8 @@ class OrganizationEndpointIntegrationTests {
     private JwtDecoder jwtDecoder;
     @MockBean
     private PartyReferenceClient partyReferenceClient;
+    @MockBean
+    private IdentityPrincipalClient identityPrincipalClient;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -79,11 +85,22 @@ class OrganizationEndpointIntegrationTests {
         registry.add("corporate.security.party-client-id", () -> "corporate-party-client");
         registry.add("corporate.security.party-client-secret", () -> "test-party-client-secret");
         registry.add("corporate.security.token-uri", () -> "https://idp.example/realms/banking/protocol/openid-connect/token");
+        registry.add("corporate.security.identity-service-base-url", () -> "http://localhost:8082");
+        registry.add("corporate.security.identity-client-id", () -> "corporate-identity-client");
+        registry.add("corporate.security.identity-client-secret", () -> "test-identity-client-secret");
         registry.add("spring.security.oauth2.client.registration.party-service.client-id",
                 () -> "corporate-party-client");
         registry.add("spring.security.oauth2.client.registration.party-service.client-secret",
                 () -> "test-party-client-secret");
         registry.add("spring.security.oauth2.client.registration.party-service.scope", () -> "party.read");
+        registry.add("spring.security.oauth2.client.registration.identity-service.client-id",
+                () -> "corporate-identity-client");
+        registry.add("spring.security.oauth2.client.registration.identity-service.client-secret",
+                () -> "test-identity-client-secret");
+        registry.add("spring.security.oauth2.client.registration.identity-service.authorization-grant-type",
+                () -> "client_credentials");
+        registry.add("spring.security.oauth2.client.registration.identity-service.scope",
+                () -> "identity.read");
         registry.add("spring.security.oauth2.client.provider.keycloak.token-uri",
                 () -> "https://idp.example/realms/banking/protocol/openid-connect/token");
     }
@@ -129,13 +146,23 @@ class OrganizationEndpointIntegrationTests {
                 "reader-token", "reader-subject", List.of("organization:read"), List.of()));
         when(jwtDecoder.decode("no-access-token")).thenReturn(jwt(
                 "no-access-token", "no-access", List.of(), List.of()));
+        when(identityPrincipalClient.resolve(anyString(), anyString()))
+                .thenAnswer(invocation -> java.util.Optional.of(
+                        new IdentityPrincipalReference(
+                                UUID.nameUUIDFromBytes(invocation.getArgument(1, String.class).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                                "ACTIVE")));
+        when(identityPrincipalClient.findByUserId(any(UUID.class)))
+                .thenAnswer(invocation -> java.util.Optional.of(
+                        new IdentityPrincipalReference(
+                                invocation.getArgument(0, UUID.class),
+                                "ACTIVE")));
     }
 
     @Test
     void createsAndReadsOrganizationAfterValidatingOrganizationParty() throws Exception {
         UUID partyId = UUID.randomUUID();
         when(partyReferenceClient.findById(partyId)).thenReturn(
-                java.util.Optional.of(new PartyReferenceResponse(partyId, PartyType.ORGANIZATION)));
+                java.util.Optional.of(new PartyReferenceResponse(partyId, PartyType.ORGANIZATION, "ACTIVE")));
 
         ResponseEntity<String> created = post("admin-token", partyId);
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -164,7 +191,7 @@ class OrganizationEndpointIntegrationTests {
 
         UUID individualPartyId = UUID.randomUUID();
         when(partyReferenceClient.findById(individualPartyId)).thenReturn(
-                java.util.Optional.of(new PartyReferenceResponse(individualPartyId, PartyType.INDIVIDUAL)));
+                java.util.Optional.of(new PartyReferenceResponse(individualPartyId, PartyType.INDIVIDUAL, "ACTIVE")));
         ResponseEntity<String> wrongType = post("admin-token", individualPartyId);
         assertThat(wrongType.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         assertThat(jdbcTemplate.queryForObject(
@@ -175,7 +202,7 @@ class OrganizationEndpointIntegrationTests {
     void enforcesPartyOneToOneMappingAndAuthorization() throws Exception {
         UUID partyId = UUID.randomUUID();
         when(partyReferenceClient.findById(partyId)).thenReturn(
-                java.util.Optional.of(new PartyReferenceResponse(partyId, PartyType.ORGANIZATION)));
+                java.util.Optional.of(new PartyReferenceResponse(partyId, PartyType.ORGANIZATION, "ACTIVE")));
         assertThat(post("admin-token", partyId).getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(post("admin-token", partyId).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(post("reader-token", UUID.randomUUID()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
@@ -608,8 +635,9 @@ class OrganizationEndpointIntegrationTests {
         String checker = configureChecker(organizationId, "checker-inactive", "CHECKER");
         UUID membershipId = jdbcTemplate.queryForObject("""
                 SELECT membership_id FROM corporate_schema.membership
-                WHERE organization_id = ? AND subject = ?
-                """, UUID.class, organizationId, ISSUER + "/checker-inactive");
+                WHERE organization_id = ? AND user_id = ?
+                """, UUID.class, organizationId,
+                UUID.nameUUIDFromBytes("checker-inactive".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         jdbcTemplate.update("""
                 UPDATE corporate_schema.mandate
                 SET status = 'INACTIVE', updated_at = CURRENT_TIMESTAMP
@@ -652,8 +680,8 @@ class OrganizationEndpointIntegrationTests {
         ResponseEntity<String> membership = restTemplate.postForEntity(
                 "/v1/organizations/" + organizationId + "/members",
                 new HttpEntity<>("""
-                        {"subject":"https://idp.example/realms/banking/checker-api","roleCode":"CHECKER"}
-                        """, headers), String.class);
+                        {"userId":"%s","roleCode":"CHECKER"}
+                        """.formatted(UUID.randomUUID()), headers), String.class);
         assertThat(membership.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         UUID membershipId = UUID.fromString(
                 objectMapper.readTree(membership.getBody()).get("membershipId").asText());
@@ -680,11 +708,13 @@ class OrganizationEndpointIntegrationTests {
         when(jwtDecoder.decode(token)).thenReturn(jwt(
                 token, subject, List.of(), List.of()));
         UUID membershipId = UUID.randomUUID();
+        UUID userId = UUID.nameUUIDFromBytes(
+                subject.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         jdbcTemplate.update("""
                 INSERT INTO corporate_schema.membership
-                    (membership_id, organization_id, subject, role_code, status)
-                VALUES (?, ?, ?, ?, 'ACTIVE')
-                """, membershipId, organizationId, ISSUER + "/" + subject, roleCode);
+                    (membership_id, organization_id, subject, user_id, role_code, status)
+                VALUES (?, ?, ?, ?, ?, 'ACTIVE')
+                """, membershipId, organizationId, ISSUER + "/" + subject, userId, roleCode);
         jdbcTemplate.update("""
                 INSERT INTO corporate_schema.mandate
                     (mandate_id, membership_id, mandate_scope, status)

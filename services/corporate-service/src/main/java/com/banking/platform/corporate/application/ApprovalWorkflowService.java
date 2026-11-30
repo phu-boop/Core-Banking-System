@@ -5,6 +5,7 @@ import com.banking.platform.corporate.domain.ApprovalDecisionResponse;
 import com.banking.platform.corporate.domain.ApprovalHistoryResponse;
 import com.banking.platform.corporate.domain.ApprovalRequestResponse;
 import com.banking.platform.corporate.persistence.ApprovalRepository;
+import com.banking.platform.corporate.integration.IdentityPrincipalClient;
 import com.banking.platform.corporate.web.ApprovalDecisionRequest;
 import com.banking.platform.corporate.web.CreateApprovalRequest;
 import java.util.List;
@@ -17,11 +18,14 @@ import org.springframework.stereotype.Service;
 public class ApprovalWorkflowService {
     private final ApprovalRepository repository;
     private final OrganizationAuthorizationService authorization;
+    private final IdentityPrincipalClient identityPrincipalClient;
 
     public ApprovalWorkflowService(ApprovalRepository repository,
-                                   OrganizationAuthorizationService authorization) {
+                                   OrganizationAuthorizationService authorization,
+                                   IdentityPrincipalClient identityPrincipalClient) {
         this.repository = repository;
         this.authorization = authorization;
+        this.identityPrincipalClient = identityPrincipalClient;
     }
 
     public ApprovalRequestResponse create(UUID organizationId,
@@ -43,7 +47,7 @@ public class ApprovalWorkflowService {
                 organizationId,
                 operationType.trim(),
                 request.operationReference(),
-                actorSubject(jwt),
+                actorUserId(jwt).toString(),
                 correlationId);
     }
 
@@ -81,7 +85,7 @@ public class ApprovalWorkflowService {
             idempotencyKey = request.idempotencyKey();
         }
         return repository.decide(
-                organizationId, approvalId, actorSubject(jwt),
+                organizationId, approvalId, actorUserId(jwt).toString(),
                 decision, request.reason(), idempotencyKey, correlationId);
     }
 
@@ -95,7 +99,11 @@ public class ApprovalWorkflowService {
         return repository.history(organizationId, approvalId);
     }
 
-    private String actorSubject(Jwt jwt) {
-        return jwt.getIssuer() + "/" + jwt.getSubject();
+    private UUID actorUserId(Jwt jwt) {
+        return identityPrincipalClient.resolve(jwt.getIssuer().toString(), jwt.getSubject())
+                .filter(principal -> "ACTIVE".equals(principal.status()))
+                .map(principal -> principal.userId())
+                .orElseThrow(() -> new org.springframework.security.access.AccessDeniedException(
+                        "Authenticated Identity principal is not active"));
     }
 }

@@ -21,6 +21,12 @@ spring:
             client-secret: ${CORPORATE_PARTY_CLIENT_SECRET}
             authorization-grant-type: client_credentials
             scope: ${CORPORATE_PARTY_SCOPE:party.read}
+          identity-service:
+            provider: keycloak
+            client-id: ${CORPORATE_IDENTITY_CLIENT_ID}
+            client-secret: ${CORPORATE_IDENTITY_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+            scope: ${CORPORATE_IDENTITY_SCOPE:identity.read}
         provider:
           keycloak:
             token-uri: ${KEYCLOAK_TOKEN_URI}
@@ -34,6 +40,9 @@ corporate:
     party-client-id: ${CORPORATE_PARTY_CLIENT_ID}
     party-client-secret: ${CORPORATE_PARTY_CLIENT_SECRET}
     token-uri: ${KEYCLOAK_TOKEN_URI}
+    identity-service-base-url: ${IDENTITY_SERVICE_BASE_URL}
+    identity-client-id: ${CORPORATE_IDENTITY_CLIENT_ID}
+    identity-client-secret: ${CORPORATE_IDENTITY_CLIENT_SECRET}
 
 server:
   port: ${SERVER_PORT:8083}

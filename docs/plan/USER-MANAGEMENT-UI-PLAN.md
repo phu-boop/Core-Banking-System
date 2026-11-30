@@ -65,7 +65,7 @@ These decisions do not by themselves define the exact OIDC role/audience claims,
 - [x] Limit Keycloak administrative integration to `manage-users` in `core-banking`; do not grant realm administrator privileges to the provisioning service account.
 - [x] Set the banking realm access-token maximum lifetime to five minutes; this is bounded revocation delay, not immediate token revocation.
 - [ ] Define Role Assignment validation, audit storage/recovery, command idempotency, safe break-glass procedure, and JWT revocation expectations.
-- [ ] Specify Identity lookup by `userId`, Party owner verification, and Corporate Membership/approver lookup contracts; plan an evidence-based migration for existing Corporate `subject` values.
+- [ ] Plan and approve an evidence-based migration for existing Corporate `subject` values.
 - [ ] Record and approve these decisions and contracts in the relevant ADR/API docs before implementing provisioning operations.
 
 **Gate:** Architecture, operator roles, approval boundary, lifecycle ordering, Keycloak admin scope, separate workload, and five-minute token lifetime are approved. Implementation is still blocked until the exact token audience/claim mapping, database/audit design, recovery controls, Party/Identity/Corporate service contracts, and existing Corporate Membership migration approach are specified. Do not create a public admin API, browser write UI, or use the schema migrator as an ad-hoc runtime provisioning identity.
@@ -209,7 +209,7 @@ No general user-search endpoint, permission-catalog write operation, Role Versio
 - [ ] Implement approved mapping lifecycle operations and Party-link validation through the Party Service owner API.
 - [ ] Implement Role Assignment and revocation using a published Role Version, supported scope, assigner, effective time, optional expiry, reason, ticket reference, second approver, and durable audit.
 - [ ] Enforce operator authorization and approved scope in the provisioning tool; fail closed when owner services or audit storage are unavailable.
-- [ ] Keep Corporate Membership/Mandate operations in Corporate and preserve its eligibility and Maker/Checker rules.
+- [x] Keep Corporate Membership/Mandate operations in Corporate and preserve its eligibility and Maker/Checker rules using canonical `userId`.
 - [ ] Use a least-privilege provisioning identity separate from both the read-only runtime role and schema migrator; do not put privileged credentials in frontend configuration.
 - [ ] Make retriable commands idempotent where approved, preserve existing grants/assignments, and fail closed on invalid scope, inactive principals, and unavailable owner services.
 - [ ] Add backend unit and PostgreSQL integration tests for authorization, Party validation, audit, duplicate/retried commands, assignment expiry/revocation, and overlapping grant sources.
