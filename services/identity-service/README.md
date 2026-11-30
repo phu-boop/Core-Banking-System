@@ -5,9 +5,13 @@ Read-only identity mapping, principal resolution, and the shared Role/Permission
 ## Current scope
 
 - `GET /v1/identity/me` returns `userId`, optional `partyId` and scoped grants.
+- `GET /v1/identity/users` returns a bounded page of identity mappings and Role Assignment summaries within the caller's explicitly allowed Parties.
 - `POST /internal/v1/principals:resolve` resolves a validated issuer/subject pair to the canonical active `userId`.
 - `GET /internal/v1/principals/{userId}` returns only the canonical active principal reference.
 - Only pre-provisioned mappings with status `ACTIVE` are accepted. Unknown and `DISABLED` mappings receive `403 Forbidden`.
+- The user directory requires the `identity-service` audience, the `core-banking-web:user-directory-reader` client role, an active Identity mapping, and an active `identity_directory_party_access` row. It does not accept a caller-supplied Party scope; exact-user searches outside the allowlist return an empty result.
+- Directory results contain only internal user ID, mapping status, Party ID, and Role Assignment role/scope/status/validity metadata. They do not include subject, email, names, credentials, tokens, or audit history.
+- The runtime app role has read-only access to the Party allowlist. Grant/revoke management is a separate, out-of-band Identity process and has no API or browser write path in this slice.
 - The shared catalog contains the ten default global roles and permission status metadata. No role is assigned to a default user.
 - Only `account:read` is `ACTIVE`, and the published `RETAIL_CUSTOMER` version grants it with `SELF` scope. Other seeded versions remain `DRAFT` until their API enforcement is implemented and verified.
 - Role-derived grants are resolved from active, unexpired assignments to published role versions. Expired, revoked, draft-version and non-`ACTIVE` permissions are not returned. Assignment rows are the grant provenance; multiple assignments may resolve to the same effective grant without overwriting one another.
@@ -58,9 +62,9 @@ Apply migrations explicitly as `identity_service_migrator`:
 ./mvnw -f services/identity-service/pom.xml flyway:migrate
 ```
 
-Flyway is disabled at application startup. `V1` creates the issuer/subject mapping and legacy scoped-grant tables; `V2` creates Identity resolution audit; `V3` adds the Permission/Role/Role Version/Role Assignment schema; `V4` seeds the shared catalog and default Role Versions; `V5` creates immutable provisioning request/approval state, external operation steps and append-only provisioning audit. Do not edit or rerun V1/V2/V3/V4 on an existing database. V4 is idempotent and does not update role assignments or existing grants. The runtime role receives `SELECT` on the catalog and assignment tables, not write access or access to Flyway history/other schemas.
+Flyway is disabled at application startup. `V1` creates the issuer/subject mapping and legacy scoped-grant tables; `V2` creates Identity resolution audit; `V3` adds the Permission/Role/Role Version/Role Assignment schema; `V4` seeds the shared catalog and default Role Versions; `V5` creates immutable provisioning request/approval state, external operation steps and append-only provisioning audit; `V8` creates the explicit operator-to-Party directory allowlist and grants the runtime app role read-only access. Do not edit or rerun V1/V2/V3/V4 on an existing database. V4 is idempotent and does not update role assignments or existing grants. The runtime role receives `SELECT` on the catalog, assignments and directory allowlist, not write access or access to Flyway history/other schemas.
 
-The separate `identity_service_provisioner` role receives table-specific provisioning-state DML and only the SELECT/Role Assignment DML required by the initial provisioning slice. It must not run Flyway, own the Identity schema or receive the runtime application's principal-resolution credential. Provisioning requests and audit are append-only for the provisioner; approvals are immutable and request status transitions are database-guarded. V6 adds the least-privilege mapping/catalog reads and assignment writes; V7 locks approvals and constrains status transitions. The bootstrap is required before applying V5 on a fresh database; an existing database must have the role created and granted through the approved ownership procedure, not by the application runtime.
+The separate `identity_service_provisioner` role receives table-specific provisioning-state DML and only the SELECT/Role Assignment DML required by the initial provisioning slice. It must not run Flyway, own the Identity schema or receive the runtime application's principal-resolution credential. Provisioning requests and audit are append-only for the provisioner; approvals are immutable and request status transitions are database-guarded. V6 adds the least-privilege mapping/catalog reads and assignment writes; V7 locks approvals and constrains status transitions. The Party allowlist is not writable by the runtime or provisioner role; its controlled grant/revoke process remains an operational prerequisite. The bootstrap is required before applying V5 on a fresh database; an existing database must have the role created and granted through the approved ownership procedure, not by the application runtime.
 
 The initial operator workflow is documented in [Identity Provisioner](../identity-provisioner/README.md). It supports only approved `SELF` Role Assignment/revocation commands; it does not create Identity mappings, link Parties, change Keycloak users, or expose a browser write API.
 
@@ -74,7 +78,7 @@ Run from the repository root:
 ./mvnw -f services/identity-service/pom.xml verify
 ```
 
-PostgreSQL integration tests use Testcontainers and require Docker. They verify principal resolution, denied unknown/disabled identities, unique issuer/subject mapping, catalog seed idempotency, legacy-data preservation, Role Version integrity/immutability, assignment expiry/revocation/provenance, rejected scopes, restricted-permission filtering and runtime schema permissions. Unit tests cover issuer, audience, subject and token-time validation.
+PostgreSQL integration tests use Testcontainers and require Docker. They verify principal resolution, denied unknown/disabled identities, Party-allowlisted directory reads, denied unscoped reads, least-privilege runtime access, unique issuer/subject mapping, catalog seed idempotency, legacy-data preservation, Role Version integrity/immutability, assignment expiry/revocation/provenance, rejected scopes, restricted-permission filtering and runtime schema permissions. Unit tests cover issuer, audience, subject and token-time validation.
 
 ## Container image
 

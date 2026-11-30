@@ -50,3 +50,16 @@ test("provisioner CLI is a public device-flow client with its dedicated audience
   assert.equal(audienceMapper?.config["id.token.claim"], "false");
   assert.deepEqual(clientRoles, ["approver", "operator"]);
 });
+
+test("the web client has a separate role for the Party-scoped user directory", () => {
+  const client = realm.clients.find((item) => item.clientId === "core-banking-web");
+  const clientRoles = realm.roles.client["core-banking-web"].map((role) => role.name);
+
+  assert.ok(client);
+  assert.ok(client.protocolMappers.some(
+    (mapper) =>
+      mapper.protocolMapper === "oidc-audience-mapper" &&
+      mapper.config["included.client.audience"] === "identity-service",
+  ));
+  assert.deepEqual(clientRoles, ["user-directory-reader"]);
+});

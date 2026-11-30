@@ -8,7 +8,7 @@
 
 - Keycloak authenticates users and issues tokens; Identity Service resolves a validated `(issuer, subject)` to `userId`, optional `partyId`, and scoped grants.
 - The frontend already calls `GET /v1/identity/me` server-side. The access token must remain server-side.
-- Identity Role/Permission catalog and Role Assignments exist, but no public user, mapping, role-assignment, or grant-provisioning APIs exist.
+- Identity Role/Permission catalog and Role Assignments exist. A Party-allowlisted user-directory read API is now implemented; mapping and Role Assignment writes remain private to the out-of-band provisioning workload.
 - Only `account:read` is currently `ACTIVE`; no Role Assignment is created for a default user.
 - Supported scopes are `SELF`, `ORGANIZATION`, and `BRANCH`. There is no `GLOBAL` scope.
 - Corporate Membership and Mandate remain Corporate-owned and are not replaced by Identity Roles.
@@ -25,6 +25,7 @@ The project owner selected these directions on 2026-11-28:
 - A dedicated Keycloak CLI client uses `operator` and `approver` client roles. Only an independent realm administrator assigns those roles. The provisioning workload's Keycloak service account is limited to `manage-users` in the `core-banking` realm.
 - **Approved:** Corporate-to-Identity and Corporate-to-Party machine calls use separate client-credentials clients, service audiences `identity-service` and `party-service`, and endpoint-specific client roles `identity-principal-resolver` and `party-reference-reader`. These are service authorities, not global end-user Roles or Permissions.
 - Set the realm access-token lifetime to a maximum of five minutes. This limits but does not eliminate the stale JWT window; it does not imply immediate revocation or shorten refresh/session lifetime.
+- **Approved (2026-11-30):** Administrative user lookup is Party-scoped. Identity maintains an explicit operator-to-Party allowlist; callers cannot supply or widen the Party scope. Audit-history browsing remains unapproved.
 - Corporate Membership should reference the canonical Identity `userId`, not a bare external subject. Corporate lookup/verification and any required data migration must be designed before implementation.
 - Identity controls whether its local mapping is active. A disable operation must disable both Keycloak login and the Identity mapping. Already-issued tokens can remain valid until expiry or provider revocation; affected resource services must not rely solely on Identity mapping disable while they still authorize JWT claims locally.
 - Party association must be validated through the Party Service owner API. **Approved:** only an `ACTIVE` `INDIVIDUAL` Party may be linked to a user's Identity mapping; the exact service-authenticated lookup contract remains to be specified.
@@ -51,7 +52,7 @@ The initial operator token contract, least-privilege database grants, append-onl
 
 **Goal:** Resolve the security and lifecycle decisions that block the provisioning tool and any administrative read UI.
 
-- [x] Define who performs provisioning changes: designated internal operators use an out-of-band process; privileged Role Assignment changes require a second approver. Authorization to browse user records or audit history remains open.
+- [x] Define who performs provisioning changes: designated internal operators use an out-of-band process; privileged Role Assignment changes require a second approver. Administrative user lookup is Party-scoped through an explicit Identity allowlist; audit-history access remains open.
 - [x] Decide how administrator authority is scoped: provisioning is out-of-band; no system-wide administrator role or browser write UI is approved. `GLOBAL` remains unsupported.
 - [x] Define the high-level user lifecycle: disable both Keycloak login and the Identity mapping; already-issued access tokens remain usable until expiry or provider revocation, so this is not immediate revocation at services still using local JWT claims.
 - [x] Decide how a Party link is verified: use the Party Service owner API; only `ACTIVE` `INDIVIDUAL` Parties may be linked; exact service-authenticated contract remains open.
@@ -122,8 +123,8 @@ The project owner approved this architecture baseline on 2026-11-28 and approved
 
 The following are findings from the current implementation, not new APIs or approved behavior:
 
-- **Identity:** `GET /v1/identity/me` resolves the authenticated token's `(issuer, subject)` to `userId`, optional `partyId`, and grants. Identity validates the `identity-service` audience. There is no lookup-by-`userId` or Corporate service contract today.
-- **Identity service authorization:** Identity currently validates issuer, audience, and nonblank subject, but does not apply endpoint-specific service-role authorization. A valid `identity-service` audience alone is not a sufficient authorization contract for new principal lookup endpoints.
+- **Identity:** `GET /v1/identity/me` resolves the authenticated token's `(issuer, subject)` to `userId`, optional `partyId`, and grants. `GET /v1/identity/users` exposes only records within the active operator-to-Party allowlist. Identity also has private principal-reference endpoints for Corporate service callers.
+- **Identity service authorization:** Identity validates issuer, audience, and nonblank subject, and applies endpoint-specific roles for private principal resolution and Party-scoped user-directory reads. An audience alone is not sufficient authorization.
 - **Party:** `GET /v1/customers/{partyId}` returns `partyId`, `partyType`, and `status`, but is guarded by the user permission `party:read`. Corporate configures a client-credentials registration with default scope `party.read` and calls this route; however, Party's JWT converter maps `party_permissions` and `realm_access.roles`, not OAuth scopes, and the checked-in realm config does not show a role mapping for that service account. Thus the current configuration does not establish that the Corporate service token is authorized for the route. There is no dedicated provisioning/owner endpoint. Party types are `INDIVIDUAL` and `ORGANIZATION`; statuses are `ACTIVE` and `INACTIVE`.
 - **Corporate:** Membership persists an opaque `subject TEXT`. Membership creation accepts that value from the request, while approver eligibility and maker/checker identity compare issuer-qualified subjects. The Corporate schema is owned by Corporate; Identity must not migrate or write its tables.
 
@@ -183,7 +184,7 @@ Database authority:
 
 - `identity_service_migrator` creates and later publishes the schema.
 - `identity_service_provisioner` may insert/select/update only provisioning request, approval, operation and step tables, insert/select audit records, read the required Identity mapping and Role/Permission catalog, and insert/update Role Assignments; it must not own Flyway or access unrelated schemas.
-- `identity_service_app` remains principal-resolution-only and must not receive provisioning table DML.
+- `identity_service_app` may read principal data, Role Assignments and the explicit Party allowlist; it must not receive provisioning table DML or allowlist write access.
 - Audit tables are append-only to the provisioner: no update/delete grant; audit reads require a separate read policy not yet approved.
 
 Idempotency and replay:
@@ -195,7 +196,7 @@ Idempotency and replay:
 - Approval is bound to the exact canonical request payload hash and cannot be reused after a request changes or is cancelled.
 - `DRAFT` is only a CLI preview and is never persisted as an approved action.
 
-No general user-search endpoint, permission-catalog write operation, Role Version publication operation, direct-grant operation, or browser-facing endpoint is included in this proposal.
+No unscoped user-search endpoint, permission-catalog write operation, Role Version publication operation, direct-grant operation, or browser-facing provisioning endpoint is included in this proposal. The user-directory read endpoint is Party-allowlisted and exposes no write operations.
 
 ## Stage 3 — Build controlled out-of-band Identity provisioning
 
@@ -211,7 +212,7 @@ No general user-search endpoint, permission-catalog write operation, Role Versio
 - [x] Configure the dedicated Keycloak public client with device authorization, the `identity-provisioner` audience mapper, and separate `operator`/`approver` client roles.
 - [ ] Define operational recovery/break-glass and cross-system retry procedures before expanding the CLI beyond Role Assignments.
 - [x] Add private API endpoints for dry-run, submit, get-by-ID, approve, and apply, guarded by operator/approver client roles.
-- [ ] Implement a scoped operator user lookup without exposing unnecessary credentials, tokens, or PII.
+- [x] Implement a Party-scoped operator user lookup without exposing unnecessary credentials, tokens, or PII.
 - [x] Implement Role Assignment and revocation using a published Role Version, `SELF` scope, active Identity mappings, effective time, optional expiry, reason, ticket reference, distinct second approver, and durable audit.
 - [ ] Implement approved mapping lifecycle operations and Party-link validation through the Party Service owner API; Keycloak user administration remains unimplemented.
 - [x] Enforce operator authorization, audience/client-role contract, active Identity mapping, and approved `SELF` scope; fail closed on invalid target, role, or assignment state.
@@ -220,7 +221,8 @@ No general user-search endpoint, permission-catalog write operation, Role Versio
 - [x] Make submission and completed apply replay idempotent, preserve existing grants/assignments, and fail closed on invalid scope or inactive principals.
 - [x] Add PostgreSQL integration tests for authorization, audit, duplicate/retried commands, assignment/revocation, database role boundaries, and immutable approval/status constraints.
 - [x] Add CLI tests for device authorization, secret-safe output, API error mapping, and HTTPS/loopback configuration; verify realm client settings.
-- [ ] Add expiry-specific and overlapping-grant integration tests for the provisioner, plus Party/Keycloak integration tests when those operations are implemented.
+- [x] Add expiry-specific and overlapping-grant integration tests for the provisioner.
+- [ ] Add Party/Keycloak integration tests when those operations are implemented.
 
 **Acceptance for the implemented slice:** Individually authenticated mapped operators can use the CLI to dry-run and submit only supported `SELF` assignment changes; a different mapped approver approves the immutable request; successful changes are audited transactionally. Lifecycle, reconciliation, and rollout acceptance remain open.
 
@@ -228,14 +230,17 @@ No general user-search endpoint, permission-catalog write operation, Role Versio
 
 **Goal:** Any future administrative interface is read-only unless a new owner-approved decision explicitly authorizes browser provisioning. Read access itself must be authorized and scoped.
 
-- [ ] Approve the audience, permission, and scope for administrative user lookup before building a list/search or detail view.
-- [ ] Add a user list/search and user detail view using the approved lookup API and minimum necessary fields.
-- [ ] Show mapping status, Party link, Role Assignments, scopes, validity dates, and relevant audit history.
-- [ ] Do not add browser write actions for Party linking, Role Assignment, or disable/revoke under the current out-of-band decision.
-- [ ] Display only scopes returned by the approved API; do not infer `GLOBAL` or expand a scope in the browser.
-- [ ] Keep Corporate Membership/Mandate management separate or link to its approved Corporate workflow.
-- [ ] Ensure access tokens and privileged credentials are never sent to or stored in browser code.
-- [ ] Add frontend tests for authorized/denied reads, unavailable service, and empty or malformed data states.
+- [x] Approve the audience, permission, and scope for administrative user lookup: `identity-service` audience, Keycloak `core-banking-web:user-directory-reader` client role, and explicit Identity operator-to-Party allowlist.
+- [x] Add a bounded user list/search and detail view using the Party-scoped lookup API and minimum necessary fields.
+- [x] Show mapping status, Party link, Role Assignments, scopes, and validity dates.
+- [ ] Show relevant audit history only after audit-read authorization and retention are approved.
+- [x] Do not add browser write actions for Party linking, Role Assignment, or disable/revoke under the current out-of-band decision.
+- [x] Display only scopes returned by the approved API; do not infer `GLOBAL` or expand a scope in the browser.
+- [x] Keep Corporate Membership/Mandate management separate from this Identity directory.
+- [x] Keep access tokens server-side and never expose privileged credentials to browser code.
+- [x] Add frontend tests for authorized/denied reads, unavailable service, and empty or malformed data states.
+
+**Operational boundary:** The runtime Identity role can read but cannot change the Party allowlist. Grant/revoke administration remains an out-of-band Identity process and must be defined before operational rollout. The directory does not expose audit records.
 
 **Acceptance:** The UI exposes no provisioning mutations under the current decision and clearly reports lookup authorization and service errors.
 

@@ -60,6 +60,12 @@ public class IdentitySecurityConfiguration {
                 roles.forEach(role -> authorities.add(
                         new SimpleGrantedAuthority(role.toString())));
             }
+            if (resourceAccess instanceof Map<?, ?> resources
+                    && resources.get("core-banking-web") instanceof Map<?, ?> client
+                    && client.get("roles") instanceof Collection<?> roles) {
+                roles.forEach(role -> authorities.add(
+                        new SimpleGrantedAuthority("core-banking-web:" + role)));
+            }
             return authorities;
         });
         return converter;

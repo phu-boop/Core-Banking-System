@@ -24,9 +24,10 @@
 
 ## Authentication — Identity & Access
 
-| Method / endpoint (PROPOSED) | Request → response | Validation | Authorization | Error cases | Idempotency |
+| Method / endpoint | Request → response | Validation | Authorization | Error cases | Idempotency |
 |---|---|---|---|---|---|
 | `GET /v1/identity/me` | none → validated internal principal (`userId`, optional `partyId`, approved context) | Validate Keycloak OIDC token and resolve active `(issuer, subject)` mapping | Authenticated principal; only trusted grants/context returned | invalid/expired token, inactive identity, forbidden | Not applicable |
+| `GET /v1/identity/users` | optional exact `userId`, bounded `offset`/`limit` → paginated mappings and Role Assignment summaries | Active operator mapping; exact user UUID; bounded pagination; results must match an active Identity operator-to-Party allowlist entry | `identity-service` audience, `core-banking-web:user-directory-reader` client role, active Identity mapping, and explicit Party allowlist; Party scope is never caller-selected | invalid token, missing role/scope, invalid pagination, unavailable Identity | Not applicable |
 | `POST /internal/v1/principals:resolve` | validated issuer/subject pair supplied by Corporate → canonical `userId`, active status | Issuer/subject pair, active Identity mapping | Service audience `identity-service` plus client role `identity-principal-resolver` | invalid principal, inactive mapping, forbidden, unavailable Identity | Not applicable |
 | `GET /internal/v1/principals/{userId}` | internal canonical user ID → active status and canonical `userId` | Target is a UUID; principal exists and is active | Private approved caller with audience `identity-service` and the corresponding private client role | not found, inactive principal, forbidden | Not applicable |
 | `POST /internal/v1/provisioning/dry-runs` **(PROPOSED)** | immutable action preview → resolved target and validation/approval requirements | Exact target, action, scope, ticket and reason | Keycloak client role `operator`; no mutation | invalid action, forbidden, owner dependency unavailable | No mutation; dry-run must not persist an approved request |
