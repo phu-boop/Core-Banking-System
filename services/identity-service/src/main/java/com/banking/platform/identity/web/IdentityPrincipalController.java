@@ -1,30 +1,54 @@
 package com.banking.platform.identity.web;
 
 import com.banking.platform.identity.application.IdentityPrincipalService;
+import com.banking.platform.identity.application.IdentityUserDirectoryService;
 import com.banking.platform.identity.domain.IdentityPrincipalResponse;
 import com.banking.platform.identity.domain.PrivateIdentityPrincipalResponse;
+import com.banking.platform.identity.domain.IdentityUserDirectoryResponse;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 public class IdentityPrincipalController {
 
     private final IdentityPrincipalService identityPrincipalService;
+    private final IdentityUserDirectoryService identityUserDirectoryService;
 
-    public IdentityPrincipalController(IdentityPrincipalService identityPrincipalService) {
+    public IdentityPrincipalController(
+            IdentityPrincipalService identityPrincipalService,
+            IdentityUserDirectoryService identityUserDirectoryService) {
         this.identityPrincipalService = identityPrincipalService;
+        this.identityUserDirectoryService = identityUserDirectoryService;
     }
 
     @GetMapping("/v1/identity/me")
     public IdentityPrincipalResponse currentPrincipal(@AuthenticationPrincipal Jwt jwt) {
         return identityPrincipalService.resolve(jwt.getIssuer().toString(), jwt.getSubject());
+    }
+
+    @GetMapping("/v1/identity/users")
+    @PreAuthorize("hasAuthority('core-banking-web:user-directory-reader')")
+    public IdentityUserDirectoryResponse userDirectory(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID userId,
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(defaultValue = "50") int limit) {
+        if (offset < 0 || offset > 10_000 || limit < 1 || limit > 100) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "offset must be 0..10000 and limit must be 1..100");
+        }
+        return identityUserDirectoryService.search(
+                jwt.getIssuer().toString(), jwt.getSubject(), userId, offset, limit);
     }
 
     @PostMapping("/internal/v1/principals:resolve")

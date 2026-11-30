@@ -172,6 +172,7 @@ class IdentityPrincipalEndpointIntegrationTests {
             statement.execute("TRUNCATE TABLE identity_schema.role_assignment");
             statement.execute("""
                     TRUNCATE TABLE
+                        identity_schema.identity_directory_party_access,
                         identity_schema.provisioning_audit,
                         identity_schema.provisioning_step,
                         identity_schema.provisioning_operation,
@@ -187,6 +188,12 @@ class IdentityPrincipalEndpointIntegrationTests {
                 "identity-service", List.of("identity-principal-resolver")));
         when(jwtDecoder.decode("no-role-token")).thenReturn(jwt(
                 "no-role-token", "corporate-subject"));
+        when(jwtDecoder.decode("directory-reader-token")).thenReturn(jwtWithRoles(
+                "directory-reader-token", "active-subject",
+                "core-banking-web", List.of("user-directory-reader")));
+        when(jwtDecoder.decode("disabled-directory-reader-token")).thenReturn(jwtWithRoles(
+                "disabled-directory-reader-token", "disabled-subject",
+                "core-banking-web", List.of("user-directory-reader")));
     }
 
     @Test
@@ -267,6 +274,17 @@ class IdentityPrincipalEndpointIntegrationTests {
                 .isInstanceOf(org.springframework.dao.DataAccessException.class);
         assertThatThrownBy(() -> jdbcTemplate.queryForObject(
                         "SELECT count(*) FROM " + OTHER_SCHEMA + ".private_probe", Integer.class))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM identity_schema.identity_directory_party_access",
+                        Integer.class))
+                .isZero();
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO identity_schema.identity_directory_party_access
+                    (access_id, operator_user_id, party_id, status, granted_by,
+                     reason, ticket_reference)
+                VALUES (?, ?, ?, 'ACTIVE', 'RUNTIME', 'Denied write', 'CHG-RUNTIME')
+                """, UUID.randomUUID(), ACTIVE_USER_ID, ACTIVE_PARTY_ID))
                 .isInstanceOf(org.springframework.dao.DataAccessException.class);
     }
 
@@ -576,6 +594,101 @@ class IdentityPrincipalEndpointIntegrationTests {
                 new HttpEntity<>(allowedHeaders),
                 String.class);
         assertThat(disabledLookup.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void userDirectoryRequiresReaderRoleAndReturnsOnlyExplicitlyAllowedParties() throws Exception {
+        UUID allowedUserId = UUID.randomUUID();
+        UUID otherPartyUserId = UUID.randomUUID();
+        UUID otherPartyId = UUID.randomUUID();
+        UUID assignmentId = UUID.randomUUID();
+        ResponseEntity<String> missingPartyAccess = restTemplate.exchange(
+                "/v1/identity/users", HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders("directory-reader-token")), String.class);
+        assertThat(missingPartyAccess.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        ResponseEntity<String> disabledOperator = restTemplate.exchange(
+                "/v1/identity/users", HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders("disabled-directory-reader-token")), String.class);
+        assertThat(disabledOperator.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        try (Connection migrator = migratorConnection()) {
+            try (var insertUser = migrator.prepareStatement("""
+                    INSERT INTO identity_schema.user_identity
+                        (user_id, issuer, subject, party_id, status)
+                    VALUES (?, ?, ?, ?, 'ACTIVE')
+                    """)) {
+                insertUser.setObject(1, allowedUserId);
+                insertUser.setString(2, ISSUER);
+                insertUser.setString(3, "directory-allowed-" + allowedUserId);
+                insertUser.setObject(4, ACTIVE_PARTY_ID);
+                insertUser.executeUpdate();
+                insertUser.setObject(1, otherPartyUserId);
+                insertUser.setString(3, "directory-unallowed-" + otherPartyUserId);
+                insertUser.setObject(4, otherPartyId);
+                insertUser.executeUpdate();
+            }
+            try (var grant = migrator.prepareStatement("""
+                    INSERT INTO identity_schema.identity_directory_party_access
+                        (access_id, operator_user_id, party_id, status, granted_by,
+                         reason, ticket_reference)
+                    VALUES (?, ?, ?, 'ACTIVE', 'TEST_ADMIN', 'Directory test', 'CHG-TEST')
+                    """)) {
+                grant.setObject(1, UUID.randomUUID());
+                grant.setObject(2, ACTIVE_USER_ID);
+                grant.setObject(3, ACTIVE_PARTY_ID);
+                grant.executeUpdate();
+            }
+            insertRoleAssignment(migrator, assignmentId, allowedUserId,
+                    "10000000-0000-4000-8000-000000000001",
+                    "SELF", ACTIVE_PARTY_ID.toString(), "ACTIVE",
+                    Instant.now().minusSeconds(10), null, null);
+        }
+
+        try {
+            ResponseEntity<String> denied = restTemplate.exchange(
+                    "/v1/identity/users", HttpMethod.GET,
+                    new HttpEntity<>(bearerHeaders("no-role-token")), String.class);
+            assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+            ResponseEntity<String> response = restTemplate.exchange(
+                    "/v1/identity/users?limit=50&offset=0", HttpMethod.GET,
+                    new HttpEntity<>(bearerHeaders("directory-reader-token")), String.class);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+            JsonNode body = objectMapper.readTree(response.getBody());
+            assertThat(body.get("total").asLong()).isEqualTo(2);
+            assertThat(body.get("users").findValuesAsText("userId"))
+                    .containsExactlyInAnyOrder(ACTIVE_USER_ID.toString(), allowedUserId.toString());
+            assertThat(body.get("users").findValuesAsText("userId"))
+                    .doesNotContain(otherPartyUserId.toString());
+            JsonNode assignment = body.get("users").findValue("roleCode");
+            assertThat(assignment.asText()).isEqualTo("RETAIL_CUSTOMER");
+            assertThat(body.get("users").toString()).doesNotContain("directory-unallowed-");
+
+            ResponseEntity<String> outOfScopeSearch = restTemplate.exchange(
+                    "/v1/identity/users?userId=" + otherPartyUserId, HttpMethod.GET,
+                    new HttpEntity<>(bearerHeaders("directory-reader-token")), String.class);
+            assertThat(outOfScopeSearch.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(objectMapper.readTree(outOfScopeSearch.getBody()).get("total").asLong())
+                    .isZero();
+
+            ResponseEntity<String> invalidLimit = restTemplate.exchange(
+                    "/v1/identity/users?limit=101", HttpMethod.GET,
+                    new HttpEntity<>(bearerHeaders("directory-reader-token")), String.class);
+            assertThat(invalidLimit.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        } finally {
+            try (Connection migrator = migratorConnection();
+                    Statement cleanup = migrator.createStatement()) {
+                cleanup.executeUpdate("TRUNCATE TABLE identity_schema.identity_directory_party_access");
+                cleanup.executeUpdate("""
+                        DELETE FROM identity_schema.role_assignment
+                        WHERE assignment_id = '%s'
+                        """.formatted(assignmentId));
+                cleanup.executeUpdate("""
+                        DELETE FROM identity_schema.user_identity
+                        WHERE user_id IN ('%s', '%s')
+                        """.formatted(allowedUserId, otherPartyUserId));
+            }
+        }
     }
 
     @Test

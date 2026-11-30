@@ -144,7 +144,11 @@ export default async function Home() {
             {navigation.map((item) => (
               <li key={item.label}>
                 {item.href ? (
-                  <Link className="nav-item nav-item-active" href={item.href} aria-current="page">
+                  <Link
+                    className={item.href === "/" ? "nav-item nav-item-active" : "nav-item"}
+                    href={item.href}
+                    aria-current={item.href === "/" ? "page" : undefined}
+                  >
                     <Icon name={item.icon} />
                     <span>{item.label}</span>
                   </Link>
@@ -166,7 +170,7 @@ export default async function Home() {
           </span>
           <p>
             <strong>An toàn là ưu tiên</strong>
-            <span>Giao diện chưa kết nối dữ liệu</span>
+            <span>Dữ liệu chỉ hiển thị theo quyền được cấp</span>
           </p>
         </div>
       </aside>

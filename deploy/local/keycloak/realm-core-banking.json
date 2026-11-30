@@ -102,6 +102,12 @@
           "name": "approver",
           "description": "May approve Identity provisioning requests submitted by another operator"
         }
+      ],
+      "core-banking-web": [
+        {
+          "name": "user-directory-reader",
+          "description": "May read user mappings and Role Assignments for explicitly allowed Parties"
+        }
       ]
     }
   }

@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -265,6 +266,40 @@ class ProvisioningEndpointIntegrationTests {
     }
 
     @Test
+    void persistsOptionalAssignmentExpiry() throws Exception {
+        Instant expiresAt = Instant.now().plusSeconds(30L * 24 * 60 * 60)
+                .truncatedTo(ChronoUnit.MICROS);
+        ResponseEntity<String> submitted = post(
+                "/internal/v1/provisioning/requests",
+                "operator-token",
+                assignRoleCommand("Temporary access", "CHG-2201", expiresAt),
+                "temporary-access-2201");
+        String requestId = jsonField(submitted, "requestId");
+        String payloadHash = jsonField(submitted, "payloadHash");
+
+        assertThat(post("/internal/v1/provisioning/requests/" + requestId + "/approve",
+                "approver-token", hashBody(payloadHash), null).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(post("/internal/v1/provisioning/requests/" + requestId + "/apply",
+                "operator-token", hashBody(payloadHash), null).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+
+        UUID assignmentId = jdbcTemplate.queryForObject("""
+                SELECT assignment_id
+                FROM identity_schema.role_assignment
+                WHERE user_id = ? AND role_version_id = ? AND assigned_by = ?
+                """, UUID.class, TARGET_ID, RETAIL_ROLE_VERSION, OPERATOR_ID.toString());
+        java.sql.Timestamp storedExpiry = jdbcTemplate.queryForObject("""
+                SELECT expires_at
+                FROM identity_schema.role_assignment
+                WHERE assignment_id = ?
+                """, java.sql.Timestamp.class, assignmentId);
+
+        assertThat(storedExpiry).isNotNull();
+        assertThat(storedExpiry.toInstant()).isEqualTo(expiresAt);
+    }
+
+    @Test
     void requestReadAllowsMappedApproversButRejectsUnrelatedClientRoles() {
         ResponseEntity<String> submitted = post(
                 "/internal/v1/provisioning/requests",
@@ -369,6 +404,7 @@ class ProvisioningEndpointIntegrationTests {
     @Test
     void revokesOnlyTheApprovedActiveAssignment() throws Exception {
         UUID assignmentId = UUID.randomUUID();
+        UUID overlappingAssignmentId = UUID.randomUUID();
         try (Connection connection = migratorConnection();
                 var insert = connection.prepareStatement("""
                         INSERT INTO identity_schema.role_assignment
@@ -376,11 +412,13 @@ class ProvisioningEndpointIntegrationTests {
                              status, assigned_by, valid_from)
                         VALUES (?, ?, ?, 'SELF', ?, 'ACTIVE', 'test-operator', CURRENT_TIMESTAMP)
                         """)) {
-            insert.setObject(1, assignmentId);
-            insert.setObject(2, TARGET_ID);
-            insert.setObject(3, RETAIL_ROLE_VERSION);
-            insert.setString(4, PARTY_ID.toString());
-            insert.executeUpdate();
+            for (UUID id : List.of(assignmentId, overlappingAssignmentId)) {
+                insert.setObject(1, id);
+                insert.setObject(2, TARGET_ID);
+                insert.setObject(3, RETAIL_ROLE_VERSION);
+                insert.setString(4, PARTY_ID.toString());
+                insert.executeUpdate();
+            }
         }
 
         String command = """
@@ -402,6 +440,14 @@ class ProvisioningEndpointIntegrationTests {
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT status FROM identity_schema.role_assignment WHERE assignment_id = ?
                 """, String.class, assignmentId)).isEqualTo("REVOKED");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT status FROM identity_schema.role_assignment WHERE assignment_id = ?
+                """, String.class, overlappingAssignmentId)).isEqualTo("ACTIVE");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.role_assignment
+                WHERE user_id = ? AND role_version_id = ? AND scope_type = 'SELF'
+                  AND scope_id = ? AND status = 'ACTIVE'
+                """, Integer.class, TARGET_ID, RETAIL_ROLE_VERSION, PARTY_ID.toString())).isEqualTo(1);
     }
 
     private ResponseEntity<String> post(
@@ -431,6 +477,11 @@ class ProvisioningEndpointIntegrationTests {
                  "reason":"%s","ticketReference":"%s"}
                 """.formatted(TARGET_ID, RETAIL_ROLE_VERSION, PARTY_ID,
                 Instant.now().minusSeconds(10), reason, ticket);
+    }
+
+    private String assignRoleCommand(String reason, String ticket, Instant expiresAt) {
+        return assignRoleCommand(reason, ticket).replace("\"reason\":",
+                "\"expiresAt\":\"" + expiresAt + "\",\"reason\":");
     }
 
     private String hashBody(String hash) {
