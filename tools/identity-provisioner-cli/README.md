@@ -14,7 +14,15 @@ From the repository root:
 
 Set `KEYCLOAK_ISSUER_URI` to the realm issuer (for the local realm: `http://localhost:8180/realms/core-banking`). `IDENTITY_PROVISIONER_API_URL` defaults to `http://localhost:8084`; `IDENTITY_PROVISIONER_CLI_CLIENT_ID` defaults to `identity-provisioner-cli`. Equivalent `--issuer`, `--api-url`, and `--client-id` options are available before the subcommand. The device code is valid only for the lifetime returned by Keycloak.
 
-The checked-in local realm import configures the public device-flow client, its audience mapper, and the two client roles. Keycloak realm import does not update an already-imported realm; apply the client/role changes through a local realm administrator or use a fresh local realm. This does not authorize or configure a production realm.
+The checked-in local realm import configures the public device-flow client using Keycloak's `oauth2.device.authorization.grant.enabled` client attribute, its audience mapper, and the two client roles. Keycloak realm import does not update an already-imported realm. For an existing local realm, update the existing client through the Admin Console or Admin REST API: read its current representation, set that one attribute to `"true"`, and update the same client while preserving its existing attributes, protocol mappers, roles, and flow flags. Do not reset the realm or database. This does not authorize or configure a production realm.
+
+To verify Device Authorization Grant against the running local Keycloak, run:
+
+```sh
+./deploy/local/keycloak/verify-device-grant.sh
+```
+
+The check requests a device code and verifies Keycloak returns the expected response, but never prints the device code or user code. The temporary device authorization expires according to the realm configuration. Set `KEYCLOAK_ISSUER_URI` or `IDENTITY_PROVISIONER_CLI_CLIENT_ID` to override the local defaults.
 
 Run the packaged CLI:
 
