@@ -1,6 +1,6 @@
 # Identity Provisioner
 
-Private Spring Boot workload for controlled, out-of-band Identity Role Assignment changes. It is separate from the read-only Identity API, the operator CLI, and Flyway migrations. No browser endpoint, Keycloak Admin API integration, or production deployment is included.
+Private Spring Boot workload for controlled, out-of-band Identity Role Assignment changes. It is separate from the read-only Identity API, the [operator CLI](../../tools/identity-provisioner-cli/README.md), and Flyway migrations. No browser endpoint, Keycloak Admin API integration, or production deployment is included.
 
 ## Current supported slice
 

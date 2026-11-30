@@ -31,3 +31,22 @@ test("web client access tokens include the Identity and Account API audiences", 
   assert.ok(audienceMappers?.every((mapper) => mapper.config["access.token.claim"] === "true"));
   assert.ok(audienceMappers?.every((mapper) => mapper.config["id.token.claim"] === "false"));
 });
+
+test("provisioner CLI is a public device-flow client with its dedicated audience and roles", () => {
+  const client = realm.clients.find((item) => item.clientId === "identity-provisioner-cli");
+  const audienceMapper = client?.protocolMappers.find(
+    (mapper) => mapper.protocolMapper === "oidc-audience-mapper",
+  );
+  const clientRoles = realm.roles.client["identity-provisioner-cli"].map((role) => role.name).sort();
+
+  assert.ok(client);
+  assert.equal(client.publicClient, true);
+  assert.equal(client.serviceAccountsEnabled, false);
+  assert.equal(client.standardFlowEnabled, false);
+  assert.equal(client.directAccessGrantsEnabled, false);
+  assert.equal(client.oauth2DeviceAuthorizationGrantEnabled, true);
+  assert.equal(audienceMapper?.config["included.client.audience"], "identity-provisioner");
+  assert.equal(audienceMapper?.config["access.token.claim"], "true");
+  assert.equal(audienceMapper?.config["id.token.claim"], "false");
+  assert.deepEqual(clientRoles, ["approver", "operator"]);
+});

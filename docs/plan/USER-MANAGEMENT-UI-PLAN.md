@@ -1,6 +1,6 @@
 # User Access and Administration UI Plan
 
-**Status:** In progress — Stages 1–2 complete for the approved decisions; the first private provisioning API slice is implemented and under verification. CLI, lifecycle integrations, and rollout remain gated.
+**Status:** In progress — Stages 1–2 complete for the approved decisions; the first private provisioning API and operator CLI are implemented and verified. Lifecycle integrations and rollout remain gated.
 **Scope:** Make the signed-in user's Identity/access state visible, then build a controlled user-provisioning workflow for administrators.
 **Out of scope:** Credentials/password management, token issuance, direct browser-to-database access, and Corporate approval decisions.
 
@@ -32,7 +32,7 @@ The project owner selected these directions on 2026-11-28:
 - **Approved:** Corporate Membership rows that cannot be uniquely verified against an active Identity mapping are preserved unchanged, reported for manual resolution, and fail closed for approval eligibility until resolved.
 - Sensitive provisioning changes require an audit record containing actor, target, action, before/after values, reason, ticket/reference, timestamp, correlation ID, and a second approver for privileged Role Assignment changes.
 
-The initial operator token contract, least-privilege database grants, append-only audit model, immutable request/approval flow, and `SELF` assignment validation are now implemented in a separate workload. Break-glass/recovery procedures, sensitive audit-read authorization, Keycloak/Party lifecycle integration, and production rollout remain open. Do not use the runtime `identity_service_app` role or a browser-facing API for provisioning.
+The initial operator token contract, least-privilege database grants, append-only audit model, immutable request/approval flow, `SELF` assignment validation, and Device Authorization CLI are implemented. Break-glass/recovery procedures, sensitive audit-read authorization, Keycloak/Party lifecycle integration, and production rollout remain open. Do not use the runtime `identity_service_app` role or a browser-facing API for provisioning.
 
 ## Stage 1 — Show my Identity and access status — COMPLETE
 
@@ -71,11 +71,11 @@ The initial operator token contract, least-privilege database grants, append-onl
 - [ ] Plan and approve an evidence-based migration for existing Corporate `subject` values.
 - [x] Record the approved first-slice API and security contract in the Identity Provisioner documentation before implementation.
 
-**Gate:** The bounded `SELF` Role Assignment/revocation API is approved and implemented without a CLI, browser writes, or production deployment. Mapping/Party lifecycle changes remain blocked until Party/Keycloak integrations, retry/reconciliation, recovery controls, service contracts, and the Corporate Membership migration approach are specified and approved. Do not use the schema migrator as a runtime provisioning identity.
+**Gate:** The bounded `SELF` Role Assignment/revocation API and operator CLI are implemented without browser writes or production deployment. Mapping/Party lifecycle changes remain blocked until Party/Keycloak integrations, retry/reconciliation, recovery controls, service contracts, and the Corporate Membership migration approach are specified and approved. Do not use the schema migrator as a runtime provisioning identity.
 
-## Approved provisioning-tool baseline — first API slice implemented; CLI and lifecycle details OPEN
+## Approved provisioning-tool baseline — first API and CLI slice implemented; lifecycle details OPEN
 
-The project owner approved this architecture baseline on 2026-11-28 and approved the exact initial operator token contract on 2026-11-30. The first assignment/revocation API slice is implemented; the CLI and cross-system lifecycle operations remain blocked by the open details below.
+The project owner approved this architecture baseline on 2026-11-28 and approved the exact initial operator token contract on 2026-11-30. The first assignment/revocation API and CLI slices are implemented; cross-system lifecycle operations remain blocked by the open details below.
 
 ### Components and trust boundaries
 
@@ -206,7 +206,10 @@ No general user-search endpoint, permission-catalog write operation, Role Versio
 - [x] Add private Identity principal resolution contracts for issuer/subject and canonical `userId`, protected by the `identity-principal-resolver` resource_access client role.
 - [x] Add the private Party reference contract, protected by the `party-reference-reader` resource_access client role and limited to `partyId`, `partyType` and `status`.
 - [x] Specify API request/approval/apply payloads, validation, dry-run, hash-bound approval, and same-command idempotent retry for the initial assignment slice.
-- [ ] Specify CLI login/commands, operator feedback, safe retry UX, and recovery procedure.
+- [x] Implement individual OIDC Device Authorization login, short-lived in-memory access tokens, and CLI feedback without storing or printing tokens.
+- [x] Implement `dry-run`, `submit`, `get`, `approve`, and `apply` CLI commands using the approved API payload/hash contract.
+- [x] Configure the dedicated Keycloak public client with device authorization, the `identity-provisioner` audience mapper, and separate `operator`/`approver` client roles.
+- [ ] Define operational recovery/break-glass and cross-system retry procedures before expanding the CLI beyond Role Assignments.
 - [x] Add private API endpoints for dry-run, submit, get-by-ID, approve, and apply, guarded by operator/approver client roles.
 - [ ] Implement a scoped operator user lookup without exposing unnecessary credentials, tokens, or PII.
 - [x] Implement Role Assignment and revocation using a published Role Version, `SELF` scope, active Identity mappings, effective time, optional expiry, reason, ticket reference, distinct second approver, and durable audit.
@@ -216,9 +219,10 @@ No general user-search endpoint, permission-catalog write operation, Role Versio
 - [x] Use a least-privilege provisioning identity separate from both the read-only runtime role and schema migrator; do not put privileged credentials in frontend configuration.
 - [x] Make submission and completed apply replay idempotent, preserve existing grants/assignments, and fail closed on invalid scope or inactive principals.
 - [x] Add PostgreSQL integration tests for authorization, audit, duplicate/retried commands, assignment/revocation, database role boundaries, and immutable approval/status constraints.
+- [x] Add CLI tests for device authorization, secret-safe output, API error mapping, and HTTPS/loopback configuration; verify realm client settings.
 - [ ] Add expiry-specific and overlapping-grant integration tests for the provisioner, plus Party/Keycloak integration tests when those operations are implemented.
 
-**Acceptance for the implemented slice:** Individually authenticated mapped operators can dry-run and submit only supported `SELF` assignment changes; a different mapped approver approves the immutable request; successful changes are audited transactionally. CLI, lifecycle, reconciliation, and rollout acceptance remain open.
+**Acceptance for the implemented slice:** Individually authenticated mapped operators can use the CLI to dry-run and submit only supported `SELF` assignment changes; a different mapped approver approves the immutable request; successful changes are audited transactionally. Lifecycle, reconciliation, and rollout acceptance remain open.
 
 ## Stage 4 — Build the Admin user-management UI
 
