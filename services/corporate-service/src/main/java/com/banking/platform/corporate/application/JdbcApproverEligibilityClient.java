@@ -13,9 +13,9 @@ public class JdbcApproverEligibilityClient implements ApproverEligibilityClient 
     }
 
     @Override
-    public boolean isEligible(UUID organizationId, String subject,
+    public boolean isEligible(UUID organizationId, UUID userId,
                               String roleCode, String mandateScope) {
-        if (organizationId == null || subject == null
+        if (organizationId == null || userId == null
                 || roleCode == null || mandateScope == null) {
             return false;
         }
@@ -25,13 +25,13 @@ public class JdbcApproverEligibilityClient implements ApproverEligibilityClient 
                     FROM corporate_schema.membership m
                     JOIN corporate_schema.mandate d ON d.membership_id = m.membership_id
                     WHERE m.organization_id = ?
-                      AND m.subject = ?
+                      AND m.user_id = ?
                       AND m.role_code = ?
                       AND m.status = 'ACTIVE'
                       AND d.mandate_scope = ?
                       AND d.status = 'ACTIVE'
                 )
-                """, Boolean.class, organizationId, subject,
+                """, Boolean.class, organizationId, userId,
                 roleCode.trim().toUpperCase(), mandateScope.trim().toUpperCase());
         return Boolean.TRUE.equals(eligible);
     }

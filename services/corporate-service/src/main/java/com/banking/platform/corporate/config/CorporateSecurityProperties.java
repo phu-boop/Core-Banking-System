@@ -12,6 +12,9 @@ public record CorporateSecurityProperties(
         String partyClientId,
         String partyClientSecret,
         String tokenUri,
+        String identityServiceBaseUrl,
+        String identityClientId,
+        String identityClientSecret,
         boolean allowHttp) {
 
     public CorporateSecurityProperties {
@@ -22,6 +25,9 @@ public record CorporateSecurityProperties(
         partyClientId = requireValue(partyClientId, "CORPORATE_PARTY_CLIENT_ID");
         partyClientSecret = requireValue(partyClientSecret, "CORPORATE_PARTY_CLIENT_SECRET");
         tokenUri = requireUri(tokenUri, "KEYCLOAK_TOKEN_URI", allowHttp);
+        identityServiceBaseUrl = requireHttpUrl(identityServiceBaseUrl, "IDENTITY_SERVICE_BASE_URL");
+        identityClientId = requireValue(identityClientId, "CORPORATE_IDENTITY_CLIENT_ID");
+        identityClientSecret = requireValue(identityClientSecret, "CORPORATE_IDENTITY_CLIENT_SECRET");
     }
 
     private static String requireUri(String value, String name, boolean allowHttp) {

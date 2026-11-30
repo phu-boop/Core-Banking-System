@@ -17,7 +17,9 @@ Start local Keycloak and Identity Service first. The frontend client is `core-ba
 
 Identity Service uses `GET /v1/identity/me` to resolve the authenticated Keycloak `(issuer, subject)` to an active, pre-provisioned Core Banking identity. Keycloak login can therefore succeed while this API returns `403` for an unmapped or disabled user; the dashboard reports that state and does not invent a principal. This frontend does not provision users or grants.
 
-Open <http://localhost:3000> and sign in through Keycloak. The OAuth access token remains in Auth.js's encrypted, HTTP-only server session and is used only for the server-to-server Identity API request. `AUTH_KEYCLOAK_ISSUER` and `IDENTITY_API_BASE_URL` must use HTTPS in production; HTTP is accepted only for local loopback development.
+The read-only `/admin/users` directory requires the `user-directory-reader` role on the `core-banking-web` Keycloak client and an explicit Party allowlist entry for the operator in Identity. It supports exact internal-user-ID searches and shows only mapping status, Party ID, and Role Assignment scope/validity data. Existing realms must be updated by an administrator; importing the realm JSON does not update an already-created realm. Allowlist grant/revoke management and audit-history reads are not part of this UI.
+
+Open <http://localhost:3000> and sign in through Keycloak. The OAuth access token remains in Auth.js's encrypted, HTTP-only server session and is used only for server-to-server Identity API requests. `AUTH_KEYCLOAK_ISSUER` and `IDENTITY_API_BASE_URL` must use HTTPS in production; HTTP is accepted only for local loopback development.
 
 The overview's account, transaction and approval summaries remain unavailable until their APIs are selected and integrated. Other navigation items are intentionally unavailable until their screens and API contracts are implemented.
 

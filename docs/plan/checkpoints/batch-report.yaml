@@ -1,0 +1,92 @@
+batch_id: "USER-MGMT-PRIVATE-CONTRACTS"
+completed_tasks:
+  - "V5-MIGRATION"
+  - "PROVISIONER-ROLE"
+  - "PROVISIONING-INTEGRATION-TEST"
+  - "PRIVATE-IDENTITY-CONTRACT"
+  - "PRIVATE-PARTY-CONTRACT"
+  - "CORPORATE-CANONICAL-IDENTITY"
+blocked_tasks: []
+files_changed:
+  PRIVATE-IDENTITY-CONTRACT:
+    - file: "services/identity-service/src/main/java/com/banking/platform/identity/web/IdentityPrincipalController.java"
+      change_type: "modified"
+      description: "Added private principal resolution endpoints"
+    - file: "services/identity-service/src/main/java/com/banking/platform/identity/application/IdentityPrincipalService.java"
+      change_type: "modified"
+      description: "Added minimal active-principal reference lookups"
+    - file: "services/identity-service/src/main/java/com/banking/platform/identity/persistence/JdbcIdentityMappingRepository.java"
+      change_type: "modified"
+      description: "Added canonical userId lookup"
+    - file: "services/identity-service/src/main/java/com/banking/platform/identity/config/IdentitySecurityConfiguration.java"
+      change_type: "modified"
+      description: "Added resource_access role authorization"
+  PRIVATE-PARTY-CONTRACT:
+    - file: "services/party-service/src/main/java/com/banking/platform/party/web/PartyReferenceController.java"
+      change_type: "created"
+      description: "Added minimal private Party reference endpoint"
+    - file: "services/party-service/src/main/java/com/banking/platform/party/config/PartySecurityConfiguration.java"
+      change_type: "modified"
+      description: "Added party-reference-reader resource_access role"
+upstream_artifacts_consumed:
+  PRIVATE-IDENTITY-CONTRACT:
+    - artifact: "docs/plan/USER-MANAGEMENT-UI-PLAN.md"
+      used_for: "Private principal endpoint contract and active-mapping policy"
+  PRIVATE-PARTY-CONTRACT:
+    - artifact: "docs/plan/USER-MANAGEMENT-UI-PLAN.md"
+      used_for: "Minimal Party reference fields and dedicated role"
+evidence_mapping:
+  PRIVATE-IDENTITY-CONTRACT:
+    - upstream: "docs/plan/USER-MANAGEMENT-UI-PLAN.md#Candidate machine-owner contracts"
+      output: "POST /internal/v1/principals:resolve and GET /internal/v1/principals/{userId}"
+      evidence: "IdentityPrincipalEndpointIntegrationTests and IdentityPrincipalServiceTests pass"
+  PRIVATE-PARTY-CONTRACT:
+    - upstream: "docs/plan/USER-MANAGEMENT-UI-PLAN.md#Candidate machine-owner contracts"
+      output: "GET /internal/v1/parties/{partyId}/reference"
+      evidence: "PartyEndpointIntegrationTests private reference test passes"
+traceability:
+  - requirement: "Private owner-service lookup authorization"
+    plan_item: "Stage 3"
+    task: "PRIVATE-IDENTITY-CONTRACT"
+    files:
+      - "services/identity-service/src/main/java/com/banking/platform/identity/web/IdentityPrincipalController.java"
+      - "services/identity-service/src/main/java/com/banking/platform/identity/config/IdentitySecurityConfiguration.java"
+    status: "completed"
+  - requirement: "Canonical Identity userId and fail-closed Corporate eligibility"
+    plan_item: "Stage 3 Corporate service-to-service integration"
+    task: "CORPORATE-CANONICAL-IDENTITY"
+    files:
+      - "services/corporate-service/src/main/java/com/banking/platform/corporate/integration/OidcIdentityPrincipalClient.java"
+      - "services/corporate-service/src/main/resources/db/migration/V5__add_membership_user_id.sql"
+      - "services/corporate-service/src/main/java/com/banking/platform/corporate/application/JdbcApproverEligibilityClient.java"
+    status: "completed"
+  - requirement: "Minimal Party reference lookup"
+    plan_item: "Stage 3"
+    task: "PRIVATE-PARTY-CONTRACT"
+    files:
+      - "services/party-service/src/main/java/com/banking/platform/party/web/PartyReferenceController.java"
+      - "services/party-service/src/main/java/com/banking/platform/party/config/PartySecurityConfiguration.java"
+    status: "completed"
+protocol_violation: false
+errors: []
+warnings:
+  - "Provisioning CLI and browser write UI are intentionally not implemented without the remaining owner-approved operational contracts."
+test_results:
+  PRIVATE-IDENTITY-CONTRACT:
+    command: "./mvnw -f services/identity-service/pom.xml -Dtest=IdentityPrincipalServiceTests,IdentityPrincipalEndpointIntegrationTests test"
+    passed: 19
+    failed: 0
+    skipped: 0
+    failures: []
+  PRIVATE-PARTY-CONTRACT:
+    command: "./mvnw -f services/party-service/pom.xml -Dtest=PartyEndpointIntegrationTests test"
+    passed: 4
+    failed: 0
+    skipped: 0
+    failures: []
+  CORPORATE-CANONICAL-IDENTITY:
+    command: "./mvnw -f services/corporate-service/pom.xml -Dtest=OrganizationEndpointIntegrationTests,OidcPartyReferenceClientTests,OidcIdentityPrincipalClientTests test"
+    passed: 22
+    failed: 0
+    skipped: 0
+    failures: []

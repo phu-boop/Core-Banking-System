@@ -3,6 +3,7 @@ package com.banking.platform.corporate.application;
 import com.banking.platform.corporate.domain.MandateResponse;
 import com.banking.platform.corporate.domain.MembershipResponse;
 import com.banking.platform.corporate.persistence.MembershipRepository;
+import com.banking.platform.corporate.integration.IdentityPrincipalClient;
 import com.banking.platform.corporate.web.CreateMandateRequest;
 import com.banking.platform.corporate.web.CreateMembershipRequest;
 import java.util.List;
@@ -10,6 +11,7 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,11 +19,14 @@ public class MembershipService {
     private static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
     private final MembershipRepository repository;
     private final OrganizationAuthorizationService authorization;
+    private final IdentityPrincipalClient identityPrincipalClient;
 
     public MembershipService(MembershipRepository repository,
-                             OrganizationAuthorizationService authorization) {
+                             OrganizationAuthorizationService authorization,
+                             IdentityPrincipalClient identityPrincipalClient) {
         this.repository = repository;
         this.authorization = authorization;
+        this.identityPrincipalClient = identityPrincipalClient;
     }
 
     public MembershipResponse createMembership(UUID organizationId,
@@ -29,14 +34,16 @@ public class MembershipService {
                                                Jwt jwt,
                                                String correlationId) {
         authorization.requireMembershipManagement(jwt, organizationId);
-        if (request == null || request.subject() == null
-                || request.subject().trim().isEmpty()) {
-            throw new MembershipValidationException("subject is required");
+        if (request == null || request.userId() == null) {
+            throw new MembershipValidationException("userId is required");
+        }
+        if (!identityPrincipalClient.findByUserId(request.userId()).isPresent()) {
+            throw new MembershipValidationException("Identity principal is not active");
         }
         String roleCode = normalizeCode(request.roleCode(), "roleCode");
         return repository.createMembership(
-                organizationId, request.subject().trim(), roleCode,
-                actor(jwt), correlationId);
+                organizationId, request.userId(), roleCode,
+                actorUserId(jwt).toString(), correlationId);
     }
 
     public List<MembershipResponse> listMemberships(UUID organizationId, Jwt jwt) {
@@ -55,7 +62,7 @@ public class MembershipService {
         String mandateScope = normalizeCode(request.mandateScope(), "mandateScope");
         return repository.createMandate(
                 organizationId, membershipId, mandateScope,
-                actor(jwt), correlationId);
+                actorUserId(jwt).toString(), correlationId);
     }
 
     private String normalizeCode(String value, String field) {
@@ -70,8 +77,12 @@ public class MembershipService {
         return normalized;
     }
 
-    private String actor(Jwt jwt) {
-        return jwt.getIssuer() + "/" + jwt.getSubject();
+    private UUID actorUserId(Jwt jwt) {
+        return identityPrincipalClient.resolve(jwt.getIssuer().toString(), jwt.getSubject())
+                .filter(principal -> "ACTIVE".equals(principal.status()))
+                .map(principal -> principal.userId())
+                .orElseThrow(() -> new AccessDeniedException(
+                        "Authenticated Identity principal is not active"));
     }
 
     public static class MembershipValidationException extends RuntimeException {

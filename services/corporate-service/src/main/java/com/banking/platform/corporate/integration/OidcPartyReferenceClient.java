@@ -7,6 +7,7 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -17,8 +18,9 @@ public class OidcPartyReferenceClient implements PartyReferenceClient {
     private final OAuth2AuthorizedClientManager authorizedClientManager;
     private final RestClient restClient;
 
-    public OidcPartyReferenceClient(OAuth2AuthorizedClientManager authorizedClientManager,
-                                    RestClient partyServiceRestClient) {
+    public OidcPartyReferenceClient(
+            @Qualifier("partyAuthorizedClientManager") OAuth2AuthorizedClientManager authorizedClientManager,
+            @Qualifier("partyServiceRestClient") RestClient partyServiceRestClient) {
         this.authorizedClientManager = authorizedClientManager;
         this.restClient = partyServiceRestClient;
     }
@@ -34,7 +36,7 @@ public class OidcPartyReferenceClient implements PartyReferenceClient {
                 throw new PartyServiceUnavailableException();
             }
             PartyReferenceResponse party = restClient.get()
-                    .uri("/v1/customers/{partyId}", partyId)
+                    .uri("/internal/v1/parties/{partyId}/reference", partyId)
                     .headers(headers -> headers.setBearerAuth(
                             authorizedClient.getAccessToken().getTokenValue()))
                     .retrieve()

@@ -38,6 +38,9 @@ public class OrganizationService {
         if (party.partyType() != PartyType.ORGANIZATION) {
             throw new InvalidOrganizationException("partyId must reference a Party of type ORGANIZATION");
         }
+        if (!"ACTIVE".equals(party.status())) {
+            throw new InvalidOrganizationException("partyId must reference an ACTIVE Party");
+        }
         UUID organizationId = UUID.randomUUID();
         try {
             return repository.create(organizationId, party.partyId(), actor(jwt), correlationId);
