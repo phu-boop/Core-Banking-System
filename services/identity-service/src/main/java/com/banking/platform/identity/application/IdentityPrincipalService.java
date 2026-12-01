@@ -4,8 +4,7 @@ import com.banking.platform.identity.domain.IdentityPrincipalResponse;
 import com.banking.platform.identity.domain.PrivateIdentityPrincipalResponse;
 import com.banking.platform.identity.domain.IdentityMapping;
 import com.banking.platform.identity.domain.IdentityStatus;
-import com.banking.platform.identity.persistence.IdentityMappingRepository;
-import com.banking.platform.identity.persistence.JdbcIdentityMappingRepository;
+import com.banking.platform.identity.application.port.out.IdentityMappingRepository;
 import org.slf4j.MDC;
 import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
@@ -23,7 +22,7 @@ public class IdentityPrincipalService {
     
     @Transactional(noRollbackFor = AccessDeniedException.class)
     public IdentityPrincipalResponse resolve(String issuer, String subject) {
-        String resourceId = JdbcIdentityMappingRepository.opaquePrincipalReference(issuer, subject);
+        String resourceId = IdentityPrincipalReference.opaque(issuer, subject);
         String correlationId = MDC.get("correlationId");
         if (correlationId == null || correlationId.isBlank()) {
             correlationId = UUID.randomUUID().toString();

@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.domain.AccountStatus;
-import com.banking.platform.account.persistence.AccountRepository;
+import com.banking.platform.account.application.port.out.AccountRepository;
 import com.banking.platform.account.web.CreateAccountRequest;
 import com.banking.platform.account.web.StateChangeRequest;
 import java.time.OffsetDateTime;

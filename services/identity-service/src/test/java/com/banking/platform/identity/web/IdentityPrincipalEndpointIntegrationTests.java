@@ -81,7 +81,7 @@ class IdentityPrincipalEndpointIntegrationTests {
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
-    private com.banking.platform.identity.persistence.IdentityMappingRepository identityMappingRepository;
+    private com.banking.platform.identity.application.port.out.IdentityMappingRepository identityMappingRepository;
 
     @Autowired
     private ObjectMapper objectMapper;

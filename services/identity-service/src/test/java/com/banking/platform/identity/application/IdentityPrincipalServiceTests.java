@@ -10,7 +10,7 @@ import com.banking.platform.identity.domain.IdentityMapping;
 import com.banking.platform.identity.domain.IdentityStatus;
 import com.banking.platform.identity.domain.ScopeType;
 import com.banking.platform.identity.domain.ScopedGrant;
-import com.banking.platform.identity.persistence.IdentityMappingRepository;
+import com.banking.platform.identity.application.port.out.IdentityMappingRepository;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

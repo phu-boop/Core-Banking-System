@@ -1,5 +1,6 @@
 package com.banking.platform.ledger.persistence;
 
+import com.banking.platform.ledger.application.port.out.LedgerRepository;
 import com.banking.platform.ledger.domain.BalanceResponse;
 import com.banking.platform.ledger.domain.EntrySide;
 import com.banking.platform.ledger.domain.JournalEntryRequest;

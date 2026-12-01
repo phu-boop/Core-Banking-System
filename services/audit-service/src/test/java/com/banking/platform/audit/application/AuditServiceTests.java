@@ -9,7 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.banking.platform.audit.domain.AuditRecord;
 import com.banking.platform.audit.domain.AuditRecordRequest;
-import com.banking.platform.audit.persistence.AuditRepository;
+import com.banking.platform.audit.application.port.out.AuditRepository;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;

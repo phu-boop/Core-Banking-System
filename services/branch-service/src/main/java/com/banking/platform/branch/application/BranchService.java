@@ -3,7 +3,7 @@ package com.banking.platform.branch.application;
 import com.banking.platform.branch.domain.BranchPage;
 import com.banking.platform.branch.domain.BranchResponse;
 import com.banking.platform.branch.domain.BranchStatus;
-import com.banking.platform.branch.persistence.BranchRepository;
+import com.banking.platform.branch.application.port.out.BranchRepository;
 import com.banking.platform.branch.web.CreateBranchRequest;
 import java.util.List;
 import java.util.Locale;

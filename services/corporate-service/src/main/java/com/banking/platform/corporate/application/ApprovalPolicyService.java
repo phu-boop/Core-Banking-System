@@ -1,7 +1,7 @@
 package com.banking.platform.corporate.application;
 
 import com.banking.platform.corporate.domain.ApprovalPolicyResponse;
-import com.banking.platform.corporate.persistence.ApprovalPolicyRepository;
+import com.banking.platform.corporate.application.port.out.ApprovalPolicyRepository;
 import com.banking.platform.corporate.web.ApprovalPolicyLevelRequest;
 import com.banking.platform.corporate.web.CreateApprovalPolicyRequest;
 import java.util.List;
@@ -36,7 +36,7 @@ public class ApprovalPolicyService {
         if (request.levels() == null || request.levels().isEmpty()) {
             throw new InvalidApprovalPolicyException("At least one approval level is required");
         }
-        List<ApprovalPolicyLevelRequest> levels = request.levels().stream()
+        List<ApprovalPolicyLevelCommand> levels = request.levels().stream()
                 .map(this::normalizeLevel)
                 .toList();
         try {
@@ -66,11 +66,11 @@ public class ApprovalPolicyService {
         }
     }
 
-    private ApprovalPolicyLevelRequest normalizeLevel(ApprovalPolicyLevelRequest level) {
+    private ApprovalPolicyLevelCommand normalizeLevel(ApprovalPolicyLevelRequest level) {
         if (level == null) {
             throw new InvalidApprovalPolicyException("Approval levels must not contain null entries");
         }
-        return new ApprovalPolicyLevelRequest(
+        return new ApprovalPolicyLevelCommand(
                 normalizeCode(level.roleCode(), "roleCode"),
                 normalizeCode(level.mandateScope(), "mandateScope"));
     }

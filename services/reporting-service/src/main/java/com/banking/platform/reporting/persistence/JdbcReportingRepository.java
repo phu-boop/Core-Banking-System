@@ -1,5 +1,6 @@
 package com.banking.platform.reporting.persistence;
 
+import com.banking.platform.reporting.application.port.out.ReportingRepository;
 import com.banking.platform.reporting.domain.ExportJob;
 import com.banking.platform.reporting.domain.ExportRequest;
 import com.banking.platform.reporting.domain.ReportRequest;
