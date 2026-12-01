@@ -81,6 +81,29 @@ class ProvisioningApiClientTests {
                 .hasMessageContaining("64 lowercase hexadecimal");
     }
 
+    @Test
+    void submitsRetailSeedPrepareToTheDedicatedEndpointWithoutCredentials() {
+        AtomicReference<String> requestPath = new AtomicReference<>();
+        AtomicReference<String> idempotencyKey = new AtomicReference<>();
+        AtomicReference<String> body = new AtomicReference<>();
+        server.createContext("/internal/v1/retail-seeds/prepare", exchange -> {
+            requestPath.set(exchange.getRequestURI().getPath());
+            idempotencyKey.set(exchange.getRequestHeaders().getFirst("Idempotency-Key"));
+            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, 201, "{\"runId\":\"c735ac0d-51b9-4cec-9f62-2cab034ddfbb\"}");
+        });
+
+        String response = apiClient("secret-access-token").prepareRetailSeed(
+                "Local UI test", "LOCAL-TEST-1", "retail-seed-local-1");
+
+        assertThat(requestPath.get()).isEqualTo("/internal/v1/retail-seeds/prepare");
+        assertThat(idempotencyKey.get()).isEqualTo("retail-seed-local-1");
+        assertThat(body.get()).contains("\"reason\":\"Local UI test\"")
+                .contains("\"ticketReference\":\"LOCAL-TEST-1\"")
+                .doesNotContain("password");
+        assertThat(response).contains("c735ac0d-51b9-4cec-9f62-2cab034ddfbb");
+    }
+
     private ProvisioningApiClient apiClient(String token) {
         CliConfiguration configuration = new CliConfiguration(
                 URI.create("https://idp.example/realms/core-banking"), baseUri, "identity-provisioner-cli");

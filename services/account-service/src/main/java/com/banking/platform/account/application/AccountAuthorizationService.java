@@ -24,6 +24,12 @@ public class AccountAuthorizationService {
         }
     }
 
+    public void requireRetailSeedCreate(Jwt jwt) {
+        if (!hasClientRole(jwt, "account-service", "account-retail-seed-create")) {
+            throw new AccessDeniedException("Retail seed account creation authority is required");
+        }
+    }
+
     public void requireRead(Jwt jwt, AccountResponse account) {
         IdentityPrincipal principal = identityPrincipalClient.currentPrincipal(jwt.getTokenValue());
         UUID partyId = principal.partyId();
@@ -49,6 +55,16 @@ public class AccountAuthorizationService {
         Object claim = jwt.getClaims().get("account_permissions");
         return claim instanceof Collection<?> values
                 && values.stream().anyMatch(permission::equals);
+    }
+
+    private boolean hasClientRole(Jwt jwt, String clientId, String role) {
+        Object resourceAccess = jwt.getClaims().get("resource_access");
+        if (!(resourceAccess instanceof Map<?, ?> resources)
+                || !(resources.get(clientId) instanceof Map<?, ?> client)
+                || !(client.get("roles") instanceof Collection<?> roles)) {
+            return false;
+        }
+        return roles.stream().anyMatch(role::equals);
     }
 
     private boolean hasScopedPermission(Jwt jwt, String permission, UUID accountId) {

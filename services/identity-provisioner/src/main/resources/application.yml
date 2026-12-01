@@ -17,6 +17,22 @@ provisioner:
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
     audience: ${IDENTITY_PROVISIONER_AUDIENCE:}
     cli-client-id: ${IDENTITY_PROVISIONER_CLI_CLIENT_ID:identity-provisioner-cli}
+    allow-http: ${LOCAL_DEV_ALLOW_HTTP:false}
+  retail-seed:
+    enabled: ${IDENTITY_PROVISIONER_RETAIL_SEED_ENABLED:false}
+    target-environment: ${SEED_TARGET_ENVIRONMENT:}
+    realm: ${KEYCLOAK_REALM:core-banking}
+    issuer-uri: ${KEYCLOAK_ISSUER_URI:}
+    party-service-url: ${PARTY_SERVICE_BASE_URL:http://localhost:8081}
+    account-service-url: ${ACCOUNT_SERVICE_BASE_URL:http://localhost:8085}
+    keycloak-admin-url: ${KEYCLOAK_ADMIN_API_BASE_URL:http://localhost:8180}
+    temporary-password: ${IDENTITY_PROVISIONER_DEMO_TEMP_PASSWORD:}
+    party-client-id: ${IDENTITY_PROVISIONER_PARTY_CLIENT_ID:identity-provisioner-party-seeder}
+    party-client-secret: ${IDENTITY_PROVISIONER_PARTY_CLIENT_SECRET:}
+    account-client-id: ${IDENTITY_PROVISIONER_ACCOUNT_CLIENT_ID:identity-provisioner-account-seeder}
+    account-client-secret: ${IDENTITY_PROVISIONER_ACCOUNT_CLIENT_SECRET:}
+    keycloak-admin-client-id: ${IDENTITY_PROVISIONER_ADMIN_CLIENT_ID:identity-provisioner-keycloak-admin}
+    keycloak-admin-client-secret: ${IDENTITY_PROVISIONER_ADMIN_CLIENT_SECRET:}
 
 server:
   port: ${SERVER_PORT:8084}

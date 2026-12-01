@@ -20,7 +20,8 @@ import picocli.CommandLine.Model.CommandSpec;
             IdentityProvisionerCli.SubmitCommand.class,
             IdentityProvisionerCli.GetCommand.class,
             IdentityProvisionerCli.ApproveCommand.class,
-            IdentityProvisionerCli.ApplyCommand.class
+            IdentityProvisionerCli.ApplyCommand.class,
+            IdentityProvisionerCli.RetailSeedCommand.class
         })
 public final class IdentityProvisionerCli implements Runnable {
     @Option(names = "--issuer", description = "Keycloak realm issuer URL (or KEYCLOAK_ISSUER_URI)")
@@ -176,6 +177,78 @@ public final class IdentityProvisionerCli implements Runnable {
             String hash = validatePayloadHash(payloadHash);
             ProvisioningApiClient client = parent.authenticatedApiClient();
             System.out.println(client.apply(id, hash));
+            return 0;
+        }
+    }
+
+    @Command(
+            name = "retail-seed",
+            description = "Prepare, inspect, or complete the approved local Retail seed.",
+            subcommands = {
+                RetailSeedPrepareCommand.class,
+                RetailSeedStatusCommand.class,
+                RetailSeedCompleteCommand.class
+            })
+    static final class RetailSeedCommand implements Runnable {
+        @ParentCommand
+        private IdentityProvisionerCli root;
+
+        @Override
+        public void run() {
+            System.out.println("Use retail-seed prepare, status, or complete.");
+        }
+    }
+
+    @Command(name = "prepare", description = "Create the fixed local Retail seed and submit its role request.")
+    static final class RetailSeedPrepareCommand implements Callable<Integer> {
+        @ParentCommand
+        private RetailSeedCommand parent;
+
+        @Option(names = "--idempotency-key", required = true, paramLabel = "KEY")
+        private String idempotencyKey;
+
+        @Option(names = "--reason", required = true)
+        private String reason;
+
+        @Option(names = "--ticket-reference", required = true)
+        private String ticketReference;
+
+        @Override
+        public Integer call() {
+            System.out.println(parent.root.authenticatedApiClient()
+                    .prepareRetailSeed(reason, ticketReference, idempotencyKey));
+            return 0;
+        }
+    }
+
+    @Command(name = "status", description = "Read the status of a Retail seed run.")
+    static final class RetailSeedStatusCommand implements Callable<Integer> {
+        @ParentCommand
+        private RetailSeedCommand parent;
+
+        @Parameters(index = "0", paramLabel = "RUN_ID")
+        private String runId;
+
+        @Override
+        public Integer call() {
+            System.out.println(parent.root.authenticatedApiClient()
+                    .getRetailSeed(parseRequestId(runId)));
+            return 0;
+        }
+    }
+
+    @Command(name = "complete", description = "Verify prerequisites and enable the Retail seed user.")
+    static final class RetailSeedCompleteCommand implements Callable<Integer> {
+        @ParentCommand
+        private RetailSeedCommand parent;
+
+        @Parameters(index = "0", paramLabel = "RUN_ID")
+        private String runId;
+
+        @Override
+        public Integer call() {
+            System.out.println(parent.root.authenticatedApiClient()
+                    .completeRetailSeed(parseRequestId(runId)));
             return 0;
         }
     }

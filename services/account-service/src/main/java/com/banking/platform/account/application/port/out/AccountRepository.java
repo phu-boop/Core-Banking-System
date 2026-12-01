@@ -8,6 +8,8 @@ import java.util.UUID;
 public interface AccountRepository {
     AccountResponse create(UUID accountId, String accountNumber, UUID partyId);
 
+    void recordCreated(UUID accountId, UUID partyId, String actor, String correlationId);
+
     Optional<AccountResponse> findById(UUID accountId);
 
     boolean transition(UUID accountId, AccountStatus fromStatus, AccountStatus toStatus,

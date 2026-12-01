@@ -25,7 +25,10 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableMethodSecurity
-@EnableConfigurationProperties(ProvisionerSecurityProperties.class)
+@EnableConfigurationProperties({
+    ProvisionerSecurityProperties.class,
+    ProvisionerRetailSeedProperties.class
+})
 public class ProvisionerSecurityConfiguration {
     private static final OAuth2Error INVALID_TOKEN =
             new OAuth2Error("invalid_token", "The access token is invalid", null);

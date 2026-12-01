@@ -46,7 +46,11 @@ public record CliConfiguration(URI issuerUri, URI apiBaseUri, String clientId) {
     }
 
     public URI provisioningEndpoint(String path) {
-        return appendPath(apiBaseUri, "/internal/v1/provisioning" + path);
+        return internalEndpoint("/internal/v1/provisioning" + path);
+    }
+
+    public URI internalEndpoint(String path) {
+        return appendPath(apiBaseUri, path);
     }
 
     private static URI appendPath(URI base, String suffix) {
