@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -14,11 +15,13 @@ import com.banking.platform.payment.domain.PaymentOutcomeRequest;
 import com.banking.platform.payment.domain.PaymentRecord;
 import com.banking.platform.payment.domain.PaymentStatus;
 import com.banking.platform.payment.domain.SubmitPaymentRequest;
-import com.banking.platform.payment.persistence.PaymentRepository;
+import com.banking.platform.payment.application.port.out.PaymentRepository;
+import com.banking.platform.payment.application.port.out.PaymentRepository.IdempotencyRecord;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -29,9 +32,7 @@ class PaymentServiceTests {
     @BeforeEach
     void setUp() {
         repository = mock(PaymentRepository.class);
-        com.banking.platform.payment.integration.InterbankProviderAdapter adapter =
-                mock(com.banking.platform.payment.integration.InterbankProviderAdapter.class);
-        service = new PaymentService(repository, adapter);
+        service = new PaymentService(repository);
     }
 
     @Test
@@ -63,6 +64,23 @@ class PaymentServiceTests {
     }
 
     @Test
+    void duplicateUnresolvedOutcomeIsIdempotent() {
+        UUID paymentId = UUID.randomUUID();
+        PaymentRecord unresolved = payment(paymentId, PaymentStatus.UNRESOLVED);
+        when(repository.find(paymentId)).thenReturn(Optional.of(unresolved));
+        when(repository.outcomeExists(paymentId, "UNRESOLVED", "PROVIDER_QUERY", null))
+                .thenReturn(true);
+
+        PaymentRecord result = service.recordOutcome(paymentId,
+                new PaymentOutcomeRequest("UNRESOLVED", "PROVIDER_QUERY", null, "corr"));
+
+        org.junit.jupiter.api.Assertions.assertEquals(unresolved, result);
+        verify(repository, never()).recordOutcome(any(), any(), anyString(),
+                anyString(), isNull(), anyString());
+        verify(repository, never()).updateStatus(any(), any(), any());
+    }
+
+    @Test
     void onlyVndPaymentSubmissionIsAccepted() {
         SubmitPaymentRequest request = new SubmitPaymentRequest(
                 UUID.randomUUID(), "dest-1", new BigDecimal("100.00"), "USD", "corr");
@@ -72,23 +90,38 @@ class PaymentServiceTests {
     }
 
     @Test
-    void mockTimeoutSubmissionBecomesUnresolved() {
-        com.banking.platform.payment.integration.MockInterbankProviderAdapter provider =
-                new com.banking.platform.payment.integration.MockInterbankProviderAdapter();
-        PaymentService providerService = new PaymentService(repository, provider);
+    void submitPersistsOutboxIntentAndReturnsPendingBeforeProviderDispatch() {
         SubmitPaymentRequest request = new SubmitPaymentRequest(
                 UUID.randomUUID(), "TIMEOUT", new BigDecimal("100.00"), "VND", "corr");
-        UUID paymentId = UUID.randomUUID();
-        when(repository.find(any())).thenReturn(Optional.of(
-                new PaymentRecord(paymentId, request.transferId(),
-                        request.amount(), "VND", "TIMEOUT",
-                        PaymentStatus.UNRESOLVED, null, "corr",
-                        Instant.now(), Instant.now())));
 
-        PaymentRecord result = providerService.submit(request, "idem", "actor", "corr");
+        PaymentRecord result = service.submit(request, "idem", "actor", "corr");
 
-        org.junit.jupiter.api.Assertions.assertEquals(PaymentStatus.UNRESOLVED, result.status());
-        verify(repository).updateStatus(any(), eq(PaymentStatus.UNRESOLVED), isNull());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                PaymentStatus.PENDING_SUBMISSION, result.status());
+        verify(repository).enqueueSubmission(result.paymentId(), "actor");
+    }
+
+    @Test
+    void idempotencyReplayDoesNotCreateAnotherSubmissionIntent() {
+        UUID transferId = UUID.randomUUID();
+        SubmitPaymentRequest request = new SubmitPaymentRequest(
+                transferId, "destination", new BigDecimal("100.00"), "VND", "corr");
+        PaymentRecord original = service.submit(request, "idem-replay", "actor", "corr");
+        ArgumentCaptor<String> payloadHash = ArgumentCaptor.forClass(String.class);
+        verify(repository).saveIdempotency(eq("idem-replay"), eq("actor"),
+                eq("payment-submit"), eq(transferId.toString()),
+                payloadHash.capture(), eq(original.paymentId()));
+        when(repository.findIdempotency("idem-replay", "actor", "payment-submit",
+                transferId.toString()))
+                .thenReturn(Optional.of(new IdempotencyRecord(
+                        original.paymentId(), payloadHash.getValue())));
+        when(repository.find(original.paymentId())).thenReturn(Optional.of(original));
+
+        PaymentRecord replay = service.submit(request, "idem-replay", "actor", "corr");
+
+        org.junit.jupiter.api.Assertions.assertEquals(original, replay);
+        verify(repository, times(1)).enqueueSubmission(original.paymentId(), "actor");
+        verify(repository, times(1)).insert(original);
     }
 
     private PaymentRecord payment(UUID paymentId, PaymentStatus status) {

@@ -1,5 +1,6 @@
 package com.banking.platform.identity.persistence;
 
+import com.banking.platform.identity.application.port.out.IdentityUserDirectoryRepository;
 import com.banking.platform.identity.domain.IdentityMapping;
 import com.banking.platform.identity.domain.IdentityRoleAssignmentSummary;
 import com.banking.platform.identity.domain.IdentityStatus;

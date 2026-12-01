@@ -1,5 +1,6 @@
 package com.banking.platform.account.persistence;
 
+import com.banking.platform.account.application.port.out.AccountRepository;
 import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.domain.AccountStatus;
 import java.sql.ResultSet;

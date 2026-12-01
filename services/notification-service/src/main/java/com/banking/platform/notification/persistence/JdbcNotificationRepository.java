@@ -1,5 +1,7 @@
 package com.banking.platform.notification.persistence;
 
+import com.banking.platform.notification.application.port.out.NotificationRepository;
+import com.banking.platform.notification.application.port.out.NotificationRepository.DeliveryDispatch;
 import com.banking.platform.notification.domain.NotificationAttempt;
 import com.banking.platform.notification.domain.NotificationRecord;
 import com.banking.platform.notification.domain.NotificationRequest;
@@ -12,6 +14,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class JdbcNotificationRepository implements NotificationRepository {
@@ -75,6 +78,140 @@ public class JdbcNotificationRepository implements NotificationRepository {
     }
 
     @Override
+    @Transactional
+    public void enqueueDelivery(UUID notificationId) {
+        NotificationRecord notification = find(notificationId);
+        if (notification.status() != NotificationStatus.REQUESTED) {
+            return;
+        }
+        jdbc.update("""
+                INSERT INTO notification_schema.notification_delivery_outbox
+                    (notification_id, status)
+                VALUES (?, 'PENDING')
+                ON CONFLICT (notification_id) DO NOTHING
+                """, notificationId);
+    }
+
+    @Override
+    @Transactional
+    public Optional<DeliveryDispatch> claimNextDelivery(
+            UUID claimToken, Instant now, Instant leaseExpiresAt) {
+        var candidates = jdbc.query("""
+                SELECT n.*
+                FROM notification_schema.notification_delivery_outbox o
+                JOIN notification_schema.notifications n
+                    ON n.notification_id = o.notification_id
+                WHERE o.status = 'PENDING'
+                ORDER BY o.created_at
+                LIMIT 1
+                FOR UPDATE OF o SKIP LOCKED
+                """, (rs, row) -> new DeliveryDispatch(
+                notificationMapper.mapRow(rs, row), claimToken));
+        if (candidates.isEmpty()) {
+            return Optional.empty();
+        }
+
+        DeliveryDispatch candidate = candidates.get(0);
+        int claimed = jdbc.update("""
+                UPDATE notification_schema.notification_delivery_outbox
+                SET status = 'IN_PROGRESS', claim_token = ?, lease_expires_at = ?,
+                    updated_at = ?
+                WHERE notification_id = ? AND status = 'PENDING'
+                """, claimToken, Timestamp.from(leaseExpiresAt), Timestamp.from(now),
+                candidate.notification().notificationId());
+        return claimed == 1 ? Optional.of(candidate) : Optional.empty();
+    }
+
+    @Override
+    @Transactional
+    public int markExpiredDeliveriesForReconciliation(Instant now) {
+        var expired = jdbc.query("""
+                SELECT n.*, o.claim_token
+                FROM notification_schema.notification_delivery_outbox o
+                JOIN notification_schema.notifications n
+                    ON n.notification_id = o.notification_id
+                WHERE o.status = 'IN_PROGRESS' AND o.lease_expires_at <= ?
+                FOR UPDATE OF o SKIP LOCKED
+                """, (rs, row) -> new DeliveryDispatch(
+                notificationMapper.mapRow(rs, row),
+                rs.getObject("claim_token", UUID.class)), Timestamp.from(now));
+
+        int heldCount = 0;
+        for (DeliveryDispatch dispatch : expired) {
+            UUID notificationId = dispatch.notification().notificationId();
+            int held = jdbc.update("""
+                    UPDATE notification_schema.notification_delivery_outbox
+                    SET status = 'RECONCILIATION_REQUIRED', lease_expires_at = NULL,
+                        updated_at = ?
+                    WHERE notification_id = ? AND status = 'IN_PROGRESS'
+                        AND claim_token = ?
+                    """, Timestamp.from(now), notificationId, dispatch.claimToken());
+            if (held == 0) {
+                continue;
+            }
+            updateStatus(notificationId, NotificationStatus.UNRESOLVED);
+            insertOrUpdateDispatchAttempt(dispatch, NotificationStatus.UNRESOLVED,
+                    null, "DELIVERY_OUTCOME_UNKNOWN");
+            heldCount++;
+        }
+        return heldCount;
+    }
+
+    @Override
+    @Transactional
+    public boolean recordDeliveryResult(DeliveryDispatch dispatch, NotificationStatus status,
+                                        String providerReference, String errorCode) {
+        UUID notificationId = dispatch.notification().notificationId();
+        String outboxStatus = status == NotificationStatus.UNRESOLVED
+                ? "RECONCILIATION_REQUIRED" : "COMPLETED";
+        int updated = jdbc.update("""
+                UPDATE notification_schema.notification_delivery_outbox
+                SET status = ?, claim_token = CASE WHEN ? = 'COMPLETED'
+                        THEN NULL ELSE claim_token END,
+                    lease_expires_at = NULL, updated_at = ?
+                WHERE notification_id = ? AND claim_token = ?
+                    AND status IN ('IN_PROGRESS', 'RECONCILIATION_REQUIRED')
+                """, outboxStatus, outboxStatus, Timestamp.from(Instant.now()),
+                notificationId, dispatch.claimToken());
+        if (updated == 0) {
+            return false;
+        }
+
+        updateStatus(notificationId, status);
+        insertOrUpdateDispatchAttempt(dispatch, status, providerReference, errorCode);
+        return true;
+    }
+
+    private void insertOrUpdateDispatchAttempt(DeliveryDispatch dispatch,
+                                               NotificationStatus status,
+                                               String providerReference, String errorCode) {
+        UUID notificationId = dispatch.notification().notificationId();
+        int updated = jdbc.update("""
+                UPDATE notification_schema.notification_attempts
+                SET status = ?, provider_reference = ?, error_code = ?,
+                    attempted_at = ?
+                WHERE notification_id = ? AND dispatch_claim_token = ?
+                """, status.name(), providerReference, errorCode,
+                Timestamp.from(Instant.now()), notificationId, dispatch.claimToken());
+        if (updated > 0) {
+            return;
+        }
+        int attemptNumber = jdbc.queryForObject("""
+                SELECT COALESCE(MAX(attempt_number), 0) + 1
+                FROM notification_schema.notification_attempts
+                WHERE notification_id = ?
+                """, Integer.class, notificationId);
+        UUID attemptId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO notification_schema.notification_attempts
+                    (attempt_id, notification_id, attempt_number, status,
+                     provider_reference, error_code, dispatch_claim_token)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, attemptId, notificationId, attemptNumber, status.name(),
+                providerReference, errorCode, dispatch.claimToken());
+    }
+
+    @Override
     public NotificationRecord updateStatus(UUID notificationId, NotificationStatus status) {
         jdbc.update("""
                 UPDATE notification_schema.notifications
@@ -92,8 +229,8 @@ public class JdbcNotificationRepository implements NotificationRepository {
         jdbc.update("""
                 INSERT INTO notification_schema.notification_attempts
                 (attempt_id, notification_id, attempt_number, status,
-                 provider_reference, error_code)
-                VALUES (?, ?, ?, ?, ?, ?)
+                 provider_reference, error_code, dispatch_claim_token)
+                VALUES (?, ?, ?, ?, ?, ?, NULL)
                 """, attemptId, notificationId, attemptNumber, status.name(),
                 providerReference, errorCode);
         return new NotificationAttempt(attemptId, notificationId, attemptNumber,

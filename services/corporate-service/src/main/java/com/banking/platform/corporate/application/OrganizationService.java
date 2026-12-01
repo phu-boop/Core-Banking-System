@@ -4,7 +4,7 @@ import com.banking.platform.corporate.domain.OrganizationResponse;
 import com.banking.platform.corporate.domain.PartyType;
 import com.banking.platform.corporate.integration.OidcPartyReferenceClient.PartyServiceUnavailableException;
 import com.banking.platform.corporate.integration.PartyReferenceClient;
-import com.banking.platform.corporate.persistence.OrganizationRepository;
+import com.banking.platform.corporate.application.port.out.OrganizationRepository;
 import com.banking.platform.corporate.web.CreateOrganizationRequest;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;

@@ -6,7 +6,7 @@ import com.banking.platform.ledger.domain.JournalEntryRequest;
 import com.banking.platform.ledger.domain.JournalRequest;
 import com.banking.platform.ledger.domain.JournalResponse;
 import com.banking.platform.ledger.domain.ReversalRequest;
-import com.banking.platform.ledger.persistence.LedgerRepository;
+import com.banking.platform.ledger.application.port.out.LedgerRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;

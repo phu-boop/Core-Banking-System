@@ -1,5 +1,6 @@
 package com.banking.platform.audit.persistence;
 
+import com.banking.platform.audit.application.port.out.AuditRepository;
 import com.banking.platform.audit.domain.AuditRecord;
 import com.banking.platform.audit.domain.AuditRecordRequest;
 import java.sql.Timestamp;

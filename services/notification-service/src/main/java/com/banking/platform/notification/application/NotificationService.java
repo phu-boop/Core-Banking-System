@@ -3,9 +3,7 @@ package com.banking.platform.notification.application;
 import com.banking.platform.notification.domain.NotificationAttempt;
 import com.banking.platform.notification.domain.NotificationRecord;
 import com.banking.platform.notification.domain.NotificationRequest;
-import com.banking.platform.notification.integration.NotificationDelivery;
-import com.banking.platform.notification.integration.NotificationDeliveryAdapter;
-import com.banking.platform.notification.persistence.NotificationRepository;
+import com.banking.platform.notification.application.port.out.NotificationRepository;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -14,12 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class NotificationService {
     private final NotificationRepository repository;
-    private final NotificationDeliveryAdapter adapter;
 
-    public NotificationService(NotificationRepository repository,
-                               NotificationDeliveryAdapter adapter) {
+    public NotificationService(NotificationRepository repository) {
         this.repository = repository;
-        this.adapter = adapter;
     }
 
     @Transactional
@@ -31,15 +26,8 @@ public class NotificationService {
 
     @Transactional
     public NotificationRecord deliver(UUID notificationId) {
-        NotificationRecord notification = repository.find(notificationId);
-        if (notification.status() != com.banking.platform.notification.domain.NotificationStatus.REQUESTED) {
-            return notification;
-        }
-        NotificationDelivery delivery = adapter.deliver(notification);
-        int attemptNumber = repository.findAttempts(notificationId).size() + 1;
-        repository.insertAttempt(notificationId, attemptNumber, delivery.status(),
-                delivery.providerReference(), delivery.errorCode());
-        return repository.updateStatus(notificationId, delivery.status());
+        repository.enqueueDelivery(notificationId);
+        return repository.find(notificationId);
     }
 
     @Transactional(readOnly = true)

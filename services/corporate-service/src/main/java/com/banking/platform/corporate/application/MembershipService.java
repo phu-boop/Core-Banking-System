@@ -2,7 +2,7 @@ package com.banking.platform.corporate.application;
 
 import com.banking.platform.corporate.domain.MandateResponse;
 import com.banking.platform.corporate.domain.MembershipResponse;
-import com.banking.platform.corporate.persistence.MembershipRepository;
+import com.banking.platform.corporate.application.port.out.MembershipRepository;
 import com.banking.platform.corporate.integration.IdentityPrincipalClient;
 import com.banking.platform.corporate.web.CreateMandateRequest;
 import com.banking.platform.corporate.web.CreateMembershipRequest;
