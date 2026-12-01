@@ -28,10 +28,16 @@ public record ProvisionerSecurityProperties(
         }
         if (!uri.isAbsolute() || uri.getHost() == null || uri.getUserInfo() != null
                 || (!"https".equalsIgnoreCase(uri.getScheme())
-                        && !(allowHttp && "http".equalsIgnoreCase(uri.getScheme())))) {
+                        && !(allowHttp && "http".equalsIgnoreCase(uri.getScheme())
+                                && isLoopbackHost(uri.getHost())))) {
             throw new IllegalStateException(name + " must be an absolute secure URI without credentials");
         }
         return configured;
+    }
+
+    private static boolean isLoopbackHost(String host) {
+        return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host)
+                || "::1".equals(host) || "[::1]".equals(host);
     }
 
     private static String requireValue(String value, String name) {

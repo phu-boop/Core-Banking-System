@@ -66,11 +66,29 @@ java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar app
 java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar get REQUEST_ID
 ```
 
+For the approved local Retail seed, the feature must first be enabled and configured as described in the [Provisioner setup](../../services/identity-provisioner/README.md#existing-realm-setup-no-reset). Prepare uses only the fixed `DEMO-CUST-001` fixture:
+
+```sh
+java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar retail-seed prepare \
+  --idempotency-key DEMO-CUST-001-local-01 \
+  --reason "Prepare local UI customer" \
+  --ticket-reference LOCAL-SEED-1001
+java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar retail-seed status RUN_ID
+```
+
+Approve and apply the returned `roleRequestId` with the distinct approver using the existing `approve` and `apply` commands and `rolePayloadHash`. Then run:
+
+```sh
+java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar retail-seed complete RUN_ID
+```
+
+The user remains disabled until `complete` verifies the Party, Account, Identity mapping and active Role Assignment. It then enables login while retaining Keycloak's `UPDATE_PASSWORD` action; the user must replace the temporary password at first sign-in. Reuse the same idempotency key to resume a partial run.
+
 For revocation, the request file uses `action: "REVOKE_ASSIGNMENT"`, `targetUserId`, `assignmentId`, `reason`, and `ticketReference`. The API remains authoritative for validation and authorization. CLI errors include the HTTP status and structured API error code/message when available; bearer tokens and raw error payloads are not printed.
 
 ## Limitations
 
-Only Role Assignment/revocation with `SELF` scope is available. The API requires active mapped operators and approvers, a distinct approver, and hash-bound approval. The CLI does not create Identity mappings, link Parties, administer Keycloak users, search users, or read audit history. It does not configure or deploy the API and must not be used as evidence of production readiness.
+Role Assignment/revocation is limited to `SELF` scope. The fixed local Retail seed workflow is the only supported account/mapping operation; the CLI does not accept arbitrary users, Parties, account numbers, credentials or URLs. The API requires active mapped operators and approvers, a distinct approver, and hash-bound approval. It does not configure or deploy the API and must not be used as evidence of production readiness.
 
 Run tests with:
 

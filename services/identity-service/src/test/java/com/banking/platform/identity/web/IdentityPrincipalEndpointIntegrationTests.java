@@ -173,6 +173,7 @@ class IdentityPrincipalEndpointIntegrationTests {
             statement.execute("""
                     TRUNCATE TABLE
                         identity_schema.identity_directory_party_access,
+                        identity_schema.retail_seed_run,
                         identity_schema.provisioning_audit,
                         identity_schema.provisioning_step,
                         identity_schema.provisioning_operation,

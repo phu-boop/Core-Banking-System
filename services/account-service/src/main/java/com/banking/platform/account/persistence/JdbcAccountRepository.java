@@ -33,6 +33,16 @@ public class JdbcAccountRepository implements AccountRepository {
     }
 
     @Override
+    public void recordCreated(UUID accountId, UUID partyId, String actor, String correlationId) {
+        jdbcTemplate.update("""
+                INSERT INTO account_schema.account_audit
+                    (audit_id, account_id, party_id, actor, action, account_type,
+                     currency, status, correlation_id)
+                VALUES (?, ?, ?, ?, 'ACCOUNT_CREATE', 'PAYMENT', 'VND', 'ACTIVE', ?)
+                """, UUID.randomUUID(), accountId, partyId, actor, correlationId);
+    }
+
+    @Override
     public Optional<AccountResponse> findById(UUID accountId) {
         return jdbcTemplate.query("""
                 SELECT account_id, account_number, party_id, account_type, status, currency,

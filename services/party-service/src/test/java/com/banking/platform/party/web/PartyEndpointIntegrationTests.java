@@ -115,6 +115,9 @@ class PartyEndpointIntegrationTests {
         when(jwtDecoder.decode("party-reference-token")).thenReturn(jwtWithRole(
                 "party-reference-token", "party-reference-subject",
                 "party-reference-reader"));
+        when(jwtDecoder.decode("party-seed-token")).thenReturn(jwtWithRole(
+                "party-seed-token", "party-seed-subject",
+                "party-customer-seed-create"));
         when(jwtDecoder.decode("no-role-token")).thenReturn(jwt(
                 "no-role-token", "no-role-subject", List.of()));
     }
@@ -207,6 +210,39 @@ class PartyEndpointIntegrationTests {
         assertThat(allowed.getBody())
                 .doesNotContain("displayName")
                 .doesNotContain("managingBranchId");
+    }
+
+    @Test
+    void retailSeedEndpointCreatesOnlyTheApprovedPartyAndReplaysIdempotently() throws Exception {
+        String body = """
+                {"seedCode":"DEMO-CUST-001"}
+                """;
+        HttpHeaders headers = bearerHeaders("party-seed-token", "retail-seed-DEMO-CUST-001");
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<String> request = new HttpEntity<>(body, headers);
+
+        ResponseEntity<String> first = restTemplate.postForEntity(
+                "/internal/v1/parties/retail-seeds", request, String.class);
+        ResponseEntity<String> replay = restTemplate.postForEntity(
+                "/internal/v1/parties/retail-seeds", request, String.class);
+
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        JsonNode firstBody = objectMapper.readTree(first.getBody());
+        JsonNode replayBody = objectMapper.readTree(replay.getBody());
+        assertThat(firstBody.get("partyType").asText()).isEqualTo("INDIVIDUAL");
+        assertThat(firstBody.get("status").asText()).isEqualTo("ACTIVE");
+        assertThat(firstBody.get("partyId").asText()).isEqualTo(replayBody.get("partyId").asText());
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM party_schema.party", Integer.class)).isEqualTo(1);
+
+        HttpHeaders deniedHeaders = bearerHeaders("no-role-token", "denied-seed");
+        deniedHeaders.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<String> denied = restTemplate.postForEntity(
+                "/internal/v1/parties/retail-seeds",
+                new HttpEntity<>(body, deniedHeaders),
+                String.class);
+        assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test

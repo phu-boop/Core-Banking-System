@@ -54,8 +54,37 @@ final class ProvisioningApiClient {
                 hashJson(payloadHash), null);
     }
 
+    String prepareRetailSeed(String reason, String ticketReference, String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()
+                || idempotencyKey.trim().length() > 128) {
+            throw new ProvisionerCliException(
+                    "Idempotency key must be non-empty and at most 128 characters");
+        }
+        try {
+            String body = OBJECT_MAPPER.writeValueAsString(OBJECT_MAPPER.createObjectNode()
+                    .put("reason", reason)
+                    .put("ticketReference", ticketReference));
+            return sendInternal("POST", "/internal/v1/retail-seeds/prepare", body, idempotencyKey);
+        } catch (IOException exception) {
+            throw new ProvisionerCliException("Could not serialize the Retail seed request", exception);
+        }
+    }
+
+    String getRetailSeed(UUID runId) {
+        return sendInternal("GET", "/internal/v1/retail-seeds/" + runId, null, null);
+    }
+
+    String completeRetailSeed(UUID runId) {
+        return sendInternal(
+                "POST", "/internal/v1/retail-seeds/" + runId + "/complete", "{}", null);
+    }
+
     private String send(String method, String path, String body, String idempotencyKey) {
-        URI uri = configuration.provisioningEndpoint(path);
+        return sendInternal(method, "/internal/v1/provisioning" + path, body, idempotencyKey);
+    }
+
+    private String sendInternal(String method, String path, String body, String idempotencyKey) {
+        URI uri = configuration.internalEndpoint(path);
         HttpRequest.Builder request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(30))
                 .header("Accept", "application/json")
