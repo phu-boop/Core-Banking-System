@@ -12,6 +12,18 @@ spring:
   flyway:
     schemas: account_schema
     default-schema: account_schema
+  security:
+    oauth2:
+      client:
+        registration:
+          party-service:
+            provider: keycloak
+            client-id: ${ACCOUNT_PARTY_CLIENT_ID:account-service-party-reader}
+            client-secret: ${ACCOUNT_PARTY_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_ISSUER_URI:}/protocol/openid-connect/token
 server:
   port: ${SERVER_PORT:8085}
 account:
@@ -22,6 +34,9 @@ account:
   identity:
     base-url: ${IDENTITY_SERVICE_BASE_URL:}
     allow-http: false
+  party:
+    base-url: ${PARTY_SERVICE_BASE_URL:}
+    allow-http: ${LOCAL_DEV_ALLOW_HTTP:false}
 management:
   endpoints:
     web:

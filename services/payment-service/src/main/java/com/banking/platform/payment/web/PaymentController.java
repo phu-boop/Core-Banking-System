@@ -1,10 +1,10 @@
 package com.banking.platform.payment.web;
 
 import com.banking.platform.payment.application.PaymentService;
+import com.banking.platform.payment.application.PaymentReconciliationService;
 import com.banking.platform.payment.domain.PaymentOutcomeRequest;
 import com.banking.platform.payment.domain.PaymentRecord;
 import com.banking.platform.payment.domain.SubmitPaymentRequest;
-import com.banking.platform.payment.integration.InterbankProviderAdapter;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,12 +21,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/internal/payments")
 public class PaymentController {
     private final PaymentService service;
-    private final InterbankProviderAdapter providerAdapter;
+    private final PaymentReconciliationService reconciliationService;
 
     public PaymentController(PaymentService service,
-                             InterbankProviderAdapter providerAdapter) {
+                             PaymentReconciliationService reconciliationService) {
         this.service = service;
-        this.providerAdapter = providerAdapter;
+        this.reconciliationService = reconciliationService;
     }
 
     @PostMapping
@@ -47,12 +47,7 @@ public class PaymentController {
     public PaymentRecord reconcile(@PathVariable UUID paymentId,
                                    @AuthenticationPrincipal Jwt jwt,
                                    HttpServletRequest servletRequest) {
-        PaymentRecord payment = service.get(paymentId);
-        var outcome = providerAdapter.query(
-                paymentId, payment.providerReference(), correlationId(servletRequest));
-        return service.recordOutcome(paymentId, new PaymentOutcomeRequest(
-                outcome.outcome(), "MOCK_PROVIDER_QUERY",
-                outcome.providerReference(), correlationId(servletRequest)));
+        return reconciliationService.reconcile(paymentId, correlationId(servletRequest));
     }
 
     @PostMapping("/{paymentId}/outcomes")

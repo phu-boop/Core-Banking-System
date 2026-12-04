@@ -11,11 +11,8 @@ import com.banking.platform.notification.domain.NotificationAttempt;
 import com.banking.platform.notification.domain.NotificationRecord;
 import com.banking.platform.notification.domain.NotificationRequest;
 import com.banking.platform.notification.domain.NotificationStatus;
-import com.banking.platform.notification.integration.NotificationDelivery;
-import com.banking.platform.notification.integration.NotificationDeliveryAdapter;
-import com.banking.platform.notification.persistence.NotificationRepository;
+import com.banking.platform.notification.application.port.out.NotificationRepository;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,14 +20,12 @@ import org.junit.jupiter.api.Test;
 
 class NotificationServiceTests {
     private NotificationRepository repository;
-    private NotificationDeliveryAdapter adapter;
     private NotificationService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(NotificationRepository.class);
-        adapter = mock(NotificationDeliveryAdapter.class);
-        service = new NotificationService(repository, adapter);
+        service = new NotificationService(repository);
     }
 
     @Test
@@ -54,24 +49,18 @@ class NotificationServiceTests {
         NotificationRecord result = service.deliver(delivered.notificationId());
 
         assertEquals(delivered, result);
-        verify(adapter, never()).deliver(delivered);
+        verify(repository).enqueueDelivery(delivered.notificationId());
     }
 
     @Test
-    void failedDeliveryRecordsAttemptWithoutChangingFinancialState() {
+    void requestedDeliveryIsQueuedAndReturnsBeforeProviderDispatch() {
         NotificationRecord requested = record(NotificationStatus.REQUESTED);
         when(repository.find(requested.notificationId())).thenReturn(requested);
-        when(repository.findAttempts(requested.notificationId())).thenReturn(List.of());
-        when(adapter.deliver(requested)).thenReturn(
-                new NotificationDelivery(NotificationStatus.FAILED, null, "MOCK_FAILED"));
-        when(repository.updateStatus(requested.notificationId(), NotificationStatus.FAILED))
-                .thenReturn(record(NotificationStatus.FAILED));
 
         NotificationRecord result = service.deliver(requested.notificationId());
 
-        assertEquals(NotificationStatus.FAILED, result.status());
-        verify(repository).insertAttempt(requested.notificationId(), 1,
-                NotificationStatus.FAILED, null, "MOCK_FAILED");
+        assertEquals(NotificationStatus.REQUESTED, result.status());
+        verify(repository).enqueueDelivery(requested.notificationId());
     }
 
     @Test

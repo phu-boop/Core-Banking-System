@@ -1,5 +1,6 @@
 package com.banking.platform.transfer.persistence;
 
+import com.banking.platform.transfer.application.port.out.TransferRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.banking.platform.transfer.domain.TransferRecord;

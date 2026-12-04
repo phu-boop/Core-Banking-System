@@ -4,7 +4,7 @@ import com.banking.platform.corporate.domain.ApprovalDecision;
 import com.banking.platform.corporate.domain.ApprovalDecisionResponse;
 import com.banking.platform.corporate.domain.ApprovalHistoryResponse;
 import com.banking.platform.corporate.domain.ApprovalRequestResponse;
-import com.banking.platform.corporate.persistence.ApprovalRepository;
+import com.banking.platform.corporate.application.port.out.ApprovalRepository;
 import com.banking.platform.corporate.integration.IdentityPrincipalClient;
 import com.banking.platform.corporate.web.ApprovalDecisionRequest;
 import com.banking.platform.corporate.web.CreateApprovalRequest;

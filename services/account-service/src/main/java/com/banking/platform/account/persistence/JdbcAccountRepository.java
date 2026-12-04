@@ -1,5 +1,6 @@
 package com.banking.platform.account.persistence;
 
+import com.banking.platform.account.application.port.out.AccountRepository;
 import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.domain.AccountStatus;
 import java.sql.ResultSet;
@@ -29,6 +30,16 @@ public class JdbcAccountRepository implements AccountRepository {
                 VALUES (?, ?, ?, 'PAYMENT', 'ACTIVE', 'VND')
                 """, accountId, accountNumber, partyId);
         return findById(accountId).orElseThrow();
+    }
+
+    @Override
+    public void recordCreated(UUID accountId, UUID partyId, String actor, String correlationId) {
+        jdbcTemplate.update("""
+                INSERT INTO account_schema.account_audit
+                    (audit_id, account_id, party_id, actor, action, account_type,
+                     currency, status, correlation_id)
+                VALUES (?, ?, ?, ?, 'ACCOUNT_CREATE', 'PAYMENT', 'VND', 'ACTIVE', ?)
+                """, UUID.randomUUID(), accountId, partyId, actor, correlationId);
     }
 
     @Override

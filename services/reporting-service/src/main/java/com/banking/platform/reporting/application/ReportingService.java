@@ -4,7 +4,7 @@ import com.banking.platform.reporting.domain.ExportJob;
 import com.banking.platform.reporting.domain.ExportRequest;
 import com.banking.platform.reporting.domain.ReportRequest;
 import com.banking.platform.reporting.domain.ReportResponse;
-import com.banking.platform.reporting.persistence.ReportingRepository;
+import com.banking.platform.reporting.application.port.out.ReportingRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;

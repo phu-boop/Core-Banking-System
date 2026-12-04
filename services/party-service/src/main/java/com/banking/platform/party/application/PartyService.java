@@ -1,29 +1,33 @@
 package com.banking.platform.party.application;
 
 import com.banking.platform.party.domain.PartyResponse;
-import com.banking.platform.party.persistence.PartyRepository;
+import com.banking.platform.party.application.port.out.PartyIdempotencyStore;
+import com.banking.platform.party.application.port.out.PartyRepository;
 import com.banking.platform.party.web.CreatePartyRequest;
 import com.banking.platform.party.web.UpdatePartyRequest;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
-import java.sql.Timestamp;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PartyService {
     private final PartyRepository repository;
-    private final JdbcTemplate jdbcTemplate;
+    private final PartyIdempotencyStore idempotencyStore;
     private final ObjectMapper objectMapper;
 
-    public PartyService(PartyRepository repository, JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
+    public PartyService(
+            PartyRepository repository,
+            PartyIdempotencyStore idempotencyStore,
+            ObjectMapper objectMapper) {
         this.repository = repository;
-        this.jdbcTemplate = jdbcTemplate;
+        this.idempotencyStore = idempotencyStore;
         this.objectMapper = objectMapper;
     }
 
@@ -32,42 +36,27 @@ public class PartyService {
                                 String correlationId) {
         validateCreate(request);
         String hash = payloadHash(request);
-        int reservationInserted = jdbcTemplate.update("""
-                INSERT INTO party_schema.idempotency_record
-                    (actor, operation, business_scope, idempotency_key, payload_hash,
-                     status_code, response_body, expires_at)
-                VALUES (?, 'PARTY_CREATE', 'CUSTOMER', ?, ?, 202, '', ?)
-                ON CONFLICT (actor, operation, business_scope, idempotency_key) DO NOTHING
-                """, actor, idempotencyKey, hash,
-                Timestamp.from(Instant.now().plusSeconds(24 * 60 * 60)));
+        String operation = "PARTY_CREATE";
+        String businessScope = "CUSTOMER";
+        int reservationInserted = idempotencyStore.insertReservation(
+                actor, operation, businessScope, idempotencyKey, hash,
+                Instant.now().plusSeconds(24 * 60 * 60));
 
-        var reservation = jdbcTemplate.query("""
-                SELECT payload_hash, response_body, expires_at
-                FROM party_schema.idempotency_record
-                WHERE actor = ? AND operation = 'PARTY_CREATE'
-                  AND business_scope = 'CUSTOMER' AND idempotency_key = ?
-                """, (rs, rowNum) -> new IdempotencyRecord(
-                        rs.getString("payload_hash"),
-                        rs.getString("response_body"),
-                        rs.getTimestamp("expires_at").toInstant()), actor, idempotencyKey);
+        var reservation = idempotencyStore.find(
+                actor, operation, businessScope, idempotencyKey);
         if (!reservation.isEmpty()) {
-            var record = reservation.getFirst();
+            var record = reservation.get();
             if (!record.payloadHash().equals(hash)) {
                 throw new IdempotencyConflictException();
             }
             if (record.expiresAt().isBefore(Instant.now())) {
-                jdbcTemplate.update("""
-                        UPDATE party_schema.idempotency_record
-                        SET payload_hash = ?, response_body = '', status_code = 202,
-                            expires_at = ?, created_at = CURRENT_TIMESTAMP
-                        WHERE actor = ? AND operation = 'PARTY_CREATE'
-                          AND business_scope = 'CUSTOMER' AND idempotency_key = ?
-                        """, hash, Timestamp.from(Instant.now().plusSeconds(24 * 60 * 60)),
-                        actor, idempotencyKey);
+                idempotencyStore.refreshExpired(
+                        actor, operation, businessScope, idempotencyKey, hash,
+                        Instant.now().plusSeconds(24 * 60 * 60));
             } else if (!record.responseBody().isBlank()) {
                 try {
                     return objectMapper.readValue(record.responseBody(), PartyResponse.class);
-                } catch (Exception exception) {
+                } catch (JsonProcessingException exception) {
                     throw new IllegalStateException("Cannot replay party create response", exception);
                 }
             } else if (reservationInserted == 0) {
@@ -75,18 +64,13 @@ public class PartyService {
             }
         }
         UUID partyId = UUID.randomUUID();
-        PartyResponse party = repository.create(partyId, request);
+        PartyResponse party = repository.create(partyId, toCommand(request));
         repository.recordAudit(actor, "PARTY_CREATE", partyId.toString(), "SUCCESS",
                 correlationId, partyId, request.managingBranchId());
         try {
-            jdbcTemplate.update("""
-                    UPDATE party_schema.idempotency_record
-                    SET status_code = 201, response_body = ?
-                    WHERE actor = ? AND operation = 'PARTY_CREATE'
-                      AND business_scope = 'CUSTOMER' AND idempotency_key = ?
-                    """, objectMapper.writeValueAsString(party),
-                    actor, idempotencyKey);
-        } catch (Exception exception) {
+            idempotencyStore.complete(actor, operation, businessScope, idempotencyKey,
+                    objectMapper.writeValueAsString(party));
+        } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Cannot store party idempotency result", exception);
         }
         return party;
@@ -104,7 +88,8 @@ public class PartyService {
         if (request.displayName() == null || request.displayName().isBlank()) {
             throw new InvalidPartyException("displayName is required");
         }
-        int updated = repository.update(partyId, request.version(), request);
+        int updated = repository.update(partyId, new UpdatePartyCommand(
+                request.displayName(), request.managingBranchId(), request.version()));
         if (updated == 0) {
             if (repository.findById(partyId).isEmpty()) {
                 throw new PartyNotFoundException(partyId);
@@ -121,9 +106,22 @@ public class PartyService {
         try {
             byte[] bytes = objectMapper.writeValueAsString(payload).getBytes(StandardCharsets.UTF_8);
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (Exception exception) {
+        } catch (JsonProcessingException | NoSuchAlgorithmException exception) {
             throw new IllegalStateException("Cannot hash idempotency payload", exception);
         }
+    }
+
+    private CreatePartyCommand toCommand(CreatePartyRequest request) {
+        CreatePartyRequest.IndividualProfileRequest profile = request.individualProfile();
+        return new CreatePartyCommand(
+                request.partyType(),
+                request.displayName(),
+                request.managingBranchId(),
+                profile == null ? null : new CreatePartyCommand.IndividualProfile(
+                        profile.firstName(),
+                        profile.lastName(),
+                        profile.dateOfBirth(),
+                        profile.nationalIdHash()));
     }
 
     private void validateCreate(CreatePartyRequest request) {
@@ -170,6 +168,4 @@ public class PartyService {
             super("The idempotent request is already in progress");
         }
     }
-
-    private record IdempotencyRecord(String payloadHash, String responseBody, Instant expiresAt) {}
 }

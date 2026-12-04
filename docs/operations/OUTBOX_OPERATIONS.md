@@ -1,6 +1,6 @@
 # Outbox Backlog, Retry, and Replay Runbook
 
-**Status:** Design/operations guidance only. The repository defines the transactional outbox pattern, but does not currently provide a production outbox publisher, broker, backlog metric, or dead-letter workflow. Do not execute these procedures against a service until its deployed outbox implementation and owner-approved tooling are identified.
+**Status:** Design/operations guidance for event publishing. The repository does not currently provide a production event-outbox publisher, broker, backlog metric, or dead-letter workflow. Payment and Notification also have separate database-backed provider-dispatch queues; they are not broker event outboxes and do not implement this runbook's replay or dead-letter procedures.
 
 ## Scope and guardrails
 
@@ -8,6 +8,7 @@
 - Broker choice, retry limits/backoff, ordering, retention, dead-letter policy, and replay authorization remain open; use only values approved for the deployed implementation.
 - Never update/delete outbox rows or broker messages directly, bypass consumer idempotency, or replay financial events to reduce a backlog.
 - `PaymentSettled`, `TransferCompleted`, `TransferFailed`, `JournalPosted`, and `JournalReversed` require a verified authoritative outcome. A timeout is not evidence that an operation failed.
+- Payment and Notification dispatch workers do not automatically retry an ambiguous provider result or expired worker lease. Payment exposes provider reconciliation; Notification currently exposes `UNRESOLVED` status/attempt history only and has no operator resolution endpoint. Do not manually reset either dispatch queue or mark a Notification delivered through direct database writes.
 
 ## Assess a backlog
 
@@ -40,5 +41,6 @@ Replay is a separate approved operation, not a generic backlog-clearing action.
 - Deployed outbox publisher and broker-specific dashboards/tools.
 - Approved retry/backoff, quarantine/dead-letter, retention, replay authorization, and alert thresholds.
 - Per-event idempotency and reconciliation evidence, plus a documented owner and stop condition.
+- For Notification provider outcomes held as `UNRESOLVED`, a separately approved authenticated operator-resolution workflow is still required before safe recovery can be automated.
 
 The event delivery principles and unresolved broker decisions are documented in [Event Contracts](../architecture/EVENT-CONTRACTS.md).

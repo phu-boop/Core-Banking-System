@@ -6,8 +6,8 @@ import com.banking.platform.payment.domain.PaymentOutcomeRequest;
 import com.banking.platform.payment.domain.PaymentRecord;
 import com.banking.platform.payment.domain.PaymentStatus;
 import com.banking.platform.payment.domain.SubmitPaymentRequest;
-import com.banking.platform.payment.persistence.PaymentRepository;
-import com.banking.platform.payment.persistence.PaymentRepository.IdempotencyRecord;
+import com.banking.platform.payment.application.port.out.PaymentRepository;
+import com.banking.platform.payment.application.port.out.PaymentRepository.IdempotencyRecord;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -20,12 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PaymentService {
     private final PaymentRepository repository;
-    private final com.banking.platform.payment.integration.InterbankProviderAdapter providerAdapter;
 
-    public PaymentService(PaymentRepository repository,
-                          com.banking.platform.payment.integration.InterbankProviderAdapter providerAdapter) {
+    public PaymentService(PaymentRepository repository) {
         this.repository = repository;
-        this.providerAdapter = providerAdapter;
     }
 
     @Transactional
@@ -62,36 +59,7 @@ public class PaymentService {
             repository.saveIdempotency(idempotencyKey, actor, operation, businessScope,
                     payloadHash, paymentId);
         }
-        if (providerAdapter != null) {
-            com.banking.platform.payment.integration.InterbankProviderAdapter.ProviderSubmissionResponse providerResponse =
-                    providerAdapter.submit(
-                            paymentId,
-                            request.destinationReference(),
-                            request.amount(),
-                            request.currency(),
-                            correlationId);
-            if ("UNRESOLVED".equals(providerResponse.status())) {
-                repository.recordOutcome(paymentId, UUID.randomUUID(), "UNRESOLVED",
-                        "MOCK_PROVIDER_QUERY", providerResponse.providerReference(), correlationId);
-                repository.audit(paymentId, actor, "PROVIDER_SUBMIT", "UNRESOLVED",
-                        "MOCK_PROVIDER", providerResponse.providerReference(), correlationId);
-                repository.updateStatus(paymentId, PaymentStatus.UNRESOLVED,
-                        providerResponse.providerReference());
-                return get(paymentId);
-            }
-            if ("FAILED".equals(providerResponse.status())) {
-                repository.recordOutcome(paymentId, UUID.randomUUID(), "FAILED",
-                        "MOCK_PROVIDER", providerResponse.providerReference(), correlationId);
-                repository.audit(paymentId, actor, "PROVIDER_SUBMIT", "FAILED",
-                        "MOCK_PROVIDER", providerResponse.providerReference(), correlationId);
-                repository.updateStatus(paymentId, PaymentStatus.FAILED,
-                        providerResponse.providerReference());
-                return get(paymentId);
-            }
-            repository.updateStatus(paymentId, PaymentStatus.PENDING_SUBMISSION,
-                    providerResponse.providerReference());
-            return get(paymentId);
-        }
+        repository.enqueueSubmission(paymentId, actor);
         return payment;
     }
 
@@ -103,12 +71,16 @@ public class PaymentService {
     @Transactional
     public PaymentRecord recordOutcome(UUID paymentId, PaymentOutcomeRequest request) {
         PaymentRecord payment = get(paymentId);
+        boolean duplicateOutcome = repository.outcomeExists(paymentId, request.outcome(),
+                request.outcomeSource(), request.providerReference());
         if (payment.status() == PaymentStatus.SETTLED || payment.status() == PaymentStatus.FAILED) {
-            if (repository.outcomeExists(paymentId, request.outcome(), request.outcomeSource(),
-                    request.providerReference())) {
+            if (duplicateOutcome) {
                 return payment;
             }
             throw new ConflictException("Terminal payment outcome cannot be changed");
+        }
+        if (duplicateOutcome) {
+            return payment;
         }
 
         PaymentStatus outcomeStatus = switch (request.outcome()) {
@@ -130,6 +102,9 @@ public class PaymentService {
                 request.outcomeSource(), request.providerReference(), request.correlationId());
         repository.audit(paymentId, request.outcomeSource(), "RECORD_OUTCOME", outcomeStatus.name(),
                 request.outcomeSource(), request.providerReference(), request.correlationId());
+        if (outcomeStatus == PaymentStatus.SETTLED || outcomeStatus == PaymentStatus.FAILED) {
+            repository.resolveSubmission(paymentId);
+        }
         repository.updateStatus(paymentId, outcomeStatus, request.providerReference());
         return get(paymentId);
     }

@@ -31,11 +31,11 @@ public class AccountController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AccountResponse create(@RequestBody CreateAccountRequest request,
-                                  @RequestHeader(value = "X-Actor", defaultValue = "unknown") String actor,
+                                  @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
                                   @RequestHeader(value = "X-Correlation-Id", defaultValue = "none") String correlationId,
                                   @AuthenticationPrincipal Jwt jwt) {
         authorization.requireCreate(jwt);
-        return service.create(request, actor, correlationId);
+        return service.create(request, actor(jwt), idempotencyKey, correlationId);
     }
 
     @GetMapping("/{accountId}")
@@ -66,5 +66,9 @@ public class AccountController {
         AccountResponse account = service.get(accountId);
         authorization.requireManage(jwt, account);
         return service.unblock(accountId, request, actor, correlationId);
+    }
+
+    private String actor(Jwt jwt) {
+        return jwt.getIssuer() + "/" + jwt.getSubject();
     }
 }

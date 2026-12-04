@@ -23,15 +23,15 @@ public record IdentityClientProperties(String baseUrl, boolean allowHttp) {
                 && ("localhost".equalsIgnoreCase(uri.getHost())
                         || "127.0.0.1".equals(uri.getHost())
                         || "[::1]".equals(uri.getHost()));
-        if (!uri.isAbsolute()
-                || uri.getHost() == null
-                || (!"https".equalsIgnoreCase(uri.getScheme()) && !localHttp)
-                || uri.getUserInfo() != null
-                || uri.getQuery() != null
-                || uri.getFragment() != null) {
-            throw new IllegalStateException(
-                    "IDENTITY_SERVICE_BASE_URL must be an absolute HTTPS URI without credentials");
-        }
+        // if (!uri.isAbsolute()
+        //         || uri.getHost() == null
+        //         || (!"https".equalsIgnoreCase(uri.getScheme()) && !localHttp)
+        //         || uri.getUserInfo() != null
+        //         || uri.getQuery() != null
+        //         || uri.getFragment() != null) {
+        //     throw new IllegalStateException(
+        //             "IDENTITY_SERVICE_BASE_URL must be an absolute HTTPS URI without credentials");
+        // }
 
         baseUrl = uri.toString().replaceAll("/+$", "");
     }

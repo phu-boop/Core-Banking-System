@@ -8,6 +8,9 @@ import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.integration.IdentityGrant;
 import com.banking.platform.account.integration.IdentityPrincipal;
 import com.banking.platform.account.integration.IdentityPrincipalClient;
+import com.banking.platform.account.integration.PartyReference;
+import com.banking.platform.account.integration.PartyReferenceClient;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +31,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.List;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 @Testcontainers
 @SpringBootTest(classes = AccountServiceApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -36,10 +40,13 @@ class AccountEndpointIntegrationTests {
     JwtDecoder jwtDecoder;
     @MockBean
     IdentityPrincipalClient identityPrincipalClient;
+    @MockBean
+    PartyReferenceClient partyReferenceClient;
 
     @Container
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17.12")
-            .withDatabaseName("account_test");
+            .withDatabaseName("account_test")
+            .withInitScript("init-account-roles.sql");
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) {
@@ -51,6 +58,11 @@ class AccountEndpointIntegrationTests {
         registry.add("account.security.audience", () -> "account-service");
         registry.add("account.identity.base-url", () -> "http://localhost:8080");
         registry.add("account.identity.allow-http", () -> true);
+        registry.add("account.party.base-url", () -> "http://localhost:8081");
+        registry.add("account.party.allow-http", () -> true);
+        registry.add("spring.security.oauth2.client.registration.party-service.client-secret", () -> "test-secret");
+        registry.add("spring.security.oauth2.client.provider.keycloak.token-uri",
+                () -> "https://issuer.example/protocol/openid-connect/token");
     }
 
     @Autowired
@@ -64,6 +76,7 @@ class AccountEndpointIntegrationTests {
         Jwt jwt = Jwt.withTokenValue("test-token")
                 .header("alg", "none")
                 .subject("tester")
+                .issuer("https://issuer.example")
                 .claim("account_permissions", List.of("account:create", "account:read", "account:manage"))
                 .build();
         when(jwtDecoder.decode(anyString())).thenReturn(jwt);
@@ -71,6 +84,9 @@ class AccountEndpointIntegrationTests {
         headers.setBearerAuth("test-token");
 
         UUID partyId = UUID.randomUUID();
+        when(partyReferenceClient.findById(partyId)).thenReturn(Optional.of(
+                new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
+        headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
         CreateAccountRequest request = new CreateAccountRequest(partyId, "ACC-" + UUID.randomUUID().toString().substring(0, 8));
 
         var created = rest.postForEntity("/v1/accounts",
@@ -87,6 +103,9 @@ class AccountEndpointIntegrationTests {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM account_schema.account_status_history",
                 Integer.class)).isGreaterThanOrEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM account_schema.account_audit WHERE account_id = ?",
+                Integer.class, created.getBody().accountId())).isEqualTo(1);
     }
 
     @Test
@@ -100,6 +119,9 @@ class AccountEndpointIntegrationTests {
                         partyId,
                         List.of(new IdentityGrant("account:read", "SELF", partyId.toString()))));
         HttpHeaders headers = bearerHeaders();
+        headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
+        when(partyReferenceClient.findById(partyId)).thenReturn(Optional.of(
+                new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
         CreateAccountRequest request = new CreateAccountRequest(
                 partyId, "ACC-" + UUID.randomUUID().toString().substring(0, 8));
 
@@ -129,6 +151,9 @@ class AccountEndpointIntegrationTests {
                         UUID.randomUUID(),
                         List.of(new IdentityGrant("account:read", "SELF", ownerPartyId.toString()))));
         HttpHeaders headers = bearerHeaders();
+        headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
+        when(partyReferenceClient.findById(ownerPartyId)).thenReturn(Optional.of(
+                new PartyReference(ownerPartyId, "INDIVIDUAL", "ACTIVE")));
         CreateAccountRequest request = new CreateAccountRequest(
                 ownerPartyId, "ACC-" + UUID.randomUUID().toString().substring(0, 8));
 
@@ -145,10 +170,42 @@ class AccountEndpointIntegrationTests {
         assertThat(read.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
+    @Test
+    void retailSeedEndpointIsLimitedToItsDedicatedServiceRoleAndIdempotent() {
+        UUID partyId = UUID.randomUUID();
+        Jwt jwt = Jwt.withTokenValue("seed-token")
+                .header("alg", "none")
+                .issuer("https://issuer.example")
+                .subject("seed-client")
+                .claim("resource_access", java.util.Map.of(
+                        "account-service",
+                        java.util.Map.of("roles", List.of("account-retail-seed-create"))))
+                .build();
+        when(jwtDecoder.decode("seed-token")).thenReturn(jwt);
+        when(partyReferenceClient.findById(partyId)).thenReturn(Optional.of(
+                new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth("seed-token");
+        headers.set("Idempotency-Key", "retail-seed-DEMO-CUST-001");
+        var request = new RetailSeedAccountController.RetailSeedAccountRequest("DEMO-CUST-001", partyId);
+
+        var first = rest.postForEntity("/internal/v1/accounts/retail-seeds",
+                new HttpEntity<>(request, headers), AccountResponse.class);
+        var replay = rest.postForEntity("/internal/v1/accounts/retail-seeds",
+                new HttpEntity<>(request, headers), AccountResponse.class);
+
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(first.getBody().accountId()).isEqualTo(replay.getBody().accountId());
+        assertThat(first.getBody().accountNumber()).isEqualTo("DEMO-ACC-CUST-001");
+        verify(partyReferenceClient).findById(partyId);
+    }
+
     private Jwt staffJwt() {
         return Jwt.withTokenValue("test-token")
                 .header("alg", "none")
                 .subject("staff-subject")
+                .issuer("https://issuer.example")
                 .claim("account_permissions", List.of("account:create"))
                 .build();
     }

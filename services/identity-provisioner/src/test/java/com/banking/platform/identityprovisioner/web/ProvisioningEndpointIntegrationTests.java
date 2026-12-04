@@ -2,8 +2,18 @@ package com.banking.platform.identityprovisioner.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.banking.platform.identityprovisioner.application.port.out.AccountSeedClient;
+import com.banking.platform.identityprovisioner.application.port.out.KeycloakAdminClient;
+import com.banking.platform.identityprovisioner.application.port.out.PartySeedClient;
+import com.banking.platform.identityprovisioner.integration.SeedIntegrationException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -15,6 +25,7 @@ import java.util.concurrent.Future;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,6 +73,9 @@ class ProvisioningEndpointIntegrationTests {
             UUID.fromString("a0af8908-2381-47a4-b18f-f01cfe21c968");
     private static final UUID RETAIL_ROLE_VERSION =
             UUID.fromString("10000000-0000-4000-8000-000000000001");
+    private static final UUID KEYCLOAK_SEED_USER_ID =
+            UUID.fromString("7b3b0eb6-27d7-4a0d-9e01-3c176f75e33c");
+    private static final String RETAIL_ISSUER = "http://localhost:8180/realms/core-banking";
 
     @Container
     private static final PostgreSQLContainer<?> POSTGRES =
@@ -82,6 +96,17 @@ class ProvisioningEndpointIntegrationTests {
     @MockitoBean
     private JwtDecoder jwtDecoder;
 
+    @MockitoBean
+    private PartySeedClient partySeedClient;
+
+    @MockitoBean
+    private AccountSeedClient accountSeedClient;
+
+    @MockitoBean
+    private KeycloakAdminClient keycloakAdminClient;
+
+    private final AtomicBoolean seedUserEnabled = new AtomicBoolean();
+
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
@@ -92,6 +117,129 @@ class ProvisioningEndpointIntegrationTests {
                 () -> "https://idp.example/realms/banking/certs");
         registry.add("provisioner.security.audience", () -> AUDIENCE);
         registry.add("provisioner.security.cli-client-id", () -> "identity-provisioner-cli");
+        registry.add("provisioner.retail-seed.enabled", () -> true);
+        registry.add("provisioner.retail-seed.target-environment", () -> "local");
+        registry.add("provisioner.retail-seed.realm", () -> "core-banking");
+        registry.add("provisioner.retail-seed.issuer-uri", () -> RETAIL_ISSUER);
+        registry.add("provisioner.retail-seed.party-service-url", () -> "http://localhost:8081");
+        registry.add("provisioner.retail-seed.account-service-url", () -> "http://localhost:8085");
+        registry.add("provisioner.retail-seed.keycloak-admin-url", () -> "http://localhost:8180");
+        registry.add("provisioner.retail-seed.temporary-password", () -> "local-seed-password-123");
+        registry.add("provisioner.retail-seed.party-client-id", () -> "party-seeder");
+        registry.add("provisioner.retail-seed.party-client-secret", () -> "party-seeder-secret-123");
+        registry.add("provisioner.retail-seed.account-client-id", () -> "account-seeder");
+        registry.add("provisioner.retail-seed.account-client-secret", () -> "account-seeder-secret-123");
+        registry.add("provisioner.retail-seed.keycloak-admin-client-id", () -> "keycloak-seeder");
+        registry.add("provisioner.retail-seed.keycloak-admin-client-secret",
+                () -> "keycloak-seeder-secret-123");
+    }
+
+    @Test
+    void preparesRetailSeedResumesApprovalAndEnablesOnlyAfterPasswordAndRoleChecks() throws Exception {
+        String body = """
+                {"reason":"Prepare local UI customer","ticketReference":"LOCAL-SEED-1001"}
+                """;
+        ResponseEntity<String> prepared = post(
+                "/internal/v1/retail-seeds/prepare", "operator-token", body, "retail-seed-1001");
+        assertThat(prepared.getStatusCode())
+                .withFailMessage("Retail seed prepare response: %s", prepared.getBody())
+                .isEqualTo(HttpStatus.CREATED);
+        String runId = jsonField(prepared, "runId");
+        String userId = jsonField(prepared, "identityUserId");
+        String requestId = jsonField(prepared, "roleRequestId");
+        String payloadHash = jsonField(prepared, "rolePayloadHash");
+        assertThat(jsonField(prepared, "status")).isEqualTo("PENDING_ROLE_ASSIGNMENT");
+        assertThat(jsonField(prepared, "accountId")).isEqualTo("d6694f5c-19d1-47d7-87d1-97840aedcba6");
+
+        ResponseEntity<String> replay = post(
+                "/internal/v1/retail-seeds/prepare", "operator-token", body, "retail-seed-1001");
+        assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(jsonField(replay, "runId")).isEqualTo(runId);
+        assertThat(count("identity_schema.retail_seed_run")).isEqualTo(1);
+        assertThat(count("identity_schema.provisioning_request")).isEqualTo(1);
+
+        ResponseEntity<String> conflict = post(
+                "/internal/v1/retail-seeds/prepare",
+                "operator-token",
+                body.replace("Prepare local UI customer", "Different payload"),
+                "retail-seed-1001");
+        assertThat(conflict.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        ResponseEntity<String> earlyComplete = post(
+                "/internal/v1/retail-seeds/" + runId + "/complete",
+                "operator-token", "{}", null);
+        assertThat(earlyComplete.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(seedUserEnabled.get()).isFalse();
+
+        assertThat(post("/internal/v1/provisioning/requests/" + requestId + "/approve",
+                "approver-token", hashBody(payloadHash), null).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(post("/internal/v1/provisioning/requests/" + requestId + "/apply",
+                "operator-token", hashBody(payloadHash), null).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+
+        ResponseEntity<String> completed = post(
+                "/internal/v1/retail-seeds/" + runId + "/complete",
+                "operator-token", "{}", null);
+        assertThat(completed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(jsonField(completed, "status")).isEqualTo("COMPLETED");
+        assertThat(seedUserEnabled.get()).isTrue();
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.user_identity
+                WHERE user_id = ? AND issuer = ? AND subject = ? AND party_id = ? AND status = 'ACTIVE'
+                """, Integer.class, UUID.fromString(userId), RETAIL_ISSUER,
+                KEYCLOAK_SEED_USER_ID.toString(), PARTY_ID)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.role_assignment
+                WHERE user_id = ? AND role_version_id = ? AND scope_type = 'SELF'
+                  AND scope_id = ? AND status = 'ACTIVE'
+                """, Integer.class, UUID.fromString(userId), RETAIL_ROLE_VERSION,
+                PARTY_ID.toString())).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.provisioning_audit
+                WHERE action = 'RETAIL_SEED:COMPLETE' AND result = 'SUCCESS'
+                """, Integer.class)).isEqualTo(1);
+        assertThatThrownBy(() -> executeAs(PROVISIONER, PROVISIONER_PASSWORD,
+                "UPDATE identity_schema.retail_seed_run SET reason = 'mutated' WHERE run_id = '"
+                        + runId + "'"))
+                .isInstanceOf(java.sql.SQLException.class)
+                .hasMessageContaining("Retail seed request fields are immutable");
+    }
+
+    @Test
+    void resumesPartialPartyFailureWithTheSameKeyWithoutDuplicatingTheRun() {
+        when(partySeedClient.ensureParty(anyString(), anyString()))
+                .thenThrow(new SeedIntegrationException("PARTY_SERVICE_UNAVAILABLE", false))
+                .thenReturn(new PartySeedClient.PartySeedResult(PARTY_ID, "INDIVIDUAL", "ACTIVE"));
+        String body = """
+                {"reason":"Recover local UI seed","ticketReference":"LOCAL-SEED-1002"}
+                """;
+
+        ResponseEntity<String> failed = post(
+                "/internal/v1/retail-seeds/prepare", "operator-token", body, "retail-seed-1002");
+        assertThat(failed.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(failed.getBody()).contains("PARTY_SERVICE_UNAVAILABLE");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT status FROM identity_schema.retail_seed_run WHERE idempotency_key = ?
+                """, String.class, "retail-seed-1002")).isEqualTo("PARTIAL");
+
+        ResponseEntity<String> resumed = post(
+                "/internal/v1/retail-seeds/prepare", "operator-token", body, "retail-seed-1002");
+        assertThat(resumed.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(jsonField(resumed, "status")).isEqualTo("PENDING_ROLE_ASSIGNMENT");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.retail_seed_run WHERE idempotency_key = ?
+                """, Integer.class, "retail-seed-1002")).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT identity_user_id FROM identity_schema.retail_seed_run
+                WHERE idempotency_key = ?
+                """, UUID.class, "retail-seed-1002"))
+                .isEqualTo(UUID.fromString(jsonField(resumed, "identityUserId")));
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.provisioning_audit
+                WHERE action = 'RETAIL_SEED:PARTIAL' AND result = 'PARTIAL'
+                """, Integer.class)).isEqualTo(1);
+        verify(partySeedClient, times(2)).ensureParty(anyString(), anyString());
     }
 
     @org.junit.jupiter.api.BeforeAll
@@ -117,8 +265,20 @@ class ProvisioningEndpointIntegrationTests {
                 .defaultSchema("identity_schema")
                 .createSchemas(false)
                 .locations("filesystem:" + identityServiceDirectory + "/src/main/resources/db/migration")
+                .target("4")
                 .load()
                 .migrate();
+        assertThat(currentFlywayVersion()).isEqualTo("4");
+
+        Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), MIGRATOR, MIGRATOR_PASSWORD)
+                .schemas("identity_schema")
+                .defaultSchema("identity_schema")
+                .createSchemas(false)
+                .locations("filesystem:" + identityServiceDirectory + "/src/main/resources/db/migration")
+                .load()
+                .migrate();
+        assertThat(currentFlywayVersion()).isEqualTo("9");
 
         try (Connection connection = migratorConnection();
                 var insert = connection.prepareStatement("""
@@ -145,17 +305,48 @@ class ProvisioningEndpointIntegrationTests {
 
     @BeforeEach
     void resetStateAndConfigureTokens() throws Exception {
+        seedUserEnabled.set(false);
+        when(partySeedClient.ensureParty(anyString(), anyString()))
+                .thenReturn(new PartySeedClient.PartySeedResult(PARTY_ID, "INDIVIDUAL", "ACTIVE"));
+        when(accountSeedClient.ensureAccount(eq(PARTY_ID), anyString(), anyString()))
+                .thenReturn(new AccountSeedClient.AccountSeedResult(
+                        UUID.fromString("d6694f5c-19d1-47d7-87d1-97840aedcba6"),
+                        PARTY_ID, "DEMO-ACC-CUST-001", "PAYMENT", "VND", "ACTIVE"));
+        when(keycloakAdminClient.ensureDisabledUser(PARTY_ID))
+                .thenReturn(new KeycloakAdminClient.KeycloakSeedUser(
+                        KEYCLOAK_SEED_USER_ID, "demo-customer-01",
+                        "demo-customer-01@example.test", false, true,
+                        PARTY_ID, "DEMO-CUST-001"));
+        when(keycloakAdminClient.inspectUser(any(UUID.class))).thenAnswer(invocation ->
+                new KeycloakAdminClient.KeycloakSeedUser(
+                        KEYCLOAK_SEED_USER_ID, "demo-customer-01",
+                        "demo-customer-01@example.test", seedUserEnabled.get(),
+                        true, PARTY_ID, "DEMO-CUST-001"));
+        doAnswer(invocation -> {
+            seedUserEnabled.set(true);
+            return null;
+        }).when(keycloakAdminClient).enableUser(any(UUID.class));
         try (Connection connection = migratorConnection();
                 var statement = connection.createStatement()) {
             statement.execute("""
                     TRUNCATE TABLE
                         identity_schema.provisioning_audit,
+                        identity_schema.retail_seed_run,
                         identity_schema.provisioning_step,
                         identity_schema.provisioning_operation,
                         identity_schema.provisioning_approval,
                         identity_schema.provisioning_request,
                         identity_schema.role_assignment
                     """);
+        }
+        try (Connection connection = migratorConnection();
+                var delete = connection.prepareStatement("""
+                        DELETE FROM identity_schema.user_identity
+                        WHERE issuer = ? AND subject = ?
+                        """)) {
+            delete.setString(1, RETAIL_ISSUER);
+            delete.setString(2, KEYCLOAK_SEED_USER_ID.toString());
+            delete.executeUpdate();
         }
         when(jwtDecoder.decode("operator-token"))
                 .thenReturn(jwt("operator-token", "operator-subject", List.of("operator")));
@@ -263,6 +454,9 @@ class ProvisioningEndpointIntegrationTests {
                 "10000000-0000-4000-8000-000000000002");
         assertThat(post("/internal/v1/provisioning/dry-runs", "operator-token", draftRole, null)
                 .getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(post("/internal/v1/retail-seeds/prepare", "wrong-role-token",
+                "{\"reason\":\"blocked\",\"ticketReference\":\"CHG-2001\"}",
+                "retail-seed-forbidden").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
@@ -368,6 +562,16 @@ class ProvisioningEndpointIntegrationTests {
     void enforcesDatabaseRoleBoundariesAndImmutableWorkflowState() throws Exception {
         assertThatThrownBy(() -> executeAs(APP, APP_PASSWORD,
                 "UPDATE identity_schema.role_assignment SET status = 'REVOKED'"))
+                .isInstanceOf(java.sql.SQLException.class)
+                .hasMessageContaining("permission denied");
+        assertThatThrownBy(() -> executeAs(APP, APP_PASSWORD, """
+                INSERT INTO identity_schema.retail_seed_run
+                    (run_id, seed_code, actor_subject, idempotency_key, payload_hash,
+                     reason, ticket_reference, status, identity_user_id)
+                VALUES ('11111111-1111-4111-8111-111111111111', 'DEMO-CUST-001',
+                    'actor', 'key', '%s', 'reason', 'ticket', 'PREPARING',
+                    '22222222-2222-4222-8222-222222222222')
+                """.formatted("0".repeat(64))))
                 .isInstanceOf(java.sql.SQLException.class)
                 .hasMessageContaining("permission denied");
         assertThatThrownBy(() -> executeAs(PROVISIONER, PROVISIONER_PASSWORD,
@@ -534,5 +738,20 @@ class ProvisioningEndpointIntegrationTests {
 
     private static Connection migratorConnection() throws Exception {
         return DriverManager.getConnection(POSTGRES.getJdbcUrl(), MIGRATOR, MIGRATOR_PASSWORD);
+    }
+
+    private static String currentFlywayVersion() throws Exception {
+        try (Connection connection = migratorConnection();
+                var statement = connection.createStatement();
+                var result = statement.executeQuery("""
+                        SELECT version
+                        FROM identity_schema.flyway_schema_history
+                        WHERE success
+                        ORDER BY installed_rank DESC
+                        LIMIT 1
+                        """)) {
+            assertThat(result.next()).isTrue();
+            return result.getString("version");
+        }
     }
 }

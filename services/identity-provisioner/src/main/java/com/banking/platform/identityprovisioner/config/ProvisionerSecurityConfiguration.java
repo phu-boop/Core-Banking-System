@@ -22,13 +22,20 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Configuration
 @EnableMethodSecurity
-@EnableConfigurationProperties(ProvisionerSecurityProperties.class)
+@EnableConfigurationProperties({
+    ProvisionerSecurityProperties.class,
+    ProvisionerRetailSeedProperties.class
+})
 public class ProvisionerSecurityConfiguration {
     private static final OAuth2Error INVALID_TOKEN =
             new OAuth2Error("invalid_token", "The access token is invalid", null);
+    private static final Logger log =
+        LoggerFactory.getLogger(ProvisionerSecurityConfiguration.class);
 
     @Bean
     SecurityFilterChain provisionerSecurityFilterChain(
@@ -56,19 +63,47 @@ public class ProvisionerSecurityConfiguration {
     }
 
     @Bean
-    JwtAuthenticationConverter jwtAuthenticationConverter(ProvisionerSecurityProperties properties) {
+    JwtAuthenticationConverter jwtAuthenticationConverter(
+            ProvisionerSecurityProperties properties) {
+
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             Set<GrantedAuthority> authorities = new HashSet<>();
+
+            // Basic JWT claims
+            log.debug("========== INCOMING JWT ==========");
+            log.debug("JWT issuer (iss): {}", jwt.getIssuer());
+            log.debug("JWT audience (aud): {}", jwt.getAudience());
+            log.debug("JWT authorized party (azp): {}", jwt.getClaimAsString("azp"));
+
+            // Resource access roles
             Object resourceAccess = jwt.getClaims().get("resource_access");
+
             if (resourceAccess instanceof Map<?, ?> resources
                     && resources.get(properties.cliClientId()) instanceof Map<?, ?> client
                     && client.get("roles") instanceof Collection<?> roles) {
-                roles.forEach(role -> authorities.add(
-                        new SimpleGrantedAuthority(role.toString())));
+
+                roles.forEach(role -> {
+                    String roleName = role.toString();
+
+                    authorities.add(new SimpleGrantedAuthority(roleName));
+
+                    log.debug("JWT granted authority: {}", roleName);
+                });
+
+            } else {
+                log.warn(
+                        "No roles found for CLI client ID: {}",
+                        properties.cliClientId());
             }
+
+            log.debug("JWT converted authorities: {}", authorities);
+            log.debug("=================================");
+
             return authorities;
         });
+
         return converter;
     }
 
