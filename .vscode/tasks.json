@@ -1,0 +1,80 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Dev: Run All",
+			"dependsOn": [
+				"npm: dev - frontend",
+				"Dev: Identity Service",
+				"Dev: Account Service",
+				"Dev: Party Service",
+				"Dev: Identity Provisioner"
+			],
+			"dependsOrder": "parallel",
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			},
+			"problemMatcher": [],
+			"detail": "Start all development services simultaneously"
+		},
+		{
+			"type": "npm",
+			"script": "dev",
+			"path": "frontend",
+			"isBackground": true,
+			"problemMatcher": [],
+			"label": "npm: dev - frontend",
+			"detail": "next dev",
+			"presentation": {
+				"group": "frontend",
+				"reveal": "always",
+				"panel": "dedicated"
+			}
+		},
+		{
+			"label": "Dev: Identity Service",
+			"type": "shell",
+			"command": "./mvnw -f services/identity-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Identity Service on Spring Boot"
+		},
+		{
+			"label": "Dev: Account Service",
+			"type": "shell",
+			"command": "./mvnw -f services/account-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Account Service on Spring Boot"
+		},
+		{
+			"label": "Dev: Party Service",
+			"type": "shell",
+			"command": "./mvnw -f services/party-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Party Service on Spring Boot"
+		},
+		{
+			"label": "Dev: Identity Provisioner",
+			"type": "shell",
+			"command": "set -a; source services/identity-provisioner/.env; set +a; exec ./mvnw -f services/identity-provisioner/pom.xml spring-boot:run",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Identity Provisioner on Spring Boot"
+		}
+	]
+}

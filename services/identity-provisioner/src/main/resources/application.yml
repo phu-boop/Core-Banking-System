@@ -10,6 +10,8 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+      
+  
 
 provisioner:
   security:
@@ -56,3 +58,5 @@ logging:
   structured:
     format:
       console: logstash
+  level:
+    com.banking.platform.identityprovisioner.config: DEBUG

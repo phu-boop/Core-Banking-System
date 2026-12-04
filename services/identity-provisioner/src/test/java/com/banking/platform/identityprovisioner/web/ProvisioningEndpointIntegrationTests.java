@@ -265,8 +265,20 @@ class ProvisioningEndpointIntegrationTests {
                 .defaultSchema("identity_schema")
                 .createSchemas(false)
                 .locations("filesystem:" + identityServiceDirectory + "/src/main/resources/db/migration")
+                .target("4")
                 .load()
                 .migrate();
+        assertThat(currentFlywayVersion()).isEqualTo("4");
+
+        Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), MIGRATOR, MIGRATOR_PASSWORD)
+                .schemas("identity_schema")
+                .defaultSchema("identity_schema")
+                .createSchemas(false)
+                .locations("filesystem:" + identityServiceDirectory + "/src/main/resources/db/migration")
+                .load()
+                .migrate();
+        assertThat(currentFlywayVersion()).isEqualTo("9");
 
         try (Connection connection = migratorConnection();
                 var insert = connection.prepareStatement("""
@@ -726,5 +738,20 @@ class ProvisioningEndpointIntegrationTests {
 
     private static Connection migratorConnection() throws Exception {
         return DriverManager.getConnection(POSTGRES.getJdbcUrl(), MIGRATOR, MIGRATOR_PASSWORD);
+    }
+
+    private static String currentFlywayVersion() throws Exception {
+        try (Connection connection = migratorConnection();
+                var statement = connection.createStatement();
+                var result = statement.executeQuery("""
+                        SELECT version
+                        FROM identity_schema.flyway_schema_history
+                        WHERE success
+                        ORDER BY installed_rank DESC
+                        LIMIT 1
+                        """)) {
+            assertThat(result.next()).isTrue();
+            return result.getString("version");
+        }
     }
 }
