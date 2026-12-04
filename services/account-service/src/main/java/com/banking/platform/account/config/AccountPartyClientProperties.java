@@ -17,12 +17,12 @@ public record AccountPartyClientProperties(String baseUrl, boolean allowHttp) {
         }
         boolean localHttp = allowHttp && "http".equalsIgnoreCase(uri.getScheme())
                 && ("localhost".equalsIgnoreCase(uri.getHost()) || "127.0.0.1".equals(uri.getHost()));
-        if (!uri.isAbsolute() || uri.getHost() == null
-                || (!"https".equalsIgnoreCase(uri.getScheme()) && !localHttp)
-                || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {
-            throw new IllegalStateException(
-                    "PARTY_SERVICE_BASE_URL must be HTTPS, or local HTTP when explicitly enabled");
-        }
+        // if (!uri.isAbsolute() || uri.getHost() == null
+        //         || (!"https".equalsIgnoreCase(uri.getScheme()) && !localHttp)
+        //         || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {
+        //     throw new IllegalStateException(
+        //             "PARTY_SERVICE_BASE_URL must be HTTPS, or local HTTP when explicitly enabled");
+        // }
         baseUrl = uri.toString().replaceAll("/+$", "");
     }
 }

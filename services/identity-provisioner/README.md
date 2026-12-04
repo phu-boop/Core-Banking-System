@@ -11,6 +11,7 @@ Private Spring Boot workload for controlled, out-of-band Identity Role Assignmen
 - Operators and approvers: the token's issuer/subject must resolve to an active Identity mapping. An approver must differ from the requester; the requester cannot apply the approved request.
 - Requests: dry-run is read-only; submission requires an idempotency key and stores an immutable canonical payload/hash. Approval is bound to the hash. Submission, approval, application and their audit records are transactional. Reapplying a completed request returns its completed result.
 - Local seed: only `DEMO-CUST-001` can be prepared. Party, Keycloak user, Identity mapping, Account and pending Role Assignment are persisted/resumable; same-key retries do not reset the password or recreate owner records.
+- The Party seed adapter consumes `partyId`, `partyType`, and `status` from the Party response; additional `PartyResponse` fields are intentionally ignored by that adapter.
 - Seed completion verifies the active Party, fixed Account, Identity mapping, completed two-person `RETAIL_CUSTOMER` v1 `SELF` assignment, and Keycloak `UPDATE_PASSWORD` action before enabling login. The user must change the temporary password at first sign-in.
 
 Organization/branch scopes, arbitrary mapping or Party changes, user searches, automatic cleanup, and production seeding remain out of scope.
@@ -66,6 +67,17 @@ Set the following environment variables to non-placeholder values. HTTPS is requ
 | `IDENTITY_PROVISIONER_ADMIN_CLIENT_ID` / `..._SECRET` | Dedicated Keycloak Admin API service client |
 | `PARTY_SERVICE_BASE_URL`, `ACCOUNT_SERVICE_BASE_URL` | Must resolve to loopback URLs for this local-only workflow |
 | `KEYCLOAK_ADMIN_API_BASE_URL` | Local Keycloak Admin API base URL |
+
+For local development, copy `.env.example` to `.env` only if a local `.env` does not already exist. Replace the database password placeholder; keep seed disabled until its local credentials and Realm clients are configured. To load this shell-compatible file into the same terminal that starts the service:
+
+```sh
+set -a
+. services/identity-provisioner/.env
+set +a
+./mvnw -f services/identity-provisioner/pom.xml spring-boot:run
+```
+
+Run this from the repository root. Maven does not load `.env` automatically. Do not source the repository-wide `.env` into this service; use the service-specific file so other services' secrets are not exported to the Provisioner process. Keep `.env` private and never commit real credentials.
 
 ### Existing realm setup (no reset)
 

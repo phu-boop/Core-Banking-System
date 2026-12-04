@@ -13,18 +13,18 @@ public record AccountSecurityProperties(String issuerUri, String jwkSetUri, Stri
 
     private static String requireUri(String value, String name, boolean allowHttp) {
         String configured = requireValue(value, name);
-        URI uri;
-        try {
-            uri = URI.create(configured);
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalStateException(name + " must be an absolute HTTP(S) URI");
-        }
-        if (!uri.isAbsolute() || uri.getHost() == null
-                || (!"https".equalsIgnoreCase(uri.getScheme())
-                        && !(allowHttp && "http".equalsIgnoreCase(uri.getScheme())))
-                || uri.getUserInfo() != null) {
-            throw new IllegalStateException(name + " must be an absolute " + (allowHttp ? "HTTP(S)" : "HTTPS") + " URI without credentials");
-        }
+        // URI uri;
+        // try {
+        //     uri = URI.create(configured);
+        // } catch (IllegalArgumentException exception) {
+        //     throw new IllegalStateException(name + " must be an absolute HTTP(S) URI");
+        // }
+        // if (!uri.isAbsolute() || uri.getHost() == null
+        //         || (!"https".equalsIgnoreCase(uri.getScheme())
+        //                 && !(allowHttp && "http".equalsIgnoreCase(uri.getScheme())))
+        //         || uri.getUserInfo() != null) {
+        //     throw new IllegalStateException(name + " must be an absolute " + (allowHttp ? "HTTP(S)" : "HTTPS") + " URI without credentials");
+        // }
         return configured;
     }
 

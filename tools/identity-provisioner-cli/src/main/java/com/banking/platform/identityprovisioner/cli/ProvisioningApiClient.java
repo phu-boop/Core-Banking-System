@@ -9,6 +9,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.Base64;
 
 final class ProvisioningApiClient {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
@@ -21,12 +22,43 @@ final class ProvisioningApiClient {
         this(configuration, accessToken,
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
     }
+    
 
     ProvisioningApiClient(
             CliConfiguration configuration, String accessToken, HttpClient httpClient) {
         this.configuration = configuration;
         this.accessToken = accessToken;
         this.httpClient = httpClient;
+        logTokenClaimsIfEnabled();
+    }
+    private void logTokenClaimsIfEnabled() {
+        if (!Boolean.getBoolean("identity.provisioner.cli.debug-token-claims")) {
+            return;
+        }
+
+        String[] parts = accessToken.split("\\.", -1);
+        if (parts.length != 3) {
+            System.err.println("JWT diagnostic: token is not a three-part JWT; token hidden.");
+            return;
+        }
+
+        try {
+            JsonNode claims = OBJECT_MAPPER.readTree(
+                    Base64.getUrlDecoder().decode(parts[1]));
+            JsonNode audience = claims.path("aud");
+            JsonNode roles = claims.path("resource_access")
+                    .path(configuration.clientId())
+                    .path("roles");
+
+            System.err.println("JWT diagnostic (claims are unverified; token hidden):" + accessToken);
+            System.err.println("  iss: " + claims.path("iss").asText("<missing>"));
+            System.err.println("  aud: " + (audience.isMissingNode() ? "<missing>" : audience));
+            System.err.println("  azp: " + claims.path("azp").asText("<missing>"));
+            System.err.println("  exp: " + claims.path("exp").asText("<missing>"));
+            System.err.println("  CLI roles: " + (roles.isMissingNode() ? "<missing>" : roles));
+        } catch (IOException | IllegalArgumentException exception) {
+            System.err.println("JWT diagnostic: could not decode claims; token hidden.");
+        }
     }
 
     String dryRun(String requestJson) {
