@@ -1,0 +1,15 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Debug Identity Provisioner (local)",
+            "request": "launch",
+            "mainClass": "com.banking.platform.identityprovisioner.IdentityProvisionerApplication",
+            "projectName": "identity-provisioner",
+            "cwd": "${workspaceFolder}",
+            "envFile": "${workspaceFolder}/.env",
+            "console": "integratedTerminal"
+        }
+    ]
+}

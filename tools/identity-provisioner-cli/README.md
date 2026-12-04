@@ -14,7 +14,15 @@ From the repository root:
 
 Set `KEYCLOAK_ISSUER_URI` to the realm issuer (for the local realm: `http://localhost:8180/realms/core-banking`). `IDENTITY_PROVISIONER_API_URL` defaults to `http://localhost:8084`; `IDENTITY_PROVISIONER_CLI_CLIENT_ID` defaults to `identity-provisioner-cli`. Equivalent `--issuer`, `--api-url`, and `--client-id` options are available before the subcommand. The device code is valid only for the lifetime returned by Keycloak.
 
-The checked-in local realm import configures the public device-flow client, its audience mapper, and the two client roles. Keycloak realm import does not update an already-imported realm; apply the client/role changes through a local realm administrator or use a fresh local realm. This does not authorize or configure a production realm.
+The checked-in local realm import configures the public device-flow client using Keycloak's `oauth2.device.authorization.grant.enabled` client attribute, its audience mapper, and the two client roles. Keycloak realm import does not update an already-imported realm. For an existing local realm, update the existing client through the Admin Console or Admin REST API: read its current representation, set that one attribute to `"true"`, and update the same client while preserving its existing attributes, protocol mappers, roles, and flow flags. Do not reset the realm or database. This does not authorize or configure a production realm.
+
+To verify Device Authorization Grant against the running local Keycloak, run:
+
+```sh
+./deploy/local/keycloak/verify-device-grant.sh
+```
+
+The check requests a device code and verifies Keycloak returns the expected response, but never prints the device code or user code. The temporary device authorization expires according to the realm configuration. Set `KEYCLOAK_ISSUER_URI` or `IDENTITY_PROVISIONER_CLI_CLIENT_ID` to override the local defaults.
 
 Run the packaged CLI:
 
@@ -58,11 +66,29 @@ java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar app
 java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar get REQUEST_ID
 ```
 
+For the approved local Retail seed, the feature must first be enabled and configured as described in the [Provisioner setup](../../services/identity-provisioner/README.md#existing-realm-setup-no-reset). Prepare uses only the fixed `DEMO-CUST-001` fixture:
+
+```sh
+java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar retail-seed prepare \
+  --idempotency-key DEMO-CUST-001-local-01 \
+  --reason "Prepare local UI customer" \
+  --ticket-reference LOCAL-SEED-1001
+java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar retail-seed status RUN_ID
+```
+
+Approve and apply the returned `roleRequestId` with the distinct approver using the existing `approve` and `apply` commands and `rolePayloadHash`. Then run:
+
+```sh
+java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar retail-seed complete RUN_ID
+```
+
+The user remains disabled until `complete` verifies the Party, Account, Identity mapping and active Role Assignment. It then enables login while retaining Keycloak's `UPDATE_PASSWORD` action; the user must replace the temporary password at first sign-in. Reuse the same idempotency key to resume a partial run.
+
 For revocation, the request file uses `action: "REVOKE_ASSIGNMENT"`, `targetUserId`, `assignmentId`, `reason`, and `ticketReference`. The API remains authoritative for validation and authorization. CLI errors include the HTTP status and structured API error code/message when available; bearer tokens and raw error payloads are not printed.
 
 ## Limitations
 
-Only Role Assignment/revocation with `SELF` scope is available. The API requires active mapped operators and approvers, a distinct approver, and hash-bound approval. The CLI does not create Identity mappings, link Parties, administer Keycloak users, search users, or read audit history. It does not configure or deploy the API and must not be used as evidence of production readiness.
+Role Assignment/revocation is limited to `SELF` scope. The fixed local Retail seed workflow is the only supported account/mapping operation; the CLI does not accept arbitrary users, Parties, account numbers, credentials or URLs. The API requires active mapped operators and approvers, a distinct approver, and hash-bound approval. It does not configure or deploy the API and must not be used as evidence of production readiness.
 
 Run tests with:
 

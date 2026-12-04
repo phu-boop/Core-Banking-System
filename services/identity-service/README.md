@@ -56,13 +56,21 @@ The service validates JWT signature, issuer, expiration, not-before, non-empty s
 - `IDENTITY_SERVICE_APP_PASSWORD`
 - `IDENTITY_SERVICE_PROVISIONER_PASSWORD`
 
-Apply migrations explicitly as `identity_service_migrator`:
+Apply migrations explicitly as `identity_service_migrator`. The Flyway Maven plugin is configured for the Identity migration directory and `identity_schema`; provide the target JDBC URL and the migrator password through the process environment. Do not put the migrator password in a command-line argument or commit it:
 
-```sh
+```bash
+export IDENTITY_DATASOURCE_URL='jdbc:postgresql://localhost:5432/core_banking'
+read -r -s -p 'Identity migrator password: ' IDENTITY_SERVICE_MIGRATOR_PASSWORD
+printf '\n'
+export IDENTITY_SERVICE_MIGRATOR_PASSWORD
+./mvnw -f services/identity-service/pom.xml flyway:validate
+./mvnw -f services/identity-service/pom.xml flyway:info
 ./mvnw -f services/identity-service/pom.xml flyway:migrate
 ```
 
-Flyway is disabled at application startup. `V1` creates the issuer/subject mapping and legacy scoped-grant tables; `V2` creates Identity resolution audit; `V3` adds the Permission/Role/Role Version/Role Assignment schema; `V4` seeds the shared catalog and default Role Versions; `V5` creates immutable provisioning request/approval state, external operation steps and append-only provisioning audit; `V8` creates the explicit operator-to-Party directory allowlist and grants the runtime app role read-only access. Do not edit or rerun V1/V2/V3/V4 on an existing database. V4 is idempotent and does not update role assignments or existing grants. The runtime role receives `SELECT` on the catalog, assignments and directory allowlist, not write access or access to Flyway history/other schemas.
+Expose only the migration URL and migrator password to the migration process; do not source a repository-wide environment file containing unrelated service secrets. For an existing database, inspect `flyway:info` and validate before migrating. Flyway applies only pending versioned migrations in order; when history is at V4, this includes V5 through V9. Do not edit or manually change Flyway history. Do not run the one-time ownership bootstrap against an existing database.
+
+Flyway is disabled at application startup. `V1` creates the issuer/subject mapping and legacy scoped-grant tables; `V2` creates Identity resolution audit; `V3` adds the Permission/Role/Role Version/Role Assignment schema; `V4` seeds the shared catalog and default Role Versions; `V5` creates immutable provisioning request/approval state, external operation steps and append-only provisioning audit; `V8` creates the explicit operator-to-Party directory allowlist and grants the runtime app role read-only access; `V9` creates durable Retail seed state and grants its narrowly scoped runtime permissions. Do not edit or rerun V1/V2/V3/V4 on an existing database. V4 is idempotent and does not update role assignments or existing grants. The runtime role receives `SELECT` on the catalog, assignments and directory allowlist, not write access or access to Flyway history/other schemas.
 
 The separate `identity_service_provisioner` role receives table-specific provisioning-state DML and only the SELECT/Role Assignment DML required by the initial provisioning slice. It must not run Flyway, own the Identity schema or receive the runtime application's principal-resolution credential. Provisioning requests and audit are append-only for the provisioner; approvals are immutable and request status transitions are database-guarded. V6 adds the least-privilege mapping/catalog reads and assignment writes; V7 locks approvals and constrains status transitions. The Party allowlist is not writable by the runtime or provisioner role; its controlled grant/revoke process remains an operational prerequisite. The bootstrap is required before applying V5 on a fresh database; an existing database must have the role created and granted through the approved ownership procedure, not by the application runtime.
 

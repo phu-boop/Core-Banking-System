@@ -20,6 +20,8 @@ class CliConfigurationTests {
                 "https://idp.example/realms/core-banking/protocol/openid-connect/token");
         assertThat(configuration.provisioningEndpoint("/requests"))
                 .hasToString("https://provisioner.example/internal/v1/provisioning/requests");
+        assertThat(configuration.internalEndpoint("/internal/v1/retail-seeds/prepare"))
+                .hasToString("https://provisioner.example/internal/v1/retail-seeds/prepare");
     }
 
     @Test

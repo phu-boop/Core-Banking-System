@@ -17,6 +17,6 @@ class IdentityProvisionerCliTests {
 
         assertThat(cli.execute("--help")).isZero();
         assertThat(output.toString(StandardCharsets.UTF_8))
-                .contains("dry-run", "submit", "get", "approve", "apply");
+                .contains("dry-run", "submit", "get", "approve", "apply", "retail-seed");
     }
 }

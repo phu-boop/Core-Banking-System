@@ -1,5 +1,8 @@
 package com.banking.platform.payment.integration;
 
+import com.banking.platform.payment.application.port.out.InterbankProvider;
+import com.banking.platform.payment.application.port.out.InterbankProvider.PaymentOutcomeResponse;
+import com.banking.platform.payment.application.port.out.InterbankProvider.ProviderSubmissionResponse;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
@@ -7,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 @Component
-public class MockInterbankProviderAdapter implements InterbankProviderAdapter {
+public class MockInterbankProviderAdapter implements InterbankProvider {
     private final Map<UUID, String> outcomes = new ConcurrentHashMap<>();
 
     @Override

@@ -2,6 +2,7 @@ package com.banking.platform.account.web;
 
 import com.banking.platform.account.application.AccountService;
 import com.banking.platform.account.integration.IdentityServiceUnavailableException;
+import com.banking.platform.account.integration.PartyReferenceClient;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,6 +14,24 @@ public class AccountExceptionHandler {
     @ExceptionHandler(AccountService.InvalidAccountException.class)
     public ResponseEntity<Map<String, String>> invalid(AccountService.InvalidAccountException exception) {
         return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
+    }
+
+    @ExceptionHandler(AccountService.InvalidIdempotencyKeyException.class)
+    public ResponseEntity<Map<String, String>> invalidIdempotencyKey(
+            AccountService.InvalidIdempotencyKeyException exception) {
+        return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
+    }
+
+    @ExceptionHandler(AccountService.IdempotencyConflictException.class)
+    public ResponseEntity<Map<String, String>> idempotencyConflict(
+            AccountService.IdempotencyConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", exception.getMessage()));
+    }
+
+    @ExceptionHandler(AccountService.IdempotencyInProgressException.class)
+    public ResponseEntity<Map<String, String>> idempotencyInProgress(
+            AccountService.IdempotencyInProgressException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", exception.getMessage()));
     }
 
     @ExceptionHandler(AccountService.DuplicateAccountException.class)
@@ -30,10 +49,23 @@ public class AccountExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", exception.getMessage()));
     }
 
+    @ExceptionHandler(AccountService.AccountOwnerNotEligibleException.class)
+    public ResponseEntity<Map<String, String>> ownerNotEligible(
+            AccountService.AccountOwnerNotEligibleException exception) {
+        return ResponseEntity.unprocessableEntity().body(Map.of("error", exception.getMessage()));
+    }
+
     @ExceptionHandler(IdentityServiceUnavailableException.class)
     public ResponseEntity<Map<String, String>> identityUnavailable(
             IdentityServiceUnavailableException exception) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(Map.of("error", "Identity Service is unavailable"));
+    }
+
+    @ExceptionHandler(PartyReferenceClient.PartyServiceUnavailableException.class)
+    public ResponseEntity<Map<String, String>> partyUnavailable(
+            PartyReferenceClient.PartyServiceUnavailableException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", "Party Service is unavailable"));
     }
 }

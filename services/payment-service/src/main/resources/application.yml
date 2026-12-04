@@ -15,6 +15,10 @@ spring:
     default-schema: payment_schema
 
 payment:
+  outbox:
+    enabled: ${PAYMENT_OUTBOX_ENABLED:true}
+    poll-delay-ms: ${PAYMENT_OUTBOX_POLL_DELAY_MS:1000}
+    lease-duration-ms: ${PAYMENT_OUTBOX_LEASE_DURATION_MS:120000}
   security:
     issuer-uri: ${KEYCLOAK_ISSUER_URI}
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}

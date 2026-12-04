@@ -1,5 +1,6 @@
 package com.banking.platform.audit.persistence;
 
+import com.banking.platform.audit.application.port.out.AuditRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.banking.platform.audit.AuditServiceApplication;

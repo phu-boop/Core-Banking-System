@@ -2,7 +2,7 @@ package com.banking.platform.audit.application;
 
 import com.banking.platform.audit.domain.AuditRecord;
 import com.banking.platform.audit.domain.AuditRecordRequest;
-import com.banking.platform.audit.persistence.AuditRepository;
+import com.banking.platform.audit.application.port.out.AuditRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
