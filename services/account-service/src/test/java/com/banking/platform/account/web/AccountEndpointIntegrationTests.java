@@ -84,7 +84,7 @@ class AccountEndpointIntegrationTests {
         headers.setBearerAuth("test-token");
 
         UUID partyId = UUID.randomUUID();
-        when(partyReferenceClient.findById(partyId)).thenReturn(Optional.of(
+        when(partyReferenceClient.findById(partyId, "none")).thenReturn(Optional.of(
                 new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
         headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
         CreateAccountRequest request = new CreateAccountRequest(partyId, "ACC-" + UUID.randomUUID().toString().substring(0, 8));
@@ -120,7 +120,7 @@ class AccountEndpointIntegrationTests {
                         List.of(new IdentityGrant("account:read", "SELF", partyId.toString()))));
         HttpHeaders headers = bearerHeaders();
         headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
-        when(partyReferenceClient.findById(partyId)).thenReturn(Optional.of(
+        when(partyReferenceClient.findById(partyId, "none")).thenReturn(Optional.of(
                 new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
         CreateAccountRequest request = new CreateAccountRequest(
                 partyId, "ACC-" + UUID.randomUUID().toString().substring(0, 8));
@@ -152,7 +152,7 @@ class AccountEndpointIntegrationTests {
                         List.of(new IdentityGrant("account:read", "SELF", ownerPartyId.toString()))));
         HttpHeaders headers = bearerHeaders();
         headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
-        when(partyReferenceClient.findById(ownerPartyId)).thenReturn(Optional.of(
+        when(partyReferenceClient.findById(ownerPartyId, "none")).thenReturn(Optional.of(
                 new PartyReference(ownerPartyId, "INDIVIDUAL", "ACTIVE")));
         CreateAccountRequest request = new CreateAccountRequest(
                 ownerPartyId, "ACC-" + UUID.randomUUID().toString().substring(0, 8));
@@ -182,11 +182,12 @@ class AccountEndpointIntegrationTests {
                         java.util.Map.of("roles", List.of("account-retail-seed-create"))))
                 .build();
         when(jwtDecoder.decode("seed-token")).thenReturn(jwt);
-        when(partyReferenceClient.findById(partyId)).thenReturn(Optional.of(
+        when(partyReferenceClient.findById(partyId, "retail-seed-test-correlation")).thenReturn(Optional.of(
                 new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth("seed-token");
         headers.set("Idempotency-Key", "retail-seed-DEMO-CUST-001");
+        headers.set("X-Correlation-ID", "retail-seed-test-correlation");
         var request = new RetailSeedAccountController.RetailSeedAccountRequest("DEMO-CUST-001", partyId);
 
         var first = rest.postForEntity("/internal/v1/accounts/retail-seeds",
@@ -198,7 +199,7 @@ class AccountEndpointIntegrationTests {
         assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(first.getBody().accountId()).isEqualTo(replay.getBody().accountId());
         assertThat(first.getBody().accountNumber()).isEqualTo("DEMO-ACC-CUST-001");
-        verify(partyReferenceClient).findById(partyId);
+        verify(partyReferenceClient).findById(partyId, "retail-seed-test-correlation");
     }
 
     private Jwt staffJwt() {

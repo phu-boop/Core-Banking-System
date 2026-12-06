@@ -83,7 +83,7 @@ public class AccountService {
             return readResponse(reservation.responseBody());
         }
 
-        requireActiveIndividualParty(request.partyId());
+        requireActiveIndividualParty(request.partyId(), correlationId);
         try {
             AccountResponse response = repository.create(
                     UUID.randomUUID(), request.accountNumber().trim(), request.partyId());
@@ -95,8 +95,8 @@ public class AccountService {
         }
     }
 
-    private void requireActiveIndividualParty(UUID partyId) {
-        PartyReference party = partyReferenceClient.findById(partyId)
+    private void requireActiveIndividualParty(UUID partyId, String correlationId) {
+        PartyReference party = partyReferenceClient.findById(partyId, correlationId)
                 .orElseThrow(() -> new AccountOwnerNotEligibleException());
         if (!partyId.equals(party.partyId())
                 || !"INDIVIDUAL".equals(party.partyType())

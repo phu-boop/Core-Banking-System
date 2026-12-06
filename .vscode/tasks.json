@@ -35,7 +35,7 @@
 		{
 			"label": "Dev: Identity Service",
 			"type": "shell",
-			"command": "./mvnw -f services/identity-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"command": "set -a; source services/identity-service/.env; set +a; exec ./mvnw -f services/identity-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
 			"options": {
 				"cwd": "${workspaceFolder}"
 			},
@@ -46,7 +46,7 @@
 		{
 			"label": "Dev: Account Service",
 			"type": "shell",
-			"command": "./mvnw -f services/account-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"command": "set -a; source services/account-service/.env; set +a; exec ./mvnw -f services/account-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
 			"options": {
 				"cwd": "${workspaceFolder}"
 			},
@@ -57,7 +57,7 @@
 		{
 			"label": "Dev: Party Service",
 			"type": "shell",
-			"command": "./mvnw -f services/party-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"command": "set -a; source services/party-service/.env; set +a; exec ./mvnw -f services/party-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
 			"options": {
 				"cwd": "${workspaceFolder}"
 			},

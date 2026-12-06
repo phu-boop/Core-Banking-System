@@ -209,7 +209,6 @@ public final class IdentityProvisionerCli implements Runnable {
 
         @Option(names = "--reason", required = true)
         private String reason;
-
         @Option(names = "--ticket-reference", required = true)
         private String ticketReference;
 

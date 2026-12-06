@@ -56,7 +56,7 @@ class AccountServiceTests {
         });
         when(idempotencyStore.find(any(), any())).thenAnswer(invocation ->
                 Optional.of(new AccountIdempotencyStore.Record(requestHash.get(), null)));
-        when(partyReferenceClient.findById(partyId)).thenReturn(Optional.of(
+        when(partyReferenceClient.findById(partyId, "corr")).thenReturn(Optional.of(
                 new PartyReference(partyId, "ORGANIZATION", "ACTIVE")));
 
         assertThatThrownBy(() -> service().create(
@@ -92,7 +92,7 @@ class AccountServiceTests {
                     invocation.getArgument(2)));
             return null;
         }).when(idempotencyStore).complete(any(), any(), any());
-        when(partyReferenceClient.findById(partyId))
+        when(partyReferenceClient.findById(partyId, "corr"))
                 .thenReturn(Optional.of(new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
         when(repository.create(any(), any(), any())).thenReturn(account);
 
