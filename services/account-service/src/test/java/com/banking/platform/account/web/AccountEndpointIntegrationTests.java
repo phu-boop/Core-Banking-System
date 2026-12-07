@@ -197,8 +197,26 @@ class AccountEndpointIntegrationTests {
 
         assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(first.getBody()).isNotNull();
+        assertThat(first.getBody().createdAt()).isNotNull();
+        assertThat(first.getBody().updatedAt()).isNotNull();
         assertThat(first.getBody().accountId()).isEqualTo(replay.getBody().accountId());
         assertThat(first.getBody().accountNumber()).isEqualTo("DEMO-ACC-CUST-001");
+        assertThat(first.getBody().createdAt()).isEqualTo(replay.getBody().createdAt());
+        assertThat(first.getBody().updatedAt()).isEqualTo(replay.getBody().updatedAt());
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM account_schema.account
+                WHERE account_number = 'DEMO-ACC-CUST-001'
+                """, Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM account_schema.account_idempotency_record
+                WHERE idempotency_key = 'retail-seed-DEMO-CUST-001'
+                  AND response_body IS NOT NULL
+                """, Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM account_schema.account_audit
+                WHERE account_id = ?
+                """, Integer.class, first.getBody().accountId())).isEqualTo(1);
         verify(partyReferenceClient).findById(partyId, "retail-seed-test-correlation");
     }
 

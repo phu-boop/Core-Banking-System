@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,6 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -242,6 +244,52 @@ class ProvisioningEndpointIntegrationTests {
         verify(partySeedClient, times(2)).ensureParty(anyString(), anyString());
     }
 
+    @Test
+    void resumesPartialAccountFailureWithTheSameKeyWithoutDuplicatingTheRun() {
+        when(accountSeedClient.ensureAccount(eq(PARTY_ID), anyString(), anyString()))
+                .thenThrow(new SeedIntegrationException("ACCOUNT_SERVICE_UNAVAILABLE", false))
+                .thenReturn(new AccountSeedClient.AccountSeedResult(
+                        UUID.fromString("d6694f5c-19d1-47d7-87d1-97840aedcba6"),
+                        PARTY_ID, "DEMO-ACC-CUST-001", "PAYMENT", "VND", "ACTIVE",
+                        OffsetDateTime.parse("2026-12-07T04:29:23.102+07:00"),
+                        OffsetDateTime.parse("2026-12-07T04:29:23.102+07:00")));
+        String body = """
+                {"reason":"Recover account response parsing","ticketReference":"LOCAL-SEED-1003"}
+                """;
+
+        ResponseEntity<String> failed = post(
+                "/internal/v1/retail-seeds/prepare", "operator-token", body, "retail-seed-1003");
+        assertThat(failed.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(failed.getBody()).contains("ACCOUNT_SERVICE_UNAVAILABLE");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT status FROM identity_schema.retail_seed_run WHERE idempotency_key = ?
+                """, String.class, "retail-seed-1003")).isEqualTo("PARTIAL");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.retail_seed_run
+                WHERE idempotency_key = ? AND account_id IS NULL
+                """, Integer.class, "retail-seed-1003")).isEqualTo(1);
+
+        ResponseEntity<String> resumed = post(
+                "/internal/v1/retail-seeds/prepare", "operator-token", body, "retail-seed-1003");
+        assertThat(resumed.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(jsonField(resumed, "status")).isEqualTo("PENDING_ROLE_ASSIGNMENT");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.retail_seed_run WHERE idempotency_key = ?
+                """, Integer.class, "retail-seed-1003")).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT account_id FROM identity_schema.retail_seed_run WHERE idempotency_key = ?
+                """, UUID.class, "retail-seed-1003"))
+                .isEqualTo(UUID.fromString(jsonField(resumed, "accountId")));
+
+        ArgumentCaptor<String> idempotencyKeys = ArgumentCaptor.forClass(String.class);
+        verify(accountSeedClient, times(2))
+                .ensureAccount(eq(PARTY_ID), idempotencyKeys.capture(), anyString());
+        List<String> capturedKeys = idempotencyKeys.getAllValues();
+        assertThat(capturedKeys).hasSize(2);
+        assertThat(capturedKeys.getFirst()).isEqualTo(capturedKeys.get(1))
+                .startsWith("retail-seed:").endsWith(":account");
+    }
+
     @org.junit.jupiter.api.BeforeAll
     static void provisionDatabase() throws Exception {
         String identityServiceDirectory = System.getProperty("identity.service.basedir");
@@ -311,7 +359,9 @@ class ProvisioningEndpointIntegrationTests {
         when(accountSeedClient.ensureAccount(eq(PARTY_ID), anyString(), anyString()))
                 .thenReturn(new AccountSeedClient.AccountSeedResult(
                         UUID.fromString("d6694f5c-19d1-47d7-87d1-97840aedcba6"),
-                        PARTY_ID, "DEMO-ACC-CUST-001", "PAYMENT", "VND", "ACTIVE"));
+                        PARTY_ID, "DEMO-ACC-CUST-001", "PAYMENT", "VND", "ACTIVE",
+                        OffsetDateTime.parse("2026-12-07T04:29:23.102+07:00"),
+                        OffsetDateTime.parse("2026-12-07T04:29:23.102+07:00")));
         when(keycloakAdminClient.ensureDisabledUser(PARTY_ID))
                 .thenReturn(new KeycloakAdminClient.KeycloakSeedUser(
                         KEYCLOAK_SEED_USER_ID, "demo-customer-01",
