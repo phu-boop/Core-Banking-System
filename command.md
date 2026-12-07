@@ -1,20 +1,72 @@
-## command line update graphify
-- graphify update .
-## run service
+## Local Retail seed
 
-## identity
-./mvnw -f services/identity-service/pom.xml spring-boot:run \
-  -Dspring-boot.run.profiles=local                                    
+Run commands from the repository root.
 
-## account
-./mvnw -f services/account-service/pom.xml spring-boot:run \
-  -Dspring-boot.run.profiles=local
+### Start prerequisites
 
+1. Start local PostgreSQL and Keycloak with the `core-banking` realm.
+2. Ensure Identity migrations and the Identity Provisioner database role are provisioned. See the [Identity Service database setup](./services/identity-service/README.md#database-ownership) and [Identity Provisioner local setup](./services/identity-provisioner/README.md#existing-realm-setup-no-reset).
+3. In VS Code, run these tasks (each task loads its service-specific `.env`):
+   - `Dev: Identity Service`
+   - `Dev: Party Service`
+   - `Dev: Account Service`
+   - `Dev: Identity Provisioner`
 
-## reload for .env service
-source ~/.zshrc
-cbs-env account-service
+The seed requires an active Identity mapping for the operator and a separate active mapping for the approver. The operator needs the `operator` client role and the approver needs `approver` in the `identity-provisioner-cli` client. Keycloak roles alone are insufficient: each user's token issuer and subject must match an `ACTIVE` row in `identity_schema.user_identity`. The Identity Service has no API to create mappings; use the approved privileged identity-provisioning process. Each CLI command starts a new device authorization flow: sign in as the approver for `approve`, and as the operator for `prepare`, `apply`, and `complete`.
 
+### Build the CLI
 
-## command seed database(account)
-java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar   --issuer http://localhost:8180/realms/core-banking   retail-seed prepare   --idempotency-key DEMO-CUST-001-local-01   --reason "Prepare local UI customer"   --ticket-reference LOCAL-SEED-1001
+```sh
+./mvnw -f tools/identity-provisioner-cli/pom.xml package
+```
+
+### Prepare the seed
+
+Choose an idempotency key for the first attempt. After resolving the reported cause, retry a partial run with the **same key and same request details**; do not make a new run to bypass the error.
+
+```sh
+java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar \
+  --issuer http://localhost:8180/realms/core-banking \
+  retail-seed prepare \
+  --idempotency-key DEMO-CUST-001-local-01 \
+  --reason "Prepare local UI customer" \
+  --ticket-reference LOCAL-SEED-1001
+```
+
+Copy `runId`, `roleRequestId`, and `rolePayloadHash` from the response. Inspect a run with:
+
+```sh
+java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar \
+  --issuer http://localhost:8180/realms/core-banking \
+  retail-seed status RUN_ID
+```
+
+### Approve and apply the role request
+
+Approve using a different, actively mapped person with the `approver` role:
+
+```sh
+java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar \
+  --issuer http://localhost:8180/realms/core-banking \
+  approve ROLE_REQUEST_ID ROLE_PAYLOAD_HASH
+```
+
+Then apply using the original operator:
+
+```sh
+java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar \
+  --issuer http://localhost:8180/realms/core-banking \
+  apply ROLE_REQUEST_ID ROLE_PAYLOAD_HASH
+```
+
+### Complete the seed
+
+After apply returns `COMPLETED`, run complete as an active operator:
+
+```sh
+java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar \
+  --issuer http://localhost:8180/realms/core-banking \
+  retail-seed complete RUN_ID
+```
+
+The seed is ready only when this command returns `COMPLETED`. The Keycloak user remains disabled until then; first sign-in requires changing the temporary password. Do not start another seed run after completion.
