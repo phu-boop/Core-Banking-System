@@ -1,0 +1,104 @@
+metadata:
+  generated: "2026-12-10"
+  source_plan: "docs/plan/retail-account-list/plan.md"
+  target_tasks: "docs/plan/retail-account-list/plan.md#task-breakdown"
+
+summary:
+  total_plan_items: 6
+  covered_plan_items: 6
+  missing_plan_items: 0
+  coverage_percentage: 100.0
+  total_tasks_generated: 10
+  orphan_tasks: 0
+
+phases:
+  - phase_id: "Phase-1"
+    phase_name: "Foundational account-owned secure list endpoint"
+    items:
+      - item_id: "1.1"
+        description: "Add response DTOs and Party-owned lookup."
+        tasks:
+          - task_id: "T001"
+            description: "Add AccountListResponse and AccountSummaryResponse."
+          - task_id: "T002"
+            description: "Add AccountRepository.findByPartyId and JDBC implementation."
+        notes: "T001 and T002 may be implemented in parallel."
+      - item_id: "1.2"
+        description: "Enforce Identity SELF scope and expose GET /v1/accounts."
+        tasks:
+          - task_id: "T003"
+            description: "Add Identity-backed list authorization."
+          - task_id: "T004"
+            description: "Implement Party-filtered list projection and endpoint."
+          - task_id: "T005"
+            description: "Add endpoint integration coverage."
+        notes: ""
+  - phase_id: "Phase-2"
+    phase_name: "User Story 1 — View my accounts"
+    items:
+      - item_id: "2.1"
+        description: "Add the server-side Account API client."
+        tasks:
+          - task_id: "T006"
+            description: "Add typed API helper, secure URL config, and tests."
+        notes: ""
+      - item_id: "2.2"
+        description: "Add the customer account-list page and navigation."
+        tasks:
+          - task_id: "T007"
+            description: "Add server-rendered page, navigation route, and empty state."
+        notes: ""
+  - phase_id: "Phase-3"
+    phase_name: "User Story 2 — Understand access and service problems"
+    items:
+      - item_id: "3.1"
+        description: "Render explicit error and retry states."
+        tasks:
+          - task_id: "T008"
+            description: "Render distinct denial/unavailable states and retry."
+        notes: ""
+  - phase_id: "Phase-4"
+    phase_name: "Cross-cutting documentation and verification"
+    items:
+      - item_id: "4.1"
+        description: "Update documentation and verify the feature."
+        tasks:
+          - task_id: "T009"
+            description: "Update frontend and current-system documentation."
+          - task_id: "T010"
+            description: "Run Account Service and frontend validation plus local journey."
+        notes: ""
+
+missing_plan_items: []
+orphan_tasks: []
+
+upstream_trace:
+  - plan_item: "1.1"
+    source_requirements: ["REQ-001", "REQ-002", "REQ-005", "REQ-009"]
+    tasks: ["T001", "T002"]
+    full_trace: "REQ-001,REQ-002,REQ-005,REQ-009 → Phase-1.1 → T001,T002"
+  - plan_item: "1.2"
+    source_requirements: ["REQ-001", "REQ-003", "REQ-004", "REQ-008", "REQ-009"]
+    tasks: ["T003", "T004", "T005"]
+    full_trace: "REQ-001,REQ-003,REQ-004,REQ-008,REQ-009 → Phase-1.2 → T003,T004,T005"
+  - plan_item: "2.1"
+    source_requirements: ["REQ-003", "REQ-006", "REQ-007", "REQ-009"]
+    tasks: ["T006"]
+    full_trace: "REQ-003,REQ-006,REQ-007,REQ-009 → Phase-2.1 → T006"
+  - plan_item: "2.2"
+    source_requirements: ["REQ-001", "REQ-002", "REQ-005", "REQ-008", "REQ-009"]
+    tasks: ["T007"]
+    full_trace: "REQ-001,REQ-002,REQ-005,REQ-008,REQ-009 → Phase-2.2 → T007"
+  - plan_item: "3.1"
+    source_requirements: ["REQ-004", "REQ-006", "REQ-007"]
+    tasks: ["T008"]
+    full_trace: "REQ-004,REQ-006,REQ-007 → Phase-3.1 → T008"
+  - plan_item: "4.1"
+    source_requirements: ["REQ-001", "REQ-002", "REQ-003", "REQ-004", "REQ-005", "REQ-006", "REQ-007", "REQ-008", "REQ-009"]
+    tasks: ["T009", "T010"]
+    full_trace: "REQ-001..REQ-009 → Phase-4.1 → T009,T010"
+
+validation:
+  passed: true
+  errors: []
+  warnings: []

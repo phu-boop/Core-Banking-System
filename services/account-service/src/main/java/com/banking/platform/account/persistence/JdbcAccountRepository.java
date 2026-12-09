@@ -5,6 +5,7 @@ import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.domain.AccountStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -50,6 +51,17 @@ public class JdbcAccountRepository implements AccountRepository {
                 FROM account_schema.account
                 WHERE account_id = ?
                 """, ROW_MAPPER, accountId).stream().findFirst();
+    }
+
+    @Override
+    public List<AccountResponse> findByPartyId(UUID partyId) {
+        return jdbcTemplate.query("""
+                SELECT account_id, account_number, party_id, account_type, status, currency,
+                       created_at, updated_at
+                FROM account_schema.account
+                WHERE party_id = ?
+                ORDER BY created_at, account_id
+                """, ROW_MAPPER, partyId);
     }
 
     @Override

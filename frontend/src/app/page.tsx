@@ -30,7 +30,7 @@ function getIdentityPresentation(identity: IdentityLookup) {
       return {
         title: "Danh tính đã được xác thực",
         message:
-          "Identity API đã xác nhận hồ sơ của bạn. Số liệu tài khoản và giao dịch chưa được tích hợp.",
+          "Identity API đã xác nhận hồ sơ của bạn. Số liệu tổng hợp tài khoản và giao dịch chưa được tích hợp.",
         badge: "ĐÃ XÁC THỰC",
         serviceLabel: "Đã xác thực",
         className: "status-success",
@@ -416,7 +416,7 @@ export default async function Home() {
 
           <footer className="page-footer">
             <span>Core Banking · Giao diện nền tảng</span>
-            <span>Không hiển thị hoặc xử lý dữ liệu khách hàng</span>
+            <span>Dữ liệu tài khoản chỉ hiển thị tại màn hình riêng theo quyền được cấp</span>
           </footer>
         </main>
       </div>

@@ -10,11 +10,12 @@ Một số luồng nghiệp vụ đã chạy được ở mức lát cắt đầ
 
 - Tạo Party/customer và Account.
 - Đọc account của chính khách hàng qua quyền `account:read` do Identity trả về.
+- Xem danh sách account của chính khách hàng trên giao diện web; số account được che, không hiển thị số dư hoặc giao dịch.
 - Chuyển tiền nội bộ retail theo luồng Transfer → Ledger.
 - Thiết lập approval policy, gửi yêu cầu duyệt và kiểm tra trạng thái duyệt.
 - Retail Seed cố định `DEMO-CUST-001` cho môi trường local.
 
-Điều này **không** có nghĩa hệ thống đã hỗ trợ đầy đủ vận hành ngân hàng thật: chưa có nhà cung cấp thanh toán liên ngân hàng production, settlement/reconciliation hoàn chỉnh, và giao diện web hiện chưa tích hợp dữ liệu account, transaction, customer hay approval.
+Điều này **không** có nghĩa hệ thống đã hỗ trợ đầy đủ vận hành ngân hàng thật: chưa có nhà cung cấp thanh toán liên ngân hàng production hoặc settlement/reconciliation hoàn chỉnh; giao diện web mới có danh sách account chỉ đọc, chưa tích hợp transaction, customer onboarding hay approval.
 
 ## 2. Bản đồ thành phần
 
@@ -47,7 +48,7 @@ Sơ đồ thể hiện các kết nối quan trọng trong code hiện tại, kh
 | **Identity Service** | Xác thực token, ánh xạ `(issuer, subject)` sang `userId` nội bộ, trả principal và scoped grants; có API directory chỉ đọc theo Party allowlist. | API runtime chỉ đọc. Không có API công khai để tạo mapping, role assignment hay grant. |
 | **Identity Provisioner** | Workload riêng cho lệnh gán/thu hồi role có kiểm soát và Retail Seed local. | Không phải Identity Service, không có UI; role assignment chỉ hỗ trợ `SELF`. Retail Seed chỉ nhận fixture cố định và chỉ dành cho local. |
 | **Party Service** | Master data Party/customer; tạo, đọc, cập nhật hồ sơ cá nhân và cung cấp Party reference nội bộ. | Tự động ghép khách hàng trùng chưa được triển khai; định danh nhạy cảm được lưu dưới dạng hash trong profile, không phải raw National ID. |
-| **Account Service** | Tạo/đọc account, block/unblock và endpoint nội bộ phục vụ Retail Seed. | Identity là nguồn quyền cho lát cắt đọc account của chính khách hàng; các luồng quản trị khác chưa đồng loạt chuyển sang Identity authorization. |
+| **Account Service** | Tạo/đọc account, block/unblock, endpoint nội bộ phục vụ Retail Seed và `GET /v1/accounts` cho danh sách account của khách hàng. | Identity là nguồn quyền cho lát cắt đọc account của chính khách hàng; các luồng quản trị khác chưa đồng loạt chuyển sang Identity authorization. |
 | **Branch Service** | Tạo và đọc danh mục chi nhánh; giới hạn danh sách theo branch grant. | Không quản lý Teller credential, customer-branch assignment hay processing branch cho giao dịch. |
 | **Corporate Service** | Organization, Membership/Mandate và approval policy/request/decision có thứ tự. | Không tự thực hiện giao dịch tài chính. Một số quyết định/claim authorization và owner API vẫn là lát cắt đầu tiên. |
 | **Transfer Service** | Nhận transfer, giữ trạng thái, gọi Corporate để tạo/đọc approval; có luồng retail nội bộ gọi Ledger. | Corporate transfer được duyệt chưa đồng nghĩa đã được thực thi: execution adapter hiện là placeholder/deferred. Hủy transfer chưa hỗ trợ. |
@@ -57,7 +58,7 @@ Sơ đồ thể hiện các kết nối quan trọng trong code hiện tại, kh
 | **Notification Service** | Lưu notification và delivery attempt, có dispatcher/outbox. | Adapter hiện là mock; chưa có nhà cung cấp notification production. |
 | **Reporting Service** | Truy vấn report theo loại, thời gian và scope; tạo export job. | Không phải nguồn ghi dữ liệu giao dịch; phạm vi projection/acceptance còn hạn chế. |
 | **API Docs Service** | Proxy OpenAPI spec của service đã cấu hình để tập trung tài liệu API. | Không phải API Gateway và không xử lý nghiệp vụ. |
-| **Frontend** | Next.js/Auth.js, đăng nhập Keycloak, gọi Identity phía server và hiển thị danh tính/directory được phép. | Account, transaction, customer và approval chưa được tích hợp vào UI. |
+| **Frontend** | Next.js/Auth.js, đăng nhập Keycloak, gọi Identity/Account phía server; có directory người dùng được cấp quyền và trang danh sách account retail chỉ đọc. | Transaction, customer onboarding và approval chưa được tích hợp vào UI; trang account không hiển thị số dư hoặc lịch sử giao dịch. |
 | **Service Template** | Mẫu/scaffolding cho service Spring Boot mới. | Không phải service nghiệp vụ đang phục vụ traffic. |
 
 README của các lát cắt chính: [Identity Service](../../services/identity-service/README.md), [Identity Provisioner](../../services/identity-provisioner/README.md), [Party](../../services/party-service/README.md), [Branch](../../services/branch-service/README.md), [Corporate](../../services/corporate-service/README.md), [Transfer](../../services/transfer-service/README.md), [Payment](../../services/payment-service/README.md), [Frontend](../../frontend/README.md).
@@ -123,6 +124,10 @@ Các service owner vẫn thực hiện ghi dữ liệu của chính mình; Provi
 
 ### 6.2 Đọc account của khách hàng
 
+Trang `/accounts` gọi `GET /v1/accounts` qua frontend server. Account Service lấy access token để hỏi Identity principal, yêu cầu grant `account:read` với `SELF` scope đúng Party ID, sau đó tự truy vấn các account có `party_id` bằng Party đáng tin cậy đó. API không dùng Party ID do client gửi; nếu request kèm Party ID khác thì giá trị đó không thể đổi phạm vi dữ liệu. API trả `200` với `accounts: []` khi truy vấn thành công nhưng không có account. Identity từ chối hoặc không sẵn sàng thì không trả danh sách như một kết quả rỗng.
+
+Response chỉ có account ID, account number đã che (chỉ giữ bốn ký tự cuối), loại account, tiền tệ và trạng thái. Account ở trạng thái BLOCKED hoặc CLOSED vẫn xuất hiện với trạng thái thật. Giao diện không trả token xuống browser và không hiển thị số dư, giao dịch hoặc thao tác thay đổi account. Cấu hình frontend server-to-server là `ACCOUNT_API_BASE_URL`; xem [README frontend](../../frontend/README.md).
+
 Client gọi `GET /v1/accounts/{accountId}` bằng access token. Account Service kiểm tra token, gọi Identity để lấy principal/grant, rồi chỉ cho phép đọc nếu có `account:read` với `SELF` scope đúng Party ID và Party đó đúng là chủ account. Identity unavailable hoặc mapping không hợp lệ sẽ không được biến thành quyền truy cập mặc định.
 
 ### 6.3 Chuyển tiền nội bộ retail
@@ -146,7 +151,7 @@ Payment Service lưu submission và dispatch intent trước, worker gọi provi
 - `X-Correlation-Id` được dùng để nối log/audit giữa các bước; idempotency key bảo vệ một số lệnh khỏi tạo trùng khi retry.
 - Các database runtime role bị giới hạn vào schema/tables thuộc owner; không dùng runtime role để chạy migration.
 - API Gateway, event broker và nhà cung cấp production cho một số tích hợp chưa được quyết định. REST là lựa chọn cho các giao tiếp đồng bộ trong lát cắt hiện tại; điều đó không có nghĩa event-driven broker đã được chọn.
-- Frontend hiện là operations workspace/Identity UI, không phải giao diện ngân hàng đã hoàn tất. Xem [README frontend](../../frontend/README.md).
+- Frontend vẫn là workspace từng phần: ngoài Identity UI đã có trang account retail chỉ đọc, nhưng chưa phải giao diện ngân hàng đầy đủ. Xem [README frontend](../../frontend/README.md).
 
 ## 8. Đã có và chưa nên hiểu là hoàn tất
 

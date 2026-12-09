@@ -2,6 +2,8 @@ package com.banking.platform.account.application;
 
 import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.domain.AccountStatus;
+import com.banking.platform.account.domain.AccountListResponse;
+import com.banking.platform.account.domain.AccountSummaryResponse;
 import com.banking.platform.account.application.port.out.AccountIdempotencyStore;
 import com.banking.platform.account.application.port.out.AccountRepository;
 import com.banking.platform.account.integration.PartyReference;
@@ -140,6 +142,26 @@ public class AccountService {
     @Transactional(readOnly = true)
     public AccountResponse get(UUID accountId) {
         return repository.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
+    }
+
+    @Transactional(readOnly = true)
+    public AccountListResponse listForParty(UUID partyId) {
+        var accounts = repository.findByPartyId(partyId).stream()
+                .map(account -> new AccountSummaryResponse(
+                        account.accountId(),
+                        maskAccountNumber(account.accountNumber()),
+                        account.accountType(),
+                        account.currency(),
+                        account.status()))
+                .toList();
+        return new AccountListResponse(accounts);
+    }
+
+    private String maskAccountNumber(String accountNumber) {
+        if (accountNumber.length() <= 4) {
+            return "****";
+        }
+        return "****" + accountNumber.substring(accountNumber.length() - 4);
     }
 
     @Transactional

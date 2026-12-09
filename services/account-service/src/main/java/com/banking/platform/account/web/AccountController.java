@@ -3,6 +3,7 @@ package com.banking.platform.account.web;
 import com.banking.platform.account.application.AccountService;
 import com.banking.platform.account.application.AccountAuthorizationService;
 import com.banking.platform.account.domain.AccountResponse;
+import com.banking.platform.account.domain.AccountListResponse;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -36,6 +37,12 @@ public class AccountController {
                                   @AuthenticationPrincipal Jwt jwt) {
         authorization.requireCreate(jwt);
         return service.create(request, actor(jwt), idempotencyKey, correlationId);
+    }
+
+    @GetMapping
+    public AccountListResponse list(@AuthenticationPrincipal Jwt jwt) {
+        UUID partyId = authorization.requireList(jwt);
+        return service.listForParty(partyId);
     }
 
     @GetMapping("/{accountId}")

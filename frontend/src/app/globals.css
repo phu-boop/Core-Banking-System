@@ -1726,6 +1726,44 @@ button:disabled {
   line-height: 1.5;
 }
 
+.account-list {
+  margin-top: 18px;
+}
+
+.account-list .panel-heading {
+  padding: 18px 20px 14px;
+}
+
+.directory-table.account-list-table {
+  min-width: 580px;
+}
+
+.account-list-table td code {
+  font-size: 12px;
+  letter-spacing: 0.4px;
+}
+
+.account-list-empty {
+  padding: 28px 20px;
+  border-top: 1px solid #edf1f4;
+  color: var(--color-text-primary);
+}
+
+.account-list-empty p {
+  margin: 7px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.account-retry {
+  margin-top: 12px;
+}
+
+.account-retry button {
+  cursor: pointer;
+}
+
 @media (max-width: 860px) {
   .directory-topbar {
     min-height: 58px;
