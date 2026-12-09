@@ -1,0 +1,137 @@
+metadata:
+  generated: "2026-12-10"
+  source_spec: "docs/specs/retail-account-list/feature-spec.md"
+  target_plan: "docs/plan/retail-account-list/plan.md"
+
+summary:
+  total_requirements: 9
+  covered_requirements: 9
+  missing_requirements: 0
+  coverage_percentage: 100.0
+
+requirements:
+  - req_id: "REQ-001"
+    req_description: "Customer can view all accounts linked to their active Identity Party."
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-1, Phase-2"
+      phase_name: "Account API and customer account list"
+      items:
+        - item_id: "1.1"
+          description: "Add account-list response and Party-owned account lookup."
+        - item_id: "1.2"
+          description: "Authorize and expose GET /v1/accounts."
+        - item_id: "2.2"
+          description: "Render the account list."
+    notes: ""
+  - req_id: "REQ-002"
+    req_description: "Account summaries show masked number, type, currency, and status."
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-1, Phase-2"
+      phase_name: "Safe account projection"
+      items:
+        - item_id: "1.1"
+          description: "Define customer-safe list DTOs."
+        - item_id: "1.2"
+          description: "Project masked account summaries."
+        - item_id: "2.2"
+          description: "Display summary fields."
+    notes: ""
+  - req_id: "REQ-003"
+    req_description: "Party scope is derived from the trusted Identity principal."
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-1, Phase-2"
+      phase_name: "Identity-scoped account lookup"
+      items:
+        - item_id: "1.2"
+          description: "Resolve Identity and use its Party ID."
+        - item_id: "2.1"
+          description: "Call Account Service server-side with the user token."
+    notes: ""
+  - req_id: "REQ-004"
+    req_description: "No account data is returned for missing mapping, Party, or self-read grant."
+    priority: "P2"
+    plan_mapping:
+      phase: "Phase-1, Phase-3"
+      phase_name: "Fail-closed access and user feedback"
+      items:
+        - item_id: "1.2"
+          description: "Require active self-read authorization."
+        - item_id: "3.1"
+          description: "Render an access error."
+    notes: ""
+  - req_id: "REQ-005"
+    req_description: "All owned account statuses are included and reported accurately."
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-1, Phase-2"
+      phase_name: "Owned accounts and status display"
+      items:
+        - item_id: "1.1"
+          description: "Query account records by Party."
+        - item_id: "2.2"
+          description: "Display each returned status."
+    notes: ""
+  - req_id: "REQ-006"
+    req_description: "The interface distinguishes empty results from authorization or service errors."
+    priority: "P2"
+    plan_mapping:
+      phase: "Phase-2, Phase-3"
+      phase_name: "Explicit result states"
+      items:
+        - item_id: "2.1"
+          description: "Model typed Account API outcomes."
+        - item_id: "3.1"
+          description: "Render distinct error states."
+    notes: ""
+  - req_id: "REQ-007"
+    req_description: "Recoverable errors offer retry and are not represented as an empty success."
+    priority: "P2"
+    plan_mapping:
+      phase: "Phase-2, Phase-3"
+      phase_name: "Recoverable Account API errors"
+      items:
+        - item_id: "2.1"
+          description: "Preserve unavailable/error outcomes."
+        - item_id: "3.1"
+          description: "Add retry behavior."
+    notes: ""
+  - req_id: "REQ-008"
+    req_description: "The feature remains read-only."
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-1, Phase-2"
+      phase_name: "Read-only account list"
+      items:
+        - item_id: "1.2"
+          description: "Expose a GET-only account list."
+        - item_id: "2.2"
+          description: "Expose no financial mutation action."
+    notes: ""
+  - req_id: "REQ-009"
+    req_description: "No full account number, balance, transaction, or other-Party data is exposed."
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-1, Phase-2, Phase-4"
+      phase_name: "Data minimization"
+      items:
+        - item_id: "1.1"
+          description: "Use a customer-safe summary DTO."
+        - item_id: "1.2"
+          description: "Filter by the authorized owner Party."
+        - item_id: "2.2"
+          description: "Render only approved summary data."
+        - item_id: "4.1"
+          description: "Verify access and data-minimization criteria."
+    notes: ""
+
+missing_requirements: []
+orphan_plan_items: []
+
+validation:
+  passed: true
+  errors: []
+  warnings:
+    - "The API contract remains proposed and should be reviewed before implementation."

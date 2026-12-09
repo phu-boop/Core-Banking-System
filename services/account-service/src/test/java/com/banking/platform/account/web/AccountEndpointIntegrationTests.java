@@ -2,12 +2,15 @@ package com.banking.platform.account.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.banking.platform.account.AccountServiceApplication;
 import com.banking.platform.account.domain.AccountStatus;
 import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.integration.IdentityGrant;
 import com.banking.platform.account.integration.IdentityPrincipal;
 import com.banking.platform.account.integration.IdentityPrincipalClient;
+import com.banking.platform.account.integration.IdentityServiceUnavailableException;
 import com.banking.platform.account.integration.PartyReference;
 import com.banking.platform.account.integration.PartyReferenceClient;
 import java.util.Optional;
@@ -171,6 +174,113 @@ class AccountEndpointIntegrationTests {
     }
 
     @Test
+    void customerCanListOnlyOwnAccountsWithMaskedNumbersAndActualStatuses() throws Exception {
+        UUID ownerPartyId = UUID.randomUUID();
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        AccountResponse blocked = createAccount(ownerPartyId, "DEMO-ACC-OWNER-1234");
+        AccountResponse closed = createAccount(ownerPartyId, "DEMO-ACC-OWNER-5678");
+        AccountResponse other = createAccount(UUID.randomUUID(), "DEMO-ACC-OTHER-9876");
+        jdbcTemplate.update("UPDATE account_schema.account SET status = 'BLOCKED' WHERE account_id = ?",
+                blocked.accountId());
+        jdbcTemplate.update("UPDATE account_schema.account SET status = 'CLOSED' WHERE account_id = ?",
+                closed.accountId());
+
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        ownerPartyId,
+                        List.of(new IdentityGrant("account:read", "SELF", ownerPartyId.toString()))));
+
+        var response = rest.exchange(
+                "/v1/accounts?partyId=" + other.partyId(),
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode accounts = new ObjectMapper().readTree(response.getBody()).path("accounts");
+        assertThat(accounts).hasSize(2);
+        List<JsonNode> listedAccounts = List.of(accounts.get(0), accounts.get(1));
+        assertThat(listedAccounts)
+                .extracting(account -> account.path("accountId").asText())
+                .containsExactlyInAnyOrder(blocked.accountId().toString(), closed.accountId().toString());
+        assertThat(listedAccounts)
+                .extracting(account -> account.path("status").asText())
+                .containsExactlyInAnyOrder("BLOCKED", "CLOSED");
+        assertThat(listedAccounts).anySatisfy(account -> {
+            assertThat(account.path("accountId").asText()).isEqualTo(blocked.accountId().toString());
+            assertThat(account.path("maskedAccountNumber").asText()).endsWith("1234");
+        });
+        assertThat(listedAccounts).anySatisfy(account -> {
+            assertThat(account.path("accountId").asText()).isEqualTo(closed.accountId().toString());
+            assertThat(account.path("maskedAccountNumber").asText()).endsWith("5678");
+        });
+        assertThat(listedAccounts).allSatisfy(account -> {
+            assertThat(account.path("maskedAccountNumber").asText()).startsWith("****");
+            assertThat(account.path("accountType").asText()).isEqualTo("PAYMENT");
+            assertThat(account.path("currency").asText()).isEqualTo("VND");
+            assertThat(account.has("partyId")).isFalse();
+            assertThat(account.has("createdAt")).isFalse();
+            assertThat(account.has("balance")).isFalse();
+            assertThat(account.path("accountId").asText()).isNotEqualTo(other.accountId().toString());
+        });
+    }
+
+    @Test
+    void customerWithNoAccountsGetsAnEmptySuccessfulList() throws Exception {
+        UUID partyId = UUID.randomUUID();
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        partyId,
+                        List.of(new IdentityGrant("account:read", "SELF", partyId.toString()))));
+
+        var response = rest.exchange(
+                "/v1/accounts",
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(new ObjectMapper().readTree(response.getBody()).path("accounts")).isEmpty();
+    }
+
+    @Test
+    void customerWithoutSelfReadGrantIsDeniedFromAccountList() {
+        UUID partyId = UUID.randomUUID();
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        partyId,
+                        List.of(new IdentityGrant("account:manage", "SELF", partyId.toString()))));
+
+        var response = rest.exchange(
+                "/v1/accounts",
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void accountListFailsClosedWhenIdentityServiceIsUnavailable() {
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        when(identityPrincipalClient.currentPrincipal("test-token"))
+                .thenThrow(new IdentityServiceUnavailableException());
+
+        var response = rest.exchange(
+                "/v1/accounts",
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    @Test
     void retailSeedEndpointIsLimitedToItsDedicatedServiceRoleAndIdempotent() {
         UUID partyId = UUID.randomUUID();
         Jwt jwt = Jwt.withTokenValue("seed-token")
@@ -233,6 +343,19 @@ class AccountEndpointIntegrationTests {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth("test-token");
         return headers;
+    }
+
+    private AccountResponse createAccount(UUID partyId, String accountNumber) {
+        when(partyReferenceClient.findById(partyId, "none"))
+                .thenReturn(Optional.of(new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
+        HttpHeaders headers = bearerHeaders();
+        headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
+        var response = rest.postForEntity(
+                "/v1/accounts",
+                new HttpEntity<>(new CreateAccountRequest(partyId, accountNumber), headers),
+                AccountResponse.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        return response.getBody();
     }
 
     private record AccountStateResponse(UUID accountId, AccountStatus status) {}
