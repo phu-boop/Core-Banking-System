@@ -43,7 +43,7 @@ Returns all accounts owned by the Party resolved from the authenticated user's a
 - Account Service owns account lookup and decides whether each returned account belongs to the resolved Party.
 - Identity Service owns the authenticated principal and effective scoped grants; the browser is not an authorization authority.
 - Do not query another service's tables directly or add cross-schema foreign keys.
-- The frontend must call Account Service server-side with the authenticated access token. Do not expose the token to browser JavaScript.
+- The browser calls the same-origin Next.js `GET /api/accounts` route. That route reads the authenticated access token from the server-side session and proxies the request to Account Service. Do not expose the token to browser JavaScript.
 - The existing `GET /v1/accounts/{accountId}` contract remains unchanged.
 
 ## Request sequence
@@ -57,22 +57,26 @@ sequenceDiagram
     participant Identity as "Identity Service"
     participant Store as "Account Store"
     Browser->>Frontend: Open account list
-    Frontend->>Account: GET /v1/accounts with bearer token
+    Browser->>Frontend: GET /api/accounts with same-origin session cookie
+    Frontend->>Account: GET /v1/accounts with server-held bearer token
     Account->>Identity: GET /v1/identity/me with bearer token
     alt Identity resolves active principal with account:read SELF grant
         Identity-->>Account: Principal with partyId and grants
         Account->>Store: Find accounts by resolved partyId
         Store-->>Account: Owned account summaries
         Account-->>Frontend: 200 AccountListResponse
-        Frontend-->>Browser: Render account list or empty state
+        Frontend-->>Browser: 200 masked account list
+        Browser-->>Browser: Render account list or empty state
     else Identity mapping or grant is not eligible
         Identity-->>Account: 403 or principal without required grant
         Account-->>Frontend: 403 Forbidden
-        Frontend-->>Browser: Render access error
+        Frontend-->>Browser: 403 Forbidden
+        Browser-->>Browser: Render access error
     else Identity Service unavailable
         Identity-->>Account: Connection or server failure
         Account-->>Frontend: Non-success dependency error
-        Frontend-->>Browser: Render retryable error
+        Frontend-->>Browser: Non-success dependency error
+        Browser-->>Browser: Render retryable error
     end
 ```
 

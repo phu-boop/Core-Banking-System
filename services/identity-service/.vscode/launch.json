@@ -9,7 +9,10 @@
             "type": "java",
             "name": "Current File",
             "request": "launch",
-            "mainClass": "${file}"
+            "mainClass": "${file}",
+            "cwd": "${workspaceFolder}",
+            "envFile": "${workspaceFolder}/.env",
+            "console": "integratedTerminal"
         },
         {
             "type": "java",
@@ -17,7 +20,13 @@
             "request": "launch",
             "mainClass": "com.banking.platform.identity.IdentityServiceApplication",
             "projectName": "identity-service",
-            "vmArgs": "-Dspring.profiles.active=local"
+            "cwd": "${workspaceFolder}",
+            "envFile": "${workspaceFolder}/.env",
+            "env": {
+                "SPRING_PROFILES_ACTIVE": "local"
+            },
+            "vmArgs": "-Dspring.profiles.active=local",
+            "console": "integratedTerminal"
         }
     ]
 }

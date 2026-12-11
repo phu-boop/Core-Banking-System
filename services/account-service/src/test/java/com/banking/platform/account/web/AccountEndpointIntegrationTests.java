@@ -266,6 +266,17 @@ class AccountEndpointIntegrationTests {
     }
 
     @Test
+    void accountListRejectsRequestsWithoutBearerToken() {
+        var response = rest.exchange(
+                "/v1/accounts",
+                org.springframework.http.HttpMethod.GET,
+                HttpEntity.EMPTY,
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
     void accountListFailsClosedWhenIdentityServiceIsUnavailable() {
         when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
         when(identityPrincipalClient.currentPrincipal("test-token"))
