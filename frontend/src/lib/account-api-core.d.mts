@@ -21,3 +21,8 @@ export function requestAccountList(
   accessToken: string,
   request?: typeof fetch,
 ): Promise<Exclude<AccountLookup, { status: "configuration-missing" }>>;
+
+export function requestAccountProxy(
+  request?: typeof fetch,
+): Promise<AccountLookup>;
+  
