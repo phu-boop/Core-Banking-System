@@ -132,7 +132,7 @@ Client gọi `GET /v1/accounts/{accountId}` bằng access token. Account Service
 
 ### 6.3 Chuyển tiền nội bộ retail
 
-`POST /v1/transfers/internal` yêu cầu `Idempotency-Key`; Transfer Service kiểm tra channel/branch/account context, ghi transfer/audit state rồi gọi Ledger. Ledger chỉ nhận journal VND có ít nhất hai entry và tổng debit phải bằng tổng credit. Khi Ledger trả thành công, transfer thành `SETTLED`; nếu kết nối bị timeout, Transfer giữ trạng thái `PROCESSING` để không khẳng định kết quả chưa biết là thành công hay thất bại.
+`POST /v1/transfers/internal` yêu cầu `Idempotency-Key`; Transfer Service kiểm tra channel/branch/account context, resolve principal Party và xác minh source/destination account qua Account Service trước khi ghi trạng thái hoặc gọi Ledger. Retail internal transfer hiện chỉ cho phép cả hai account thuộc Party đã resolve và cả hai đều `ACTIVE`. Ledger chỉ nhận journal VND có ít nhất hai entry và tổng debit phải bằng tổng credit. Retail journal có thể bật `enforceSufficientFunds=true`; Ledger khóa theo source account, kiểm tra posted balance và từ chối HTTP 422 nếu source debit vượt balance. Khi Ledger trả thành công, transfer thành `SETTLED`; nếu kết nối timeout, Transfer giữ `PROCESSING`; endpoint reconcile mới chỉ chuyển `SETTLED` sau khi truy vấn chính xác operation key và xác nhận Ledger journal `POSTED`.
 
 Đây là luồng riêng với Corporate approval transfer. Không nên suy luận rằng mọi loại transfer hiện đều đi qua cùng state machine.
 

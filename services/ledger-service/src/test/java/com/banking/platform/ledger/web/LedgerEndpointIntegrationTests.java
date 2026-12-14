@@ -121,4 +121,33 @@ class LedgerEndpointIntegrationTests {
                 WHERE j.operation_key = ? AND a.action = 'POST_JOURNAL'
                 """, Integer.class, operationKey)).isEqualTo(1);
     }
+
+    @Test
+    void insufficientFundsRejectsRetailDebitWithoutCreatingJournal() {
+        UUID sourceAccount = UUID.randomUUID();
+        UUID destinationAccount = UUID.randomUUID();
+
+        var credit = rest.postForEntity("/internal/ledger/journals",
+                new JournalRequest(UUID.randomUUID(), "fund-" + UUID.randomUUID(), "VND", List.of(
+                        new JournalEntryRequest(destinationAccount, EntrySide.CREDIT,
+                                new BigDecimal("100.00")),
+                        new JournalEntryRequest(UUID.randomUUID(), EntrySide.DEBIT,
+                                new BigDecimal("100.00")))),
+                JournalResponse.class);
+        assertThat(credit.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        var insufficient = rest.postForEntity("/internal/ledger/journals",
+                new JournalRequest(UUID.randomUUID(), "retail-" + UUID.randomUUID(), "VND", List.of(
+                        new JournalEntryRequest(sourceAccount, EntrySide.DEBIT,
+                                new BigDecimal("101.00")),
+                        new JournalEntryRequest(destinationAccount, EntrySide.CREDIT,
+                                new BigDecimal("101.00"))),
+                        true),
+                JournalResponse.class);
+
+        assertThat(insufficient.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM ledger_schema.journal WHERE operation_key LIKE 'retail-%'",
+                Integer.class)).isZero();
+    }
 }

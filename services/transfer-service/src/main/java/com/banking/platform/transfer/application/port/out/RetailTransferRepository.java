@@ -21,6 +21,8 @@ public interface RetailTransferRepository {
     void audit(UUID transferId, String actor, String action, String result,
                String correlationId);
 
+    Optional<String> findIdempotencyKey(UUID transferId);
+
     record RetailIdempotencyRecord(UUID transferId, String payloadHash) {
     }
 }
