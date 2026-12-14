@@ -4,6 +4,8 @@ import com.banking.platform.transfer.domain.RetailTransferRecord;
 import com.banking.platform.transfer.domain.RetailTransferRequest;
 import com.banking.platform.transfer.domain.TransferStatus;
 import com.banking.platform.transfer.integration.LedgerExecutionClient;
+import com.banking.platform.transfer.integration.AccountEligibilityClient;
+import com.banking.platform.transfer.integration.IdentityPrincipalClient;
 import com.banking.platform.transfer.application.port.out.RetailTransferRepository;
 import com.banking.platform.transfer.application.port.out.RetailTransferRepository.RetailIdempotencyRecord;
 import java.math.BigDecimal;
@@ -17,22 +19,42 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 public class RetailTransferService {
     private static final String OPERATION = "retail-internal-transfer";
     private final RetailTransferRepository repository;
     private final LedgerExecutionClient ledger;
+    private final AccountEligibilityClient accounts;
+    private final IdentityPrincipalClient identity;
 
     public RetailTransferService(RetailTransferRepository repository,
                                  LedgerExecutionClient ledger) {
+        this(repository, ledger, null, null);
+    }
+
+    @Autowired
+    public RetailTransferService(RetailTransferRepository repository,
+                                 LedgerExecutionClient ledger,
+                                 AccountEligibilityClient accounts,
+                                 IdentityPrincipalClient identity) {
         this.repository = repository;
         this.ledger = ledger;
+        this.accounts = accounts;
+        this.identity = identity;
     }
 
     @Transactional
     public RetailTransferRecord submit(RetailTransferRequest request, String idempotencyKey,
                                        String actor, String correlationId) {
+        return submit(request, idempotencyKey, actor, correlationId, null);
+    }
+
+    @Transactional
+    public RetailTransferRecord submit(RetailTransferRequest request, String idempotencyKey,
+                                       String actor, String correlationId, String accessToken) {
         validate(request);
         String businessScope = "branch:" + request.processingBranchId();
         String payloadHash = payloadHash(request);
@@ -50,6 +72,32 @@ public class RetailTransferService {
             return repository.find(replay.get().transferId())
                     .orElseThrow(() -> new TransferExceptions.NotFoundException(
                             replay.get().transferId()));
+        }
+        if (accessToken != null && accounts != null && identity != null) {
+            var principal = identity.get(accessToken);
+            if (principal == null || principal.partyId() == null
+                    || !"ACTIVE".equals(principal.status())) {
+                throw new TransferExceptions.ConflictException(
+                        "Authenticated Identity principal is not active");
+            }
+            var source = accounts.get(request.sourceAccountId(), accessToken);
+            var destination = accounts.get(request.destinationAccountId(), accessToken);
+            if (source == null || destination == null) {
+                throw new TransferExceptions.NotFoundException(request.sourceAccountId());
+            }
+            if (!principal.partyId().equals(source.partyId())
+                    || !principal.partyId().equals(destination.partyId())) {
+                throw new TransferExceptions.ConflictException(
+                        "Retail internal transfer requires both accounts owned by the authenticated Party");
+            }
+            if (!"ACTIVE".equals(source.status()) || !"ACTIVE".equals(destination.status())) {
+                throw new TransferExceptions.ValidationException(
+                        "Source and destination accounts must be ACTIVE");
+            }
+            if (!"VND".equals(source.currency()) || !"VND".equals(destination.currency())) {
+                throw new TransferExceptions.ValidationException(
+                        "Only VND account transfers are supported");
+            }
         }
 
         UUID transferId = UUID.randomUUID();
@@ -91,6 +139,36 @@ public class RetailTransferService {
     public RetailTransferRecord get(UUID transferId) {
         return repository.find(transferId)
                 .orElseThrow(() -> new TransferExceptions.NotFoundException(transferId));
+    }
+
+    @Transactional
+    public RetailTransferRecord reconcile(UUID transferId, String actor, String correlationId) {
+        RetailTransferRecord transfer = get(transferId);
+        if (transfer.status() != TransferStatus.PROCESSING) {
+            return transfer;
+        }
+        if (ledger == null) {
+            return transfer;
+        }
+        String operationKey = repository.findIdempotencyKey(transferId).orElse(null);
+        if (operationKey == null) {
+            return transfer;
+        }
+        try {
+            LedgerExecutionClient.LedgerOperationResponse ledgerResult =
+                    ledger.getByOperationKey(operationKey);
+            if (ledgerResult != null && ledgerResult.journalId() != null
+                    && "POSTED".equals(ledgerResult.status())) {
+                repository.updateStatus(transferId, TransferStatus.SETTLED,
+                        ledgerResult.journalId());
+                repository.audit(transferId, actor, "LEDGER_RECONCILE",
+                        "SETTLED", correlationId);
+                return get(transferId);
+            }
+        } catch (HttpClientErrorException.NotFound | ResourceAccessException ignored) {
+            return transfer;
+        }
+        return transfer;
     }
 
     private void validate(RetailTransferRequest request) {

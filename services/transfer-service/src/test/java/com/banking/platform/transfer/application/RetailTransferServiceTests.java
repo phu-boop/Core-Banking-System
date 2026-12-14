@@ -13,6 +13,8 @@ import com.banking.platform.transfer.domain.RetailTransferRequest;
 import com.banking.platform.transfer.domain.RetailTransferType;
 import com.banking.platform.transfer.domain.TransferStatus;
 import com.banking.platform.transfer.integration.LedgerExecutionClient;
+import com.banking.platform.transfer.integration.AccountEligibilityClient;
+import com.banking.platform.transfer.integration.IdentityPrincipalClient;
 import com.banking.platform.transfer.application.port.out.RetailTransferRepository;
 import com.banking.platform.transfer.application.port.out.RetailTransferRepository.RetailIdempotencyRecord;
 import java.math.BigDecimal;
@@ -31,6 +33,10 @@ class RetailTransferServiceTests {
 
     @Mock
     LedgerExecutionClient ledger;
+    @Mock
+    AccountEligibilityClient accounts;
+    @Mock
+    IdentityPrincipalClient identity;
 
     @Test
     void settledAfterLedgerPost() {
@@ -59,6 +65,62 @@ class RetailTransferServiceTests {
         assertThat(result.ledgerJournalId()).isEqualTo(journalId);
         verify(repository).saveIdempotency(anyString(), anyString(), anyString(),
                 anyString(), anyString(), any());
+    }
+
+    @Test
+    void rejectsRetailTransferWhenDestinationBelongsToAnotherParty() {
+        RetailTransferRequest request = validRequest();
+        UUID partyId = UUID.randomUUID();
+        when(repository.findReplay(anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        when(identity.get("access-token")).thenReturn(
+                new IdentityPrincipalClient.IdentityPrincipal(
+                        UUID.randomUUID(), partyId, "ACTIVE", java.util.List.of()));
+        when(accounts.get(request.sourceAccountId(), "access-token")).thenReturn(
+                new AccountEligibilityClient.AccountEligibilityResponse(
+                        request.sourceAccountId(), partyId, "PAYMENT", "VND", "ACTIVE"));
+        when(accounts.get(request.destinationAccountId(), "access-token")).thenReturn(
+                new AccountEligibilityClient.AccountEligibilityResponse(
+                        request.destinationAccountId(), UUID.randomUUID(),
+                        "PAYMENT", "VND", "ACTIVE"));
+
+        RetailTransferService service =
+                new RetailTransferService(repository, ledger, accounts, identity);
+        assertThatThrownBy(() -> service.submit(
+                request, "idem-1", "maker", "corr", "access-token"))
+                .isInstanceOf(TransferExceptions.ConflictException.class);
+        verify(ledger, never()).postInternalJournal(
+                any(), any(), any(), any(), anyString(), anyString());
+    }
+
+    @Test
+    void reconcileSettlesProcessingTransferFromVerifiedLedgerJournal() {
+        UUID transferId = UUID.randomUUID();
+        UUID journalId = UUID.randomUUID();
+        RetailTransferRecord processing = new RetailTransferRecord(
+                transferId, UUID.randomUUID(), RetailTransferType.INTERNAL,
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                new BigDecimal("100.00"), "VND", TransferStatus.PROCESSING,
+                null, "corr", java.time.Instant.now(), java.time.Instant.now());
+        when(repository.find(transferId)).thenReturn(Optional.of(processing));
+        when(repository.findIdempotencyKey(transferId)).thenReturn(Optional.of("idem-1"));
+        when(ledger.getByOperationKey("idem-1")).thenReturn(
+                new LedgerExecutionClient.LedgerOperationResponse(journalId, "POSTED"));
+        when(repository.find(transferId)).thenReturn(Optional.of(processing), Optional.of(
+                new RetailTransferRecord(
+                        processing.transferId(), processing.transactionId(),
+                        processing.operationType(), processing.sourceAccountId(),
+                        processing.destinationAccountId(), processing.processingBranchId(),
+                        processing.amount(), processing.currency(), TransferStatus.SETTLED,
+                        journalId, processing.correlationId(),
+                        processing.createdAt(), java.time.Instant.now())));
+
+        RetailTransferService service = new RetailTransferService(repository, ledger);
+        RetailTransferRecord result =
+                service.reconcile(transferId, "maker", "corr");
+
+        assertThat(result.status()).isEqualTo(TransferStatus.SETTLED);
+        verify(repository).updateStatus(transferId, TransferStatus.SETTLED, journalId);
     }
 
     @Test

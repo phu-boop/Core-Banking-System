@@ -7,5 +7,13 @@ public record JournalRequest(
         UUID transactionId,
         String operationKey,
         String currency,
-        List<JournalEntryRequest> entries) {
+        List<JournalEntryRequest> entries,
+        Boolean enforceSufficientFunds) {
+    public JournalRequest(
+            UUID transactionId,
+            String operationKey,
+            String currency,
+            List<JournalEntryRequest> entries) {
+        this(transactionId, operationKey, currency, entries, false);
+    }
 }

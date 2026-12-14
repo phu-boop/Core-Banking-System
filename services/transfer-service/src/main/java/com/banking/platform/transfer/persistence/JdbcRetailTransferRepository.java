@@ -85,6 +85,19 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
                 """, UUID.randomUUID(), transferId, actor, action, result, correlationId);
     }
 
+    @Override
+    public Optional<String> findIdempotencyKey(UUID transferId) {
+        return jdbc.query("""
+                SELECT idempotency_key
+                FROM transfer_schema.retail_transfer_idempotency
+                WHERE transfer_id = ?
+                ORDER BY created_at DESC
+                LIMIT 1
+                """, rs -> rs.next()
+                        ? Optional.of(rs.getString("idempotency_key"))
+                        : Optional.empty());
+    }
+
     private RetailTransferRecord map(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new RetailTransferRecord(
                 rs.getObject("transfer_id", UUID.class),

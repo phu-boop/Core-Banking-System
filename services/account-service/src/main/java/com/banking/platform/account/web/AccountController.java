@@ -53,6 +53,7 @@ public class AccountController {
         return account;
     }
 
+
     @PostMapping("/{accountId}/block")
     public AccountResponse block(@PathVariable UUID accountId,
                                  @RequestBody(required = false) StateChangeRequest request,

@@ -4,6 +4,7 @@ import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.domain.AccountStatus;
 import com.banking.platform.account.domain.AccountListResponse;
 import com.banking.platform.account.domain.AccountSummaryResponse;
+import com.banking.platform.account.domain.AccountEligibilityResponse;
 import com.banking.platform.account.application.port.out.AccountIdempotencyStore;
 import com.banking.platform.account.application.port.out.AccountRepository;
 import com.banking.platform.account.integration.PartyReference;
@@ -142,6 +143,15 @@ public class AccountService {
     @Transactional(readOnly = true)
     public AccountResponse get(UUID accountId) {
         return repository.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
+    }
+
+    @Transactional(readOnly = true)
+    public AccountEligibilityResponse eligibility(UUID accountId) {
+        AccountResponse account = repository.findById(accountId)
+                .orElseThrow(() -> new AccountNotFoundException(accountId));
+        return new AccountEligibilityResponse(
+                account.accountId(), account.partyId(), account.accountType(),
+                account.currency(), account.status());
     }
 
     @Transactional(readOnly = true)
