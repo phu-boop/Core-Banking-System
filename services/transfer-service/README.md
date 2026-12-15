@@ -9,6 +9,10 @@ Independent Spring Boot service that owns corporate transfer state and enforces 
 - Blocks execution for pending or rejected approval.
 - Provides idempotent submission replay and conflicting-payload rejection.
 - Keeps Ledger, Payment, interbank, settlement and reversal behavior unresolved.
+- Retail internal transfer authorization resolves the active Identity principal and requires
+  `transfer:submit` on `SELF`, `account:read` or `account:manage` on both `ACCOUNT` scopes,
+  and `branch:read` or `branch:manage` on the processing `BRANCH` scope. Scoped grants are
+  read from Identity rather than duplicated into JWT claims.
 
 ## Run
 

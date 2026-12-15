@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -75,6 +76,8 @@ class ProvisioningEndpointIntegrationTests {
             UUID.fromString("a0af8908-2381-47a4-b18f-f01cfe21c968");
     private static final UUID RETAIL_ROLE_VERSION =
             UUID.fromString("10000000-0000-4000-8000-000000000001");
+    private static final UUID RETAIL_BRANCH_ROLE_VERSION =
+            UUID.fromString("10000000-0000-4000-8000-00000000000c");
     private static final UUID KEYCLOAK_SEED_USER_ID =
             UUID.fromString("7b3b0eb6-27d7-4a0d-9e01-3c176f75e33c");
     private static final String RETAIL_ISSUER = "http://localhost:8180/realms/core-banking";
@@ -108,6 +111,7 @@ class ProvisioningEndpointIntegrationTests {
     private KeycloakAdminClient keycloakAdminClient;
 
     private final AtomicBoolean seedUserEnabled = new AtomicBoolean();
+    private final AtomicBoolean seedPasswordUpdateRequired = new AtomicBoolean(true);
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -171,6 +175,10 @@ class ProvisioningEndpointIntegrationTests {
                 "/internal/v1/retail-seeds/" + runId + "/complete",
                 "operator-token", "{}", null);
         assertThat(earlyComplete.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        ResponseEntity<String> earlySecondaryAccount = post(
+                "/internal/v1/retail-seeds/" + runId + "/secondary-account",
+                "operator-token", "{}", null);
+        assertThat(earlySecondaryAccount.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(seedUserEnabled.get()).isFalse();
 
         assertThat(post("/internal/v1/provisioning/requests/" + requestId + "/approve",
@@ -201,6 +209,36 @@ class ProvisioningEndpointIntegrationTests {
                 SELECT count(*) FROM identity_schema.provisioning_audit
                 WHERE action = 'RETAIL_SEED:COMPLETE' AND result = 'SUCCESS'
                 """, Integer.class)).isEqualTo(1);
+
+        String secondaryIdempotencyKey = "retail-seed:" + runId + ":secondary-account";
+        AccountSeedClient.AccountSeedResult secondaryAccount =
+                new AccountSeedClient.AccountSeedResult(
+                        UUID.fromString("8aa2afce-1836-4792-97ae-f7ff29524f36"),
+                        PARTY_ID, "DEMO-ACC-CUST-002", "PAYMENT", "VND", "ACTIVE",
+                        OffsetDateTime.parse("2026-12-07T04:29:23.102+07:00"),
+                        OffsetDateTime.parse("2026-12-07T04:29:23.102+07:00"));
+        seedPasswordUpdateRequired.set(false);
+        when(accountSeedClient.ensureSecondaryAccount(
+                eq(PARTY_ID), eq(secondaryIdempotencyKey), anyString()))
+                .thenReturn(secondaryAccount);
+        String secondaryPath = "/internal/v1/retail-seeds/" + runId + "/secondary-account";
+        ResponseEntity<String> secondaryCreated =
+                post(secondaryPath, "operator-token", "{}", null);
+        ResponseEntity<String> secondaryReplay =
+                post(secondaryPath, "operator-token", "{}", null);
+        assertThat(secondaryCreated.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(jsonField(secondaryCreated, "accountNumber")).isEqualTo("DEMO-ACC-CUST-002");
+        assertThat(jsonField(secondaryCreated, "partyId")).isEqualTo(PARTY_ID.toString());
+        assertThat(jsonField(secondaryReplay, "accountId"))
+                .isEqualTo(jsonField(secondaryCreated, "accountId"));
+        verify(accountSeedClient, times(2))
+                .ensureSecondaryAccount(eq(PARTY_ID), eq(secondaryIdempotencyKey), anyString());
+        verify(partySeedClient, atLeast(2)).inspectParty(eq(PARTY_ID), anyString());
+        verify(partySeedClient, times(1)).ensureParty(anyString(), anyString());
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.provisioning_audit
+                WHERE action = 'RETAIL_SEED:SECONDARY_ACCOUNT' AND result = 'SUCCESS'
+                """, Integer.class)).isEqualTo(2);
         assertThatThrownBy(() -> executeAs(PROVISIONER, PROVISIONER_PASSWORD,
                 "UPDATE identity_schema.retail_seed_run SET reason = 'mutated' WHERE run_id = '"
                         + runId + "'"))
@@ -326,7 +364,7 @@ class ProvisioningEndpointIntegrationTests {
                 .locations("filesystem:" + identityServiceDirectory + "/src/main/resources/db/migration")
                 .load()
                 .migrate();
-        assertThat(currentFlywayVersion()).isEqualTo("9");
+        assertThat(currentFlywayVersion()).isEqualTo("10");
 
         try (Connection connection = migratorConnection();
                 var insert = connection.prepareStatement("""
@@ -354,7 +392,10 @@ class ProvisioningEndpointIntegrationTests {
     @BeforeEach
     void resetStateAndConfigureTokens() throws Exception {
         seedUserEnabled.set(false);
+        seedPasswordUpdateRequired.set(true);
         when(partySeedClient.ensureParty(anyString(), anyString()))
+                .thenReturn(new PartySeedClient.PartySeedResult(PARTY_ID, "INDIVIDUAL", "ACTIVE"));
+        when(partySeedClient.inspectParty(eq(PARTY_ID), anyString()))
                 .thenReturn(new PartySeedClient.PartySeedResult(PARTY_ID, "INDIVIDUAL", "ACTIVE"));
         when(accountSeedClient.ensureAccount(eq(PARTY_ID), anyString(), anyString()))
                 .thenReturn(new AccountSeedClient.AccountSeedResult(
@@ -371,7 +412,7 @@ class ProvisioningEndpointIntegrationTests {
                 new KeycloakAdminClient.KeycloakSeedUser(
                         KEYCLOAK_SEED_USER_ID, "demo-customer-01",
                         "demo-customer-01@example.test", seedUserEnabled.get(),
-                        true, PARTY_ID, "DEMO-CUST-001"));
+                        seedPasswordUpdateRequired.get(), PARTY_ID, "DEMO-CUST-001"));
         doAnswer(invocation -> {
             seedUserEnabled.set(true);
             return null;
@@ -504,9 +545,32 @@ class ProvisioningEndpointIntegrationTests {
                 "10000000-0000-4000-8000-000000000002");
         assertThat(post("/internal/v1/provisioning/dry-runs", "operator-token", draftRole, null)
                 .getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        String invalidAccountScope = command
+                .replace("\"scopeType\":\"SELF\"", "\"scopeType\":\"ACCOUNT\"")
+                .replace(PARTY_ID.toString(), "not-a-uuid");
+        assertThat(post("/internal/v1/provisioning/dry-runs", "operator-token",
+                invalidAccountScope, null).getStatusCode())
+                .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         assertThat(post("/internal/v1/retail-seeds/prepare", "wrong-role-token",
                 "{\"reason\":\"blocked\",\"ticketReference\":\"CHG-2001\"}",
                 "retail-seed-forbidden").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void assignsAccountAndBranchScopedGrantsOnlyAfterApproval() {
+        UUID accountId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        String accountCommand = scopedRoleCommand(
+                "Grant access to owned transfer account", "CHG-2301",
+                RETAIL_ROLE_VERSION, "ACCOUNT", accountId);
+        String branchCommand = scopedRoleCommand(
+                "Grant access to processing branch", "CHG-2302",
+                RETAIL_BRANCH_ROLE_VERSION, "BRANCH", branchId);
+
+        assertScopedRoleAssignment(accountCommand, "account-scope-2301",
+                RETAIL_ROLE_VERSION, "ACCOUNT", accountId);
+        assertScopedRoleAssignment(branchCommand, "branch-scope-2302",
+                RETAIL_BRANCH_ROLE_VERSION, "BRANCH", branchId);
     }
 
     @Test
@@ -584,8 +648,9 @@ class ProvisioningEndpointIntegrationTests {
     }
 
     @Test
-    void refusesToRevokeAssignmentsOutsideTheSupportedSelfScope() throws Exception {
+    void allowsRevokingSupportedBranchScopedAssignments() throws Exception {
         UUID assignmentId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
         try (Connection connection = migratorConnection();
                 var insert = connection.prepareStatement("""
                         INSERT INTO identity_schema.role_assignment
@@ -595,8 +660,8 @@ class ProvisioningEndpointIntegrationTests {
                         """)) {
             insert.setObject(1, assignmentId);
             insert.setObject(2, TARGET_ID);
-            insert.setObject(3, RETAIL_ROLE_VERSION);
-            insert.setString(4, UUID.randomUUID().toString());
+            insert.setObject(3, RETAIL_BRANCH_ROLE_VERSION);
+            insert.setString(4, branchId.toString());
             insert.executeUpdate();
         }
 
@@ -605,7 +670,7 @@ class ProvisioningEndpointIntegrationTests {
                  "assignmentId":"%s","reason":"Access removed","ticketReference":"CHG-3501"}
                 """.formatted(TARGET_ID, assignmentId);
         assertThat(post("/internal/v1/provisioning/dry-runs", "operator-token", command, null)
-                .getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
@@ -725,12 +790,41 @@ class ProvisioningEndpointIntegrationTests {
     }
 
     private String assignRoleCommand(String reason, String ticket) {
+        return scopedRoleCommand(reason, ticket, RETAIL_ROLE_VERSION, "SELF", PARTY_ID);
+    }
+
+    private String scopedRoleCommand(
+            String reason, String ticket, UUID roleVersionId, String scopeType, UUID scopeId) {
         return """
                 {"action":"ASSIGN_ROLE","targetUserId":"%s","roleVersionId":"%s",
-                 "scopeType":"SELF","scopeId":"%s","validFrom":"%s",
+                 "scopeType":"%s","scopeId":"%s","validFrom":"%s",
                  "reason":"%s","ticketReference":"%s"}
-                """.formatted(TARGET_ID, RETAIL_ROLE_VERSION, PARTY_ID,
+                """.formatted(TARGET_ID, roleVersionId, scopeType, scopeId,
                 Instant.now().minusSeconds(10), reason, ticket);
+    }
+
+    private void assertScopedRoleAssignment(
+            String command, String idempotencyKey, UUID roleVersionId,
+            String scopeType, UUID scopeId) {
+        ResponseEntity<String> submitted = post(
+                "/internal/v1/provisioning/requests",
+                "operator-token", command, idempotencyKey);
+        assertThat(submitted.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String requestId = jsonField(submitted, "requestId");
+        String payloadHash = jsonField(submitted, "payloadHash");
+
+        assertThat(post("/internal/v1/provisioning/requests/" + requestId + "/approve",
+                "approver-token", hashBody(payloadHash), null).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(post("/internal/v1/provisioning/requests/" + requestId + "/apply",
+                "operator-token", hashBody(payloadHash), null).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.role_assignment
+                WHERE user_id = ? AND role_version_id = ? AND scope_type = ?
+                  AND scope_id = ? AND status = 'ACTIVE'
+                """, Integer.class, TARGET_ID, roleVersionId, scopeType, scopeId.toString()))
+                .isEqualTo(1);
     }
 
     private String assignRoleCommand(String reason, String ticket, Instant expiresAt) {

@@ -30,6 +30,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 @Service
 public class ProvisioningService {
     private static final Set<String> SUPPORTED_ACTIONS = Set.of("ASSIGN_ROLE", "REVOKE_ASSIGNMENT");
+    private static final Set<String> SUPPORTED_SCOPES = Set.of("SELF", "ACCOUNT", "BRANCH");
     private final ProvisioningRepository repository;
     private final ObjectMapper objectMapper;
 
@@ -48,7 +49,7 @@ public class ProvisioningService {
                 validated.target().status(),
                 validated.roleVersion() == null ? null : validated.roleVersion().roleVersionId(),
                 validated.roleVersion() == null ? null : validated.roleVersion().roleCode(),
-                "ASSIGN_ROLE".equals(validated.action()) ? "SELF" : null,
+                "ASSIGN_ROLE".equals(validated.action()) ? command.scopeType() : null,
                 "ASSIGN_ROLE".equals(validated.action()) ? command.scopeId() : null,
                 true,
                 payloadHash(command));
@@ -165,7 +166,7 @@ public class ProvisioningService {
                     "assignmentId", assignmentId,
                     "userId", request.targetUserId(),
                     "roleVersionId", command.roleVersionId(),
-                    "scopeType", "SELF",
+                    "scopeType", command.scopeType(),
                     "scopeId", command.scopeId(),
                     "status", "ACTIVE"));
         } else if ("REVOKE_ASSIGNMENT".equals(request.action())) {
@@ -222,13 +223,18 @@ public class ProvisioningService {
             if (command.roleVersionId() == null) {
                 throw failure(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "roleVersionId is required");
             }
-            if (!"SELF".equals(command.scopeType())) {
+            if (!SUPPORTED_SCOPES.contains(command.scopeType())) {
                 throw failure(HttpStatus.UNPROCESSABLE_ENTITY, "SCOPE_NOT_SUPPORTED",
-                        "Only SELF scope is supported by this provisioning release");
+                        "Only SELF, ACCOUNT, and BRANCH scopes are supported");
             }
-            if (target.partyId() == null || !target.partyId().toString().equals(command.scopeId())) {
-                throw failure(HttpStatus.UNPROCESSABLE_ENTITY, "SCOPE_MISMATCH",
-                        "SELF scopeId must equal the target Identity mapping partyId");
+            if ("SELF".equals(command.scopeType())) {
+                if (target.partyId() == null
+                        || !target.partyId().toString().equals(command.scopeId())) {
+                    throw failure(HttpStatus.UNPROCESSABLE_ENTITY, "SCOPE_MISMATCH",
+                            "SELF scopeId must equal the target Identity mapping partyId");
+                }
+            } else {
+                requireResourceScopeId(command.scopeId());
             }
             if (command.validFrom() == null || command.expiresAt() != null
                     && !command.expiresAt().isAfter(command.validFrom())) {
@@ -249,13 +255,25 @@ public class ProvisioningService {
         var assignment = repository.findActiveAssignment(command.assignmentId(), target.userId())
                 .orElseThrow(() -> failure(HttpStatus.UNPROCESSABLE_ENTITY, "ASSIGNMENT_NOT_ACTIVE",
                         "Role Assignment is missing, inactive, or belongs to another user"));
-        if (!"SELF".equals(assignment.scopeType())
-                || target.partyId() == null
-                || !target.partyId().toString().equals(assignment.scopeId())) {
+        if (!SUPPORTED_SCOPES.contains(assignment.scopeType())
+                || "SELF".equals(assignment.scopeType())
+                && (target.partyId() == null
+                    || !target.partyId().toString().equals(assignment.scopeId()))) {
             throw failure(HttpStatus.UNPROCESSABLE_ENTITY, "ASSIGNMENT_NOT_ACTIVE",
-                    "Only an active SELF Assignment matching the target Party can be revoked");
+                    "Only an active supported Assignment can be revoked");
         }
         return new ValidatedCommand(action, target, null);
+    }
+
+    private void requireResourceScopeId(String scopeId) {
+        try {
+            if (scopeId == null || !UUID.fromString(scopeId).toString().equals(scopeId)) {
+                throw new IllegalArgumentException();
+            }
+        } catch (IllegalArgumentException exception) {
+            throw failure(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_SCOPE_ID",
+                    "ACCOUNT and BRANCH scopeId values must be canonical UUIDs");
+        }
     }
 
     private Operator requireActiveOperator(Jwt actor) {

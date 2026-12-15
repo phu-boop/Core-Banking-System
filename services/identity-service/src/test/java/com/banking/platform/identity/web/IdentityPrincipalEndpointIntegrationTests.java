@@ -239,6 +239,43 @@ class IdentityPrincipalEndpointIntegrationTests {
     }
 
     @Test
+    void returnsAccountAndBranchScopedGrantsForTransferAuthorization() throws Exception {
+        UUID accountId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        try (Connection connection = migratorConnection()) {
+            JdbcTemplate migrator = new JdbcTemplate(
+                    new SingleConnectionDataSource(connection, true));
+            Instant now = Instant.now();
+            insertRoleAssignment(migrator, UUID.randomUUID(), ACTIVE_USER_ID,
+                    "10000000-0000-4000-8000-00000000000b",
+                    "SELF", ACTIVE_PARTY_ID.toString(), "ACTIVE",
+                    now.minusSeconds(60), null, null);
+            insertRoleAssignment(migrator, UUID.randomUUID(), ACTIVE_USER_ID,
+                    "10000000-0000-4000-8000-000000000001",
+                    "ACCOUNT", accountId.toString(), "ACTIVE",
+                    now.minusSeconds(60), null, null);
+            insertRoleAssignment(migrator, UUID.randomUUID(), ACTIVE_USER_ID,
+                    "10000000-0000-4000-8000-00000000000c",
+                    "BRANCH", branchId.toString(), "ACTIVE",
+                    now.minusSeconds(60), null, null);
+        }
+
+        ResponseEntity<String> response = getPrincipal("active-token");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode grants = objectMapper.readTree(response.getBody()).get("grants");
+        assertThat(grants.toString())
+                .contains("\"permission\":\"transfer:submit\"")
+                .contains("\"scopeType\":\"SELF\"")
+                .contains("\"permission\":\"account:read\"")
+                .contains("\"scopeType\":\"ACCOUNT\"")
+                .contains(accountId.toString())
+                .contains("\"permission\":\"branch:read\"")
+                .contains("\"scopeType\":\"BRANCH\"")
+                .contains(branchId.toString());
+    }
+
+    @Test
     void deniesUnknownAndDisabledMappingsWithTheSameStatus() {
         assertThat(getPrincipal("unknown-token").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(getPrincipal("disabled-token").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);

@@ -1,0 +1,12 @@
+{
+  "action": "ASSIGN_ROLE",
+  "targetUserId": "9ebad1eb-5747-46d3-8357-dee850a77bc7",
+  "roleVersionId": "10000000-0000-4000-8000-000000000001",
+  "scopeType": "ACCOUNT",
+  "scopeId": "4338db63-0776-4da7-b612-583f31a69334",
+  "validFrom": "2026-12-15T17:11:09Z",
+  "expiresAt": null,
+  "assignmentId": null,
+  "reason": "Grant retail customer source account read access",
+  "ticketReference": "LOCAL-RETAIL-SOURCE-001"
+}

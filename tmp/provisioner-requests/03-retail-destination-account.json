@@ -1,0 +1,12 @@
+{
+  "action": "ASSIGN_ROLE",
+  "targetUserId": "9ebad1eb-5747-46d3-8357-dee850a77bc7",
+  "roleVersionId": "10000000-0000-4000-8000-000000000001",
+  "scopeType": "ACCOUNT",
+  "scopeId": "ec1e232f-f8fc-403c-bc2f-28a9de7b9acb",
+  "validFrom": "2026-12-15T17:11:14Z",
+  "expiresAt": null,
+  "assignmentId": null,
+  "reason": "Grant retail customer destination account read access",
+  "ticketReference": "LOCAL-RETAIL-DEST-001"
+}

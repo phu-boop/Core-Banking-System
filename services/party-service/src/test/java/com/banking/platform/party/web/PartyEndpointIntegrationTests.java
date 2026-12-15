@@ -223,6 +223,13 @@ class PartyEndpointIntegrationTests {
 
         ResponseEntity<String> first = restTemplate.postForEntity(
                 "/internal/v1/parties/retail-seeds", request, String.class);
+        jdbcTemplate.update("""
+                UPDATE party_schema.idempotency_record
+                SET expires_at = ?
+                WHERE actor = ? AND operation = 'PARTY_CREATE'
+                  AND business_scope = 'CUSTOMER' AND idempotency_key = ?
+                """, java.sql.Timestamp.from(Instant.now().minusSeconds(1)),
+                ISSUER + "/party-seed-subject", "retail-seed-DEMO-CUST-001");
         ResponseEntity<String> replay = restTemplate.postForEntity(
                 "/internal/v1/parties/retail-seeds", request, String.class);
 

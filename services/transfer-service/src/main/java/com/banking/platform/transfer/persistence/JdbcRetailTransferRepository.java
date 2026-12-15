@@ -68,6 +68,17 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
                 """, rs -> rs.next() ? Optional.of(map(rs)) : Optional.empty(), transferId);
     }
 
+    @Override
+    public boolean isSubmittedBy(UUID transferId, String actorSubject) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM transfer_schema.retail_transfer_idempotency
+                    WHERE transfer_id = ? AND actor_subject = ?
+                )
+                """, Boolean.class, transferId, actorSubject));
+    }
+
     public void updateStatus(UUID transferId, TransferStatus status, UUID ledgerJournalId) {
         jdbc.update("""
                 UPDATE transfer_schema.retail_transfer
@@ -95,7 +106,8 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
                 LIMIT 1
                 """, rs -> rs.next()
                         ? Optional.of(rs.getString("idempotency_key"))
-                        : Optional.empty());
+                        : Optional.empty(),
+                transferId);
     }
 
     private RetailTransferRecord map(java.sql.ResultSet rs) throws java.sql.SQLException {

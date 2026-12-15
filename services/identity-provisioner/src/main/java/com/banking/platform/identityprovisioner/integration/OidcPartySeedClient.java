@@ -43,18 +43,11 @@ public class OidcPartySeedClient implements PartySeedClient {
     @Override
     public PartySeedResult ensureParty(String idempotencyKey, String correlationId) {
         try {
-            var client = authorizedClientManager.authorize(
-                    OAuth2AuthorizeRequest.withClientRegistrationId("seed-party")
-                            .principal("identity-provisioner-retail-seed")
-                            .build());
-            if (client == null || client.getAccessToken() == null) {
-                throw new SeedIntegrationException("PARTY_CLIENT_CREDENTIALS_UNAVAILABLE", false);
-            }
-            logTokenClaims(client.getAccessToken().getTokenValue());
+            String accessToken = accessToken();
             PartySeedResponse response = restClient.post()
                     .uri("/internal/v1/parties/retail-seeds")
                     .headers(headers -> {
-                        headers.setBearerAuth(client.getAccessToken().getTokenValue());
+                        headers.setBearerAuth(accessToken);
                         headers.set("Idempotency-Key", idempotencyKey);
                         headers.set("X-Correlation-ID", correlationId);
                     })
@@ -103,6 +96,67 @@ public class OidcPartySeedClient implements PartySeedClient {
             throw new SeedIntegrationException(
                     "PARTY_SERVICE_UNAVAILABLE", false, exception);
         }
+    }
+
+    @Override
+    public PartySeedResult inspectParty(UUID partyId, String correlationId) {
+        try {
+            String accessToken = accessToken();
+            PartySeedResponse response = restClient.get()
+                    .uri("/internal/v1/parties/{partyId}/reference", partyId)
+                    .headers(headers -> {
+                        headers.setBearerAuth(accessToken);
+                        headers.set("X-Correlation-ID", correlationId);
+                    })
+                    .retrieve()
+                    .body(PartySeedResponse.class);
+            if (response == null || response.partyId() == null) {
+                throw new SeedIntegrationException("PARTY_SERVICE_INVALID_RESPONSE", false);
+            }
+            return new PartySeedResult(
+                    response.partyId(), response.partyType(), response.status());
+        } catch (HttpClientErrorException exception) {
+            log.error(
+                    "Party Service reference lookup returned HTTP {}. Response body: {}",
+                    exception.getStatusCode().value(),
+                    exception.getResponseBodyAsString());
+            throw new SeedIntegrationException(
+                    exception.getStatusCode().value() == 404
+                            ? "PARTY_REFERENCE_NOT_FOUND" : "PARTY_REFERENCE_REJECTED",
+                    exception.getStatusCode().value() == 404,
+                    exception);
+        } catch (OAuth2AuthorizationException exception) {
+            log.error(
+                    "Failed to obtain Party Seeder access token. OAuth error: {}",
+                    exception.getError().getErrorCode(),
+                    exception);
+            throw new SeedIntegrationException(
+                    "PARTY_SERVICE_UNAVAILABLE", false, exception);
+        } catch (RestClientResponseException exception) {
+            log.error(
+                    "Party Service reference lookup returned HTTP {}. Response body: {}",
+                    exception.getStatusCode().value(),
+                    exception.getResponseBodyAsString());
+            throw new SeedIntegrationException(
+                    "PARTY_SERVICE_UNAVAILABLE", false, exception);
+        } catch (RestClientException exception) {
+            log.error("Cannot communicate with Party Service", exception);
+            throw new SeedIntegrationException(
+                    "PARTY_SERVICE_UNAVAILABLE", false, exception);
+        }
+    }
+
+    private String accessToken() {
+        var client = authorizedClientManager.authorize(
+                OAuth2AuthorizeRequest.withClientRegistrationId("seed-party")
+                        .principal("identity-provisioner-retail-seed")
+                        .build());
+        if (client == null || client.getAccessToken() == null) {
+            throw new SeedIntegrationException("PARTY_CLIENT_CREDENTIALS_UNAVAILABLE", false);
+        }
+        String accessToken = client.getAccessToken().getTokenValue();
+        logTokenClaims(accessToken);
+        return accessToken;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

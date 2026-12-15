@@ -1,23 +1,24 @@
-# Graph Report - Core-Banking-System  (2026-12-12)
+# Graph Report - Core-Banking-System  (2026-12-16)
 
 ## Corpus Check
-- 637 files · ~174,652 words
+- 673 files · ~190,734 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 39 file(s) not represented in the graph (top: .example 17, (none) 16, .css 2)
 
 ## Summary
-- 6309 nodes · 12328 edges · 426 communities (323 shown, 103 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 649 edges (avg confidence: 0.85)
+- 6709 nodes · 13039 edges · 457 communities (350 shown, 107 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 699 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f124b060`
+- Built from commit: `63556233`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - 01 — Identity and Account Seeding Roadmap
-- org.springframework.stereotype.Component
+- path
+- org.springframework.jdbc.core.JdbcTemplate
 - retail-transfer-authorization/checkpoints/tasks-to-impl.yaml
 - containers
 - containers
@@ -32,13 +33,13 @@
 - plan-to-tasks.yaml
 - branch-service/src/main/resources/application.yml
 - files_changed
-- ChannelAuthorizationService
+- transfer-form-client.tsx
 - retail-account-list/batch-report.yaml
 - spec-to-plan.yaml
 - tasks-to-impl.yaml
 - steps
-- OpenApiProxyControllerTests.java
-- com.fasterxml.jackson.databind.ObjectMapper
+- transfer-api.ts
+- TransferRepository
 - Phase 1 — Technical Foundation
 - org.springframework.web.bind.annotation.PostMapping
 - Feature Specification: Channels, Audit, Notification and Reporting
@@ -56,7 +57,7 @@
 - Feature Specification: Corporate Approval Core
 - Banking Clone — Kiến trúc hệ thống
 - Phase 2 — Identity, Party, Corporate and Branch
-- instant
+- org.junit.jupiter.api.BeforeEach
 - Business Rules
 - Feature Specification: Provider-Neutral Interbank Transfer
 - PROJECT_ROADMAP.md
@@ -64,12 +65,12 @@
 - batch-report.yaml
 - files_changed
 - Implementation Plan: Corporate Approval Core
-- RetailTransferServiceTests.java
+- org.springframework.boot.autoconfigure.SpringBootApplication
 - corporate-service/src/main/resources/application.yml
 - spring
 - Service Template
-- com.banking.platform.account.domain.AccountStatus
-- .currentPrincipal
+- uuid
+- org.springframework.security.oauth2.jwt.Jwt
 - Phase 2 — Decision Gate
 - payment-service/src/main/resources/application.yml
 - audit-service/src/main/resources/application.yml
@@ -85,18 +86,19 @@
 - Identity Provisioner PostgreSQL Role Audit
 - package.json
 - spring
-- ADR-002: Retail + Corporate Banking
+- com.banking.platform.ledger.domain.JournalResponse
 - ADR-003: Multi-channel Banking
 - ADR-004: Shared PostgreSQL, Schema-per-service
+- org.junit.jupiter.api.Test
 - ADR-009: Multi-branch Banking
 - ADR-011: Phase-based Configuration and Secret Management
 - T012
 - Logical ERD — Banking Clone
 - T013
-- Branch Service
+- transfer-api.ts
 - management
 - files_changed
-- Party Service
+- NotificationRepository
 - Event Contracts
 - traceability
 - GEMINI.md
@@ -115,7 +117,7 @@
 - T008
 - T012
 - T014
-- ProvisionerSecurityConfiguration
+- org.springframework.transaction.annotation.Transactional
 - Implementation Plan: Retail Customer Account List
 - com.banking.platform:transfer-service
 - validation
@@ -133,7 +135,7 @@
 - Decisions
 - Centralized API Documentation Implementation Plan
 - Requirements Quality Checklist
-- org.springframework.boot.autoconfigure.SpringBootApplication
+- AccountService
 - com.banking.platform:core-banking-system
 - channels-operations/checkpoints/tasks-to-impl.yaml
 - spring
@@ -146,7 +148,7 @@
 - retail-account-list/checkpoints/spec-to-plan.yaml
 - 3. Existing endpoint inventory
 - User Access and Administration UI Plan
-- NotificationRepository
+- ProvisioningService
 - com.banking.platform:payment-service
 - reporting-service/src/main/resources/application.yml
 - channels-operations/checkpoints/spec-to-plan.yaml
@@ -155,12 +157,12 @@
 - org.springframework.boot.context.properties.ConfigurationProperties
 - Implementation Plan: Channels, Audit, Notification and Reporting
 - services
-- ProvisioningEndpointIntegrationTests
+- summary
 - ProvisioningEndpointIntegrationTests.java
 - environment
-- ProvisioningService
+- ChannelAuthorizationServiceTests.java
 - Phase 6 - Provider-Neutral Interbank Transfer
-- ADR-010: Phase 1 Technical Baseline
+- org.springframework.stereotype.Service
 - Banking Clone — Architecture Document
 - Phase 7 Spec-Level Research
 - ADR-007: Configurable Corporate Approval
@@ -170,17 +172,17 @@
 - com.banking.platform:account-service
 - com.banking.platform:ledger-service
 - com.banking.platform:audit-service
-- TransferStatus
+- NotificationStatus
 - containers
 - 12. Recommended Phase 2 decision options
 - 4. Required configuration
 - files_changed
-- ApprovalPolicyController
+- RetailTransferService.java
 - ReportingRepository
 - T001
 - summary
-- AccountServiceTests
-- ProvisioningRepository
+- ApprovalPolicyService
+- ApprovalPolicyService
 - validation
 - Centralized API Documentation Implementation Report
 - Implementation Plan: Production Readiness
@@ -189,10 +191,10 @@
 - channels-operations/checkpoints/batch-report.yaml
 - production-readiness/checkpoints/spec-to-plan.yaml
 - com.banking.platform:api-docs-service
-- BranchEndpointIntegrationTests
+- .requireRetailSubmit
 - retail-transfer-authorization/checkpoints/plan-to-tasks.yaml
-- org.slf4j.Logger
-- org.junit.jupiter.api.Test
+- RetailTransferServiceTests
+- AccountServiceTests
 - Service postgres
 - ChannelContext
 - ProvisioningApiClient
@@ -207,10 +209,10 @@
 - account_service
 - notification_service
 - containers
-- account-api.ts
+- 3. Phased task plan
 - IdentityPrincipalEndpointIntegrationTests
 - containers
-- AccountService
+- OidcIdentityPrincipalClient
 - containers
 - reporting_service
 - com.banking.platform:reporting-service
@@ -220,10 +222,10 @@
 - containers
 - containers
 - containers
-- OrganizationService
-- OidcIdentityPrincipalClient
+- CorporateExceptionHandler.java
+- BranchEndpointIntegrationTests
 - data
-- com.banking.platform.transfer.domain.TransferRecord
+- ApprovalEnforcedTransferServiceTests
 - environment
 - keycloak
 - retail-transfer-authorization/checkpoints/spec-to-plan.yaml
@@ -234,7 +236,7 @@
 - TransferExceptions
 - account
 - kustomization.yaml
-- dependencies
+- ReportingAuthorizationService
 - production-readiness/checkpoints/batch-report.yaml
 - account
 - audit
@@ -257,174 +259,195 @@
 - workspace_smoke
 - branch
 - corporate
-- uuid
+- org.springframework.http.ResponseEntity
 - corporate
 - setup-minikube-local.sh
 - identity
 - identity
 - Hướng dẫn hệ thống hiện tại
-- ReportingAuthorizationService
+- RetailSeedService
 - party
 - org.springframework.web.client.RestTemplate
 - party
 - payment
 - payment
 - reporting
-- Implementation Plan: Retail Internal Transfer Authorization and Eligibility
+- Phase 8 - Production Readiness
 - reporting
 - transfer
 - transfer
-- .create
-- icon.tsx
-- JdbcBranchRepository.java
-- AuditSecurityPropertiesTests.java
+- org.springframework.stereotype.Component
+- PaymentSubmissionClient.java
+- BranchService.java
+- HttpAccountEligibilityClient.java
 - AGENTS.md
-- com.banking.platform.identityprovisioner.domain.ProvisioningCommand
+- ProvisioningEndpointIntegrationTests
 - Core Banking design system
-- identity-directory-response.mjs
-- DeviceAuthorizationClientTests.java
-- JdbcRetailTransferRepository
+- ref_node_assert
+- .replaysTheOriginalResponseAndRejectsAConflictingPayload
 - navigation
-- .listForParty
-- IdentityMappingRepository
+- com.banking.platform.transfer.domain.RetailTransferRecord
+- ProvisionerRetailSeedProperties
 - PRIVATE-IDENTITY-CONTRACT
 - identity-response.d.mts
 - { GET, POST }
 - PRIVATE-IDENTITY-CONTRACT
-- CorrelationIdFilter
-- ADR-014: Role, Permission and Identity Grant Framework
+- org.springframework.stereotype.Service
+- Corporate Service
 - Phase 8 Release Checklist
 - plan/checkpoints/batch-report.yaml
 - upstream_artifacts_consumed
 - PRIVATE-IDENTITY-CONTRACT
 - com.banking.platform:identity-provisioner
-- org.springframework.http.ResponseEntity
+- .create
 - CURRENT_SYSTEM_GUIDE.vi.md
 - PRIVATE-PARTY-CONTRACT
 - traceability
 - identity-service
-- Service Recovery Runbook
-- AccountEndpointIntegrationTests
-- Outbox Backlog, Retry, and Replay Runbook
+- ProvisionerSecurityConfiguration
+- DatabaseOwnershipIntegrationTests
+- ChannelAuthorizationService
 - T007
-- JdbcTransferRepository
-- Backup and Restore Rehearsal
+- frontend-retail-transfer-ui/batch-report.yaml
+- OidcAccountSeedClient
 - PartyType
-- PartyEndpointIntegrationTests
+- OrganizationAuthorizationService
 - org.springframework.context.annotation.Bean
 - identity-directory-response.d.mts
 - com.banking.platform:identity-provisioner-cli
-- ApprovalPolicyService
-- CorrelationIdFilter
+- TransferStatus
+- CorporateApprovalClient
 - logging
-- .replaysTheOriginalResponseAndRejectsAConflictingPayload
+- evidence_mapping
 - verify-device-grant.sh
-- ApprovalWorkflowService.java
+- PartyReferenceResponse
 - Page patterns
-- Alert Response Runbook
-- 02 — Codebase Clean-Layer Architecture Roadmap
-- Disaster Recovery and Dependency-Failure Smoke Test Plan
+- .findReplay
+- com.banking.platform.transfer.domain.TransferRecord
 - retail-seed
-- Independent Service Rollback Rehearsal
+- JdbcRetailSeedStore
+- DeviceAuthorizationClientTests
+- PartyType
 - Core Banking frontend implementation standards
-- Phase 8 Security, Recovery, and Rollback Evidence
-- Core Banking product flows
-- com.banking.platform.ledger.domain.JournalResponse
 - account-api.test.mjs
-- OidcAccountSeedClient
+- BranchSecurityProperties
 - T001
 - CorporateSecurityProperties
 - T002
-- Core Banking frontend
+- com.banking.platform.party.domain.PartyResponse
 - T005
 - account
 - ProvisioningApiClientTests
 - Requirements Quality Checklist
 - T006
-- ApprovalDecisionController
-- Authorization Data Dictionary
-- ProvisionerRetailSeedProperties
+- org.springframework.web.client.RestClient
+- PartyEndpointIntegrationTests
+- Implementation Plan: Retail Transfer User Interface
 - T001
 - retail-transfer-authorization/batch-report.yaml
 - account-service/src/main/resources/application.yml
-- Local Retail seed
+- CorrelationIdFilter
 - T002
-- RetailSeedClientConfiguration.java
+- org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager
 - identity-provisioner/src/main/resources/application.yml
-- JdbcIdentityUserDirectoryRepository.java
-- Identity Provisioner
+- IdentityMappingRepository
+- CreatePartyCommand
 - T006
 - client
 - health
 - health
-- JdbcApprovalPolicyRepository.java
+- java.net.URI
 - T009
 - management
 - security
 - party-service
 - T010
-- Phase 7
-- IdentityServiceUnavailableException
-- Identity Service
-- org.springframework.http.HttpStatus
+- ADR-013: Identity-Authoritative User Authorization
+- .listForParty
+- ledger_replay
+- com.banking.platform.account.domain.AccountStatus
 - account-service
 - Main
-- Research — Retail Internal Transfer Authorization
-- JdbcAccountIdempotencyStore
-- Task Breakdown
-- JournalRequest
-- IdentityProvisionerCli.java
-- CorporateApprovalClient
-- JdbcApprovalRepository
+- ApprovalPolicyStatus
+- Transfer Service
+- summary
+- Implementation Plan: Retail Internal Transfer Authorization and Eligibility
+- JdbcAccountRepository
+- files_changed
+- IdempotencyRecord
+- 02 — Codebase Clean-Layer Architecture Roadmap
 - account-service
 - T010
-- Phases 3-6
 - T019
 - evidence_mapping
 - com.banking:banking
+- Identity Provisioner CLI
 - account-api-core.d.mts
 - files_changed
-- PaymentRepository
-- PartyService
-- AccountArchitectureTests
-- .acceptsPartyResponseWithAdditionalPartyResponseFields
-- LedgerRepository
-- AccountAuthorizationService
-- BranchArchitectureTests
-- DatabaseOwnershipIntegrationTests
-- MembershipController
-- CorporateArchitectureTests
-- OrganizationAuthorizationService
-- PartyReferenceResponse
-- IdentityArchitectureTests
-- LedgerArchitectureTests
-- NotificationArchitectureTests
-- PartyArchitectureTests
-- PaymentArchitectureTests
-- ReportingArchitectureTests
-- org.springframework.jdbc.core.JdbcTemplate
+- Identity Provisioner
+- JdbcAccountIdempotencyStore
+- local_kustomize
+- CreateApprovalPolicyRequest
+- ADR-002: Retail + Corporate Banking
+- ADR-010: Phase 1 Technical Baseline
+- summary
+- Branch Service
+- org.springframework.security.access.prepost.PreAuthorize
+- JdbcApprovalRepository
+- metadata
+- transfer-api-core.d.mts
+- ScopeType
+- AccountNotFoundException
+- org.slf4j.Logger
+- upstream_artifacts_consumed
+- Party Service
 - traceability
-- 3. Phased task plan
+- AccountSeedResult
 - T011
 - T015
 - T016
 - T018
+- T022
 - T025
-- ProvisionerArchitectureTests.java
-- TransferArchitectureTests.java
-- LedgerService
+- Research — Retail Internal Transfer Authorization
+- CorrelationIdFilter
+- traceability
+- BranchStatus
+- IdentityServiceUnavailableException.java
+- Local Retail seed
+- OrganizationStatus
+- T003
+- T004
+- T005
+- T006
+- T007
+- T008
+- T009
+- T010
+- T011
+- T012
+- T013
+- T014
+- T015
+- T016
+- T018
+- T019
+- T021
+- SeedIntegrationException
+- seed-retail-transfer-test.sh
+- RetailSeedPrepareRequest.java
 
 ## God Nodes (most connected - your core abstractions)
 1. `OrganizationEndpointIntegrationTests` - 47 edges
-2. `IdentityPrincipalEndpointIntegrationTests` - 39 edges
-3. `AccountService` - 36 edges
-4. `ProvisioningEndpointIntegrationTests` - 36 edges
-5. `RetailSeedService` - 30 edges
-6. `ProvisioningRepository` - 30 edges
-7. `PaymentRepository` - 30 edges
+2. `IdentityPrincipalEndpointIntegrationTests` - 40 edges
+3. `ProvisioningEndpointIntegrationTests` - 39 edges
+4. `AccountService` - 36 edges
+5. `RetailSeedService` - 32 edges
+6. `PaymentRepository` - 30 edges
+7. `ProvisioningService` - 28 edges
 8. `environment` - 28 edges
-9. `ProvisioningService` - 27 edges
-10. `NotificationRepository` - 26 edges
+9. `NotificationRepository` - 26 edges
+10. `IdentityProvisionerCli` - 26 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Step 6: Expose approval APIs and enforce command safety` --references--> `CorporateExceptionHandler`  [INFERRED]
@@ -441,15 +464,19 @@
 ## Import Cycles
 - None detected.
 
-## Communities (426 total, 103 thin omitted)
+## Communities (457 total, 107 thin omitted)
 
 ### Community 0 - "01 — Identity and Account Seeding Roadmap"
 Cohesion: 0.10
 Nodes (21): 01 — Identity and Account Seeding Roadmap, 1.1 Identity, roles, and provisioning, 1.2 Current role and permission status, 1.3 Keycloak and existing seed material, 1.4 Owner-service and authorization gaps that block safe demo seeding, 1.5 Existing verification baseline, 1. Audit findings, 2. Approval gates before implementation (+13 more)
 
-### Community 2 - "org.springframework.stereotype.Component"
-Cohesion: 0.22
-Nodes (4): CorrelationIdFilter, CorrelationIdFilter, CorrelationIdFilter, CorrelationIdFilter
+### Community 1 - "path"
+Cohesion: 0.06
+Nodes (12): AccountArchitectureTests, AuditArchitectureTests, BranchArchitectureTests, CorporateArchitectureTests, ProvisionerArchitectureTests, IdentityArchitectureTests, LedgerArchitectureTests, NotificationArchitectureTests (+4 more)
+
+### Community 2 - "org.springframework.jdbc.core.JdbcTemplate"
+Cohesion: 0.09
+Nodes (6): JdbcApproverEligibilityClient, JdbcOrganizationRepository, JdbcIdentityMappingRepository, JdbcIdentityUserDirectoryRepository, PartyIdempotencyRecord, JdbcPartyIdempotencyStore
 
 ### Community 3 - "retail-transfer-authorization/checkpoints/tasks-to-impl.yaml"
 Cohesion: 0.07
@@ -485,7 +512,7 @@ Nodes (40): name, import, password, url, username, password, url, username (+32 
 
 ### Community 11 - "app/page.tsx"
 Cohesion: 0.11
-Nodes (23): AccountsPage(), instant, signInAgainAction(), signOutAction(), directoryMessage(), firstValue(), formatDate(), instant (+15 more)
+Nodes (26): instant, signInAgainAction(), signOutAction(), directoryMessage(), firstValue(), formatDate(), instant, UserDirectoryPage() (+18 more)
 
 ### Community 13 - "traceability_chain"
 Cohesion: 0.04
@@ -503,9 +530,9 @@ Nodes (36): name, branch, security, import, password, url, username, health (+28
 Cohesion: 0.15
 Nodes (13): files_changed, T001, T002, T003, T007, T008, T014, T015 (+5 more)
 
-### Community 17 - "ChannelAuthorizationService"
-Cohesion: 0.25
-Nodes (3): ChannelAuthorizationService, Grant, ChannelAuthorizationServiceTests
+### Community 17 - "transfer-form-client.tsx"
+Cohesion: 0.14
+Nodes (15): accountErrorMessage(), accountLabel(), AccountLookup, AccountSummary, errorState(), RetailTransferForm(), reconcileTransfer(), submitTransfer() (+7 more)
 
 ### Community 18 - "retail-account-list/batch-report.yaml"
 Cohesion: 0.09
@@ -523,21 +550,17 @@ Nodes (26): metadata, generated, last_updated, source_tasks, pending_tasks, summ
 Cohesion: 0.06
 Nodes (60): runs-on, steps, runs-on, steps, runs-on, steps, runs-on, steps (+52 more)
 
-### Community 22 - "OpenApiProxyControllerTests.java"
-Cohesion: 0.11
-Nodes (9): Add a microservice, API Documentation, Authenticate in Swagger UI, Kubernetes local, Local development, Troubleshooting, ApiDocsProperties, OpenApiProxyController (+1 more)
-
-### Community 23 - "com.fasterxml.jackson.databind.ObjectMapper"
-Cohesion: 0.17
-Nodes (5): IdentityPrincipalClient, OidcPartyReferenceClient, OidcPartyReferenceClient, OidcPartySeedClient, PartySeedRequest
+### Community 22 - "transfer-api.ts"
+Cohesion: 0.16
+Nodes (18): branchId(), isPositiveAmount(), isRecord(), isTimeout(), isValidVndAmount(), parseAmount(), parseResponse(), parseRetailTransferCommand() (+10 more)
 
 ### Community 24 - "Phase 1 — Technical Foundation"
 Cohesion: 0.10
 Nodes (20): 1.1 — Chốt technical baseline, 1.2 — Tạo service template tối thiểu, 1.3 — Thiết lập database ownership, 1.4 — Cấu hình, secrets và security boundary, 1.5 — Reliability foundations, 1.6 — Logging và observability, 1.7 — CI và kiểm thử nền tảng, Bao gồm (+12 more)
 
 ### Community 25 - "org.springframework.web.bind.annotation.PostMapping"
-Cohesion: 0.10
-Nodes (11): AccountController, AccountEligibilityController, RetailSeedAccountController, RetailSeedAccountRequest, StateChangeRequest, LedgerController, NotificationAttempt, NotificationRecord (+3 more)
+Cohesion: 0.08
+Nodes (14): AccountController, AccountEligibilityController, RetailSeedAccountController, StateChangeRequest, OrganizationResponse, CreateOrganizationRequest, OrganizationController, NotificationAttempt (+6 more)
 
 ### Community 26 - "Feature Specification: Channels, Audit, Notification and Reporting"
 Cohesion: 0.11
@@ -552,12 +575,12 @@ Cohesion: 0.10
 Nodes (21): evidence_mapping, T003, T004, T007, T008, T009, evidence, output (+13 more)
 
 ### Community 30 - "com.banking.platform.audit.domain.AuditRecord"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (4): AuditService, AuditRepository, JdbcAuditRepository, AuditServiceTests
 
 ### Community 32 - "corporate"
-Cohesion: 0.05
-Nodes (40): name, import, base-url, client-id, client-secret, token-uri, password, url (+32 more)
+Cohesion: 0.04
+Nodes (44): name, import, base-url, client-id, client-secret, token-uri, password, url (+36 more)
 
 ### Community 33 - "Chi tiết quyết định"
 Cohesion: 0.13
@@ -591,10 +614,6 @@ Nodes (13): Banking Clone — Kiến trúc hệ thống, Bounded Contexts / Cont
 Cohesion: 0.09
 Nodes (22): 2.1 — Chốt contract và domain gate, 2.2 — Identity & Access, 2.3 — Party / Customer, 2.4 — Corporate, 2.5 — Branch, 2.6 — Authorization và tích hợp cross-service, 2.7 — Audit foundation, 2.8 — CI và kiểm thử Phase 2 (+14 more)
 
-### Community 41 - "instant"
-Cohesion: 0.10
-Nodes (3): OidcAccountSeedClientTests, CorporateApprovalResponse, CorporateApprovalClientTests
-
 ### Community 42 - "Business Rules"
 Cohesion: 0.17
 Nodes (12): Account, Branch, Business Rules, Corporate Approval, Currency, Idempotency and audit, Identity, authorization and customer data, Interbank transfer — design constraints (+4 more)
@@ -604,8 +623,8 @@ Cohesion: 0.12
 Nodes (16): Assumptions, Constitution Alignment, Edge Cases, Feature Specification: Provider-Neutral Interbank Transfer, Functional Requirements, Key Entities, Measurable Outcomes, NEEDS CLARIFICATION (+8 more)
 
 ### Community 44 - "PROJECT_ROADMAP.md"
-Cohesion: 0.18
-Nodes (10): Critical dependencies and open decisions, Các phase, Mục tiêu dự án, Phase 0, Phase 1, Phase 2, Phase 8, Phases 0-2 (+2 more)
+Cohesion: 0.09
+Nodes (21): Acceptance, Critical dependencies and open decisions, Current evidence, Các phase, Dependencies, Mục tiêu dự án, Objective, Phase 0 (+13 more)
 
 ### Community 45 - "containers"
 Cohesion: 0.06
@@ -623,9 +642,9 @@ Nodes (34): batch_id, blocked_tasks, completed_tasks, files_changed, T004, T005,
 Cohesion: 0.11
 Nodes (18): Applied Guidelines, Complexity Tracking, Constitution Check, Deferred: Transfer enforcement and financial execution, Implementation Plan: Corporate Approval Core, Implementation Steps, Project Structure, Requirement Mapping (+10 more)
 
-### Community 49 - "RetailTransferServiceTests.java"
-Cohesion: 0.10
-Nodes (14): RetailTransferRepository, RetailIdempotencyRecord, RetailTransferService, RetailTransferRecord, RetailTransferType, DEPOSIT, INTERNAL, WITHDRAWAL (+6 more)
+### Community 49 - "org.springframework.boot.autoconfigure.SpringBootApplication"
+Cohesion: 0.08
+Nodes (17): AccountServiceApplication, AccountPartyClientProperties, ApiDocsServiceApplication, ApiDocsConfiguration, AuditServiceApplication, BranchServiceApplication, CorporateServiceApplication, IdentityProvisionerApplication (+9 more)
 
 ### Community 50 - "corporate-service/src/main/resources/application.yml"
 Cohesion: 0.22
@@ -639,9 +658,9 @@ Nodes (13): name, import, password, url, username, enabled, oauth2, spring (+5 m
 Cohesion: 0.22
 Nodes (9): Baseline, Build and run in local Kubernetes, Build and test, Configuration and secrets, Database ownership proof, Logging and local observability, Reliability foundation proof, Run locally (+1 more)
 
-### Community 53 - "com.banking.platform.account.domain.AccountStatus"
-Cohesion: 0.18
-Nodes (3): InvalidAccountTransitionException, AccountRepository, JdbcAccountRepository
+### Community 53 - "uuid"
+Cohesion: 0.05
+Nodes (4): RetailSeedResponse, PrivateIdentityPrincipalResponse, BalanceResponse, SubmitPaymentRequest
 
 ### Community 55 - "Phase 2 — Decision Gate"
 Cohesion: 0.25
@@ -696,16 +715,16 @@ Cohesion: 0.13
 Nodes (15): `10-create-service-roles.sh`, 10. Evidence provenance, 1. Executive summary, 2. Root cause and role creation lifecycle, 3. Docker initialization analysis, 4. Password configuration flow, 5. Runtime privileges and least privilege, 6. Flyway dependency and compatibility analysis (+7 more)
 
 ### Community 68 - "package.json"
-Cohesion: 0.10
-Nodes (23): eslintConfig, devDependencies, eslint@^9, eslint-config-next@16.4.6, @types/node@^20, @types/react@^19, @types/react-dom@^19, typescript@^5 (+15 more)
+Cohesion: 0.08
+Nodes (30): eslintConfig, dependencies, next@16.4.6, next-auth@^5.0.0-beta.32, react@19.3.0, react-dom@19.3.0, devDependencies, eslint@^9 (+22 more)
 
 ### Community 69 - "spring"
 Cohesion: 0.17
 Nodes (12): name, password, url, username, fail-on-unknown-properties, enabled, deserialization, spring (+4 more)
 
-### Community 70 - "ADR-002: Retail + Corporate Banking"
-Cohesion: 0.33
-Nodes (6): ADR-002: Retail + Corporate Banking, Alternatives, Consequences, Context, Decision, Dependencies
+### Community 70 - "com.banking.platform.ledger.domain.JournalResponse"
+Cohesion: 0.07
+Nodes (19): LedgerService, InsufficientFundsException, InvalidJournalException, JournalAlreadyReversedException, JournalNotFoundException, UnbalancedJournalException, LedgerRepository, EntrySide (+11 more)
 
 ### Community 71 - "ADR-003: Multi-channel Banking"
 Cohesion: 0.33
@@ -714,6 +733,10 @@ Nodes (6): ADR-003: Multi-channel Banking, Alternatives, Consequences, Context, 
 ### Community 72 - "ADR-004: Shared PostgreSQL, Schema-per-service"
 Cohesion: 0.33
 Nodes (6): ADR-004: Shared PostgreSQL, Schema-per-service, Alternatives, Consequences, Context, Decision, Dependencies
+
+### Community 73 - "org.junit.jupiter.api.Test"
+Cohesion: 0.12
+Nodes (6): IdentityPrincipalClientTests, OidcIdentityPrincipalClientTests, OidcPartyReferenceClientTests, IdentityPrincipalReferenceTests, IdentitySecurityConfigurationTests, ServiceTemplateApplicationTests
 
 ### Community 74 - "ADR-009: Multi-branch Banking"
 Cohesion: 0.33
@@ -735,9 +758,9 @@ Nodes (6): Database boundaries, Entity and constraint proposal, Key constraints 
 Cohesion: 0.33
 Nodes (6): command, failed, failures, passed, skipped, T013
 
-### Community 79 - "Branch Service"
-Cohesion: 0.33
-Nodes (5): Authorization claim boundary, Branch Service, Build and tests, Configuration and database, Endpoints
+### Community 79 - "transfer-api.ts"
+Cohesion: 0.20
+Nodes (13): nextConfig, POST(), POST(), GET(), metadata, getSafeJwtDiagnostics(), httpResponses, isAllowedTransferOrigin() (+5 more)
 
 ### Community 80 - "management"
 Cohesion: 0.33
@@ -747,9 +770,9 @@ Nodes (6): web, include, management, endpoint, endpoints, exposure
 Cohesion: 0.10
 Nodes (21): files_changed, T003, T004, T005, T007, T008, change_type, description (+13 more)
 
-### Community 82 - "Party Service"
-Cohesion: 0.33
-Nodes (5): Build and test, Configuration, Database, Party Service, Scope
+### Community 82 - "NotificationRepository"
+Cohesion: 0.16
+Nodes (3): NotificationService, NotificationRepository, NotificationServiceTests
 
 ### Community 83 - "Event Contracts"
 Cohesion: 0.40
@@ -795,9 +818,9 @@ Nodes (4): T012, change_type, description, file
 Cohesion: 0.50
 Nodes (4): T014, change_type, description, file
 
-### Community 102 - "ProvisionerSecurityConfiguration"
-Cohesion: 0.13
-Nodes (4): ProvisionerSecurityConfiguration, ProvisionerSecurityProperties, IdentitySecurityConfiguration, IdentitySecurityProperties
+### Community 102 - "org.springframework.transaction.annotation.Transactional"
+Cohesion: 0.21
+Nodes (3): DeliveryDispatch, JdbcNotificationRepository, NotificationNotFoundException
 
 ### Community 103 - "Implementation Plan: Retail Customer Account List"
 Cohesion: 0.04
@@ -816,8 +839,8 @@ Cohesion: 0.06
 Nodes (37): env, envFrom, image, imagePullPolicy, livenessProbe, name, ports, readinessProbe (+29 more)
 
 ### Community 108 - "IdentityProvisionerCli"
-Cohesion: 0.11
-Nodes (11): IdentityProvisionerCli, ApplyCommand, ApproveCommand, DryRunCommand, GetCommand, RetailSeedCommand, RetailSeedCompleteCommand, RetailSeedPrepareCommand (+3 more)
+Cohesion: 0.10
+Nodes (13): IdentityProvisionerCli, ApplyCommand, ApproveCommand, DryRunCommand, GetCommand, RetailSeedCommand, RetailSeedCompleteCommand, RetailSeedPrepareCommand (+5 more)
 
 ### Community 109 - "api-documentation/checkpoints/batch-report.yaml"
 Cohesion: 0.07
@@ -863,9 +886,9 @@ Nodes (14): 10. Acceptance criteria, 11. Blockers and decisions requiring approv
 Cohesion: 0.33
 Nodes (5): Completeness, Constitution Alignment, Requirement ID Coverage, Requirements Quality Checklist, Testability
 
-### Community 120 - "org.springframework.boot.autoconfigure.SpringBootApplication"
-Cohesion: 0.10
-Nodes (16): AccountServiceApplication, AccountPartyClientProperties, ApiDocsServiceApplication, ApiDocsConfiguration, AuditServiceApplication, BranchServiceApplication, CorporateServiceApplication, IdentityProvisionerApplication (+8 more)
+### Community 120 - "AccountService"
+Cohesion: 0.16
+Nodes (8): AccountService, AccountOwnerNotEligibleException, DuplicateAccountException, IdempotencyConflictException, IdempotencyInProgressException, InvalidAccountException, InvalidIdempotencyKeyException, RetailSeedPayload
 
 ### Community 122 - "channels-operations/checkpoints/tasks-to-impl.yaml"
 Cohesion: 0.20
@@ -876,12 +899,12 @@ Cohesion: 0.06
 Nodes (33): name, import, password, url, username, health, web, include (+25 more)
 
 ### Community 124 - "MembershipService"
-Cohesion: 0.14
-Nodes (4): MembershipService, MembershipValidationException, MembershipRepository, JdbcMembershipRepository
+Cohesion: 0.09
+Nodes (9): MembershipService, MembershipValidationException, MembershipRepository, MandateResponse, MembershipResponse, JdbcMembershipRepository, CreateMandateRequest, CreateMembershipRequest (+1 more)
 
 ### Community 125 - "org.springframework.security.access.prepost.PreAuthorize"
-Cohesion: 0.15
-Nodes (8): ProvisioningCommand, ProvisioningPreview, ProvisioningResponse, ProvisioningController, HashRequest, IdentityUserDirectoryResponse, IdentityPrincipalController, PrincipalResolveRequest
+Cohesion: 0.09
+Nodes (17): PartyService, IdempotencyConflictException, IdempotencyInProgressException, InvalidPartyException, PartyNotFoundException, StalePartyVersionException, PartyReferenceResponse, PartyResponse (+9 more)
 
 ### Community 126 - "6. Implementation tasks"
 Cohesion: 0.17
@@ -892,8 +915,8 @@ Cohesion: 0.17
 Nodes (12): name, import, password, url, username, default-schema, schemas, spring (+4 more)
 
 ### Community 128 - "app/page.tsx"
-Cohesion: 0.13
-Nodes (11): getIdentityPresentation(), Home(), instant, services, summaries, Icon(), getIdentityAccessSummary(), navigation (+3 more)
+Cohesion: 0.09
+Nodes (17): getIdentityPresentation(), Home(), instant, services, summaries, Icon(), IconName, IconProps (+9 more)
 
 ### Community 129 - "spring"
 Cohesion: 0.07
@@ -911,9 +934,9 @@ Nodes (10): 3. Existing endpoint inventory, Account, Audit, Branch, Corporate, I
 Cohesion: 0.11
 Nodes (18): Approved defaults and remaining technical proposals, Approved direction, Approved provisioning-tool baseline — first API and CLI slice implemented; lifecycle details OPEN, Components and trust boundaries, Current baseline, Dependencies and references, Private interface contract — initial provisioning slice implemented; lifecycle extension pending, Proposed operator flow (+10 more)
 
-### Community 133 - "NotificationRepository"
-Cohesion: 0.07
-Nodes (16): NotificationService, NotificationDeliveryPort, DeliveryResult, NotificationRepository, DeliveryDispatch, NotificationRequest, NotificationStatus, DELIVERED (+8 more)
+### Community 133 - "ProvisioningService"
+Cohesion: 0.06
+Nodes (10): ProvisioningRepository, Assignment, Operator, RoleVersion, StoredRequest, SubmissionResult, Target, ProvisioningService (+2 more)
 
 ### Community 135 - "reporting-service/src/main/resources/application.yml"
 Cohesion: 0.06
@@ -932,8 +955,8 @@ Cohesion: 0.15
 Nodes (11): name, image, ports, restart, volumes, services, postgres, volumes (+3 more)
 
 ### Community 139 - "org.springframework.boot.context.properties.ConfigurationProperties"
-Cohesion: 0.06
-Nodes (8): AccountSecurityProperties, IdentityClientProperties, AuditSecurityProperties, BranchSecurityProperties, IdentityDatabaseProperties, PartySecurityProperties, PaymentSecurityProperties, TransferSecurityProperties
+Cohesion: 0.07
+Nodes (9): AccountSecurityProperties, IdentityClientProperties, AuditSecurityProperties, AuditSecurityPropertiesTests, PartySecurityProperties, PaymentSecurityProperties, PaymentSecurityPropertiesTests, TransferSecurityProperties (+1 more)
 
 ### Community 140 - "Implementation Plan: Channels, Audit, Notification and Reporting"
 Cohesion: 0.12
@@ -943,9 +966,13 @@ Nodes (17): Applied Guidelines, Constitution Check, Deferred Decisions, Executio
 Cohesion: 0.05
 Nodes (38): api-docs, services, name, import, health, web, include, readiness (+30 more)
 
+### Community 142 - "summary"
+Cohesion: 0.06
+Nodes (32): changes, file, files_changed, metadata, generated, last_updated, source_tasks, summary (+24 more)
+
 ### Community 143 - "ProvisioningEndpointIntegrationTests.java"
-Cohesion: 0.08
-Nodes (5): AuditRepositoryIntegrationTests, LedgerEndpointIntegrationTests, NotificationRepositoryIntegrationTests, PaymentRepositoryIntegrationTests, TransferRepositoryIntegrationTests
+Cohesion: 0.06
+Nodes (6): AuditRepositoryIntegrationTests, LedgerEndpointIntegrationTests, NotificationRepositoryIntegrationTests, PaymentRepositoryIntegrationTests, RetailTransferRepository, TransferRepositoryIntegrationTests
 
 ### Community 144 - "environment"
 Cohesion: 0.07
@@ -955,9 +982,9 @@ Nodes (28): ACCOUNT_SERVICE_APP_PASSWORD, ACCOUNT_SERVICE_MIGRATOR_PASSWORD, AUD
 Cohesion: 0.40
 Nodes (4): Acceptance, API, Phase 6 - Provider-Neutral Interbank Transfer, Sandbox scope
 
-### Community 147 - "ADR-010: Phase 1 Technical Baseline"
-Cohesion: 0.33
-Nodes (6): ADR-010: Phase 1 Technical Baseline, Alternatives, Consequences, Context, Decision, Dependencies
+### Community 147 - "org.springframework.stereotype.Service"
+Cohesion: 0.05
+Nodes (21): PaymentReconciliationService, PaymentService, InterbankProvider, PaymentOutcomeResponse, ProviderSubmissionResponse, PaymentRepository, IdempotencyRecord, SubmissionDispatch (+13 more)
 
 ### Community 148 - "Banking Clone — Architecture Document"
 Cohesion: 0.67
@@ -983,9 +1010,9 @@ Nodes (5): Completeness, Constitution Alignment, Requirement ID Coverage, Requir
 Cohesion: 0.33
 Nodes (6): 8. Testing strategy, Centralized checks, Dependency and build checks, Docker/Kubernetes checks, Per-service checks, Security checks
 
-### Community 157 - "TransferStatus"
-Cohesion: 0.10
-Nodes (16): ExecutionAdapter, DeferredExecutionAdapter, TransferRecord, TransferStatus, ACCEPTED, APPROVED, EXECUTION_REQUESTED, FAILED (+8 more)
+### Community 157 - "NotificationStatus"
+Cohesion: 0.16
+Nodes (9): NotificationDeliveryPort, DeliveryResult, NotificationStatus, DELIVERED, FAILED, REQUESTED, UNRESOLVED, MockNotificationDeliveryAdapter (+1 more)
 
 ### Community 158 - "containers"
 Cohesion: 0.06
@@ -1003,12 +1030,8 @@ Nodes (4): 4. Required configuration, Central docs service, Per microservice, Se
 Cohesion: 0.09
 Nodes (23): files_changed, T001, T002, T003, T004, T005, T006, T007 (+15 more)
 
-### Community 162 - "ApprovalPolicyController"
-Cohesion: 0.15
-Nodes (9): ApprovalPolicyLevel, ApprovalPolicyResponse, ApprovalPolicyStatus, ACTIVE, DRAFT, INACTIVE, ApprovalPolicyController, ApprovalPolicyLevelRequest (+1 more)
-
 ### Community 163 - "ReportingRepository"
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (4): ReportingRepository, ReportingService, JdbcReportingRepository, ReportingServiceTests
 
 ### Community 164 - "T001"
@@ -1019,13 +1042,13 @@ Nodes (19): command, failed, failures, passed, skipped, command, failed, failure
 Cohesion: 0.09
 Nodes (22): item_id, tasks, metadata, generated, source_plan, target_tasks, missing_plan_items, orphan_tasks (+14 more)
 
-### Community 166 - "AccountServiceTests"
-Cohesion: 0.21
-Nodes (8): AccountNotFoundException, AccountEligibilityResponse, AccountResponse, AccountStatus, ACTIVE, BLOCKED, CLOSED, AccountServiceTests
+### Community 166 - "ApprovalPolicyService"
+Cohesion: 0.16
+Nodes (4): ApprovalPolicyLevelCommand, ApprovalPolicyRepository, JdbcApprovalPolicyRepository, PolicyBuilder
 
-### Community 167 - "ProvisioningRepository"
-Cohesion: 0.11
-Nodes (7): ProvisioningRepository, Assignment, Operator, RoleVersion, SubmissionResult, Target, JdbcProvisioningRepository
+### Community 167 - "ApprovalPolicyService"
+Cohesion: 0.15
+Nodes (5): ApprovalPolicyService, InvalidApprovalPolicyException, ApprovalPolicyLevel, ApprovalPolicyResponse, ApprovalPolicyController
 
 ### Community 168 - "validation"
 Cohesion: 0.18
@@ -1036,12 +1059,12 @@ Cohesion: 0.22
 Nodes (8): Centralized API Documentation Implementation Report, Documentation URLs, Implemented components, Modified modules, Remaining limitations, Rollback, Security considerations, Tests executed
 
 ### Community 170 - "Implementation Plan: Production Readiness"
-Cohesion: 0.07
-Nodes (26): Acceptance, Decisions Still Open, Phase 8 - Production Readiness, Scope, Status, Applied Guidelines, Constitution Check, Deferred Decisions (+18 more)
+Cohesion: 0.12
+Nodes (16): Applied Guidelines, Constitution Check, Deferred Decisions, Implementation Plan: Production Readiness, Implementation Steps, Project Structure, Requirement Mapping, Step 1: Release and CI gate (+8 more)
 
 ### Community 171 - "DeviceAuthorizationClient"
-Cohesion: 0.13
-Nodes (5): CliConfiguration, DeviceAuthorizationClient, DeviceCode, Sleeper, CliConfigurationTests
+Cohesion: 0.27
+Nodes (3): DeviceAuthorizationClient, DeviceCode, Sleeper
 
 ### Community 172 - "Phase 7 - Channels, Audit, Notification and Reporting"
 Cohesion: 0.17
@@ -1055,13 +1078,21 @@ Nodes (7): batch_id, blocked_tasks, completed_tasks, protocol_violation, warning
 Cohesion: 0.10
 Nodes (19): metadata, generated, source_spec, target_plan, missing_requirements, orphan_plan_items, items, requirements (+11 more)
 
+### Community 176 - ".requireRetailSubmit"
+Cohesion: 0.32
+Nodes (3): IdentityPrincipal, Grant, ChannelAuthorizationServiceTests
+
 ### Community 177 - "retail-transfer-authorization/checkpoints/plan-to-tasks.yaml"
 Cohesion: 0.07
 Nodes (27): item_id, tasks, metadata, generated, source_plan, target_tasks, missing_plan_items, orphan_tasks (+19 more)
 
-### Community 179 - "org.junit.jupiter.api.Test"
-Cohesion: 0.08
-Nodes (8): AuditArchitectureTests, OidcIdentityPrincipalClientTests, OidcPartyReferenceClientTests, IdentityPrincipalReferenceTests, IdentitySecurityConfigurationTests, CorrelationIdFilterTests, ServiceTemplateApplicationTests, CorrelationIdFilterTests
+### Community 178 - "RetailTransferServiceTests"
+Cohesion: 0.31
+Nodes (3): LedgerExecutionClient, LedgerOperationResponse, RetailTransferServiceTests
+
+### Community 179 - "AccountServiceTests"
+Cohesion: 0.24
+Nodes (5): AccountIdempotencyStore, Record, AccountResponse, CreateAccountRequest, AccountServiceTests
 
 ### Community 180 - "Service postgres"
 Cohesion: 0.14
@@ -1088,8 +1119,8 @@ Cohesion: 0.06
 Nodes (37): env, envFrom, image, imagePullPolicy, livenessProbe, name, ports, readinessProbe (+29 more)
 
 ### Community 188 - "validation"
-Cohesion: 0.12
-Nodes (16): command, failed, passed, command, failed, passed, skipped, command (+8 more)
+Cohesion: 0.29
+Nodes (7): command, failed, passed, validation, ledger_container, passed, workspace_verify
 
 ### Community 189 - "containers"
 Cohesion: 0.06
@@ -1111,17 +1142,17 @@ Nodes (5): command, failed, passed, skipped, notification_service
 Cohesion: 0.06
 Nodes (37): env, envFrom, image, imagePullPolicy, livenessProbe, name, ports, readinessProbe (+29 more)
 
-### Community 194 - "account-api.ts"
-Cohesion: 0.29
-Nodes (7): GET(), jsonResponse(), noStoreHeaders, accountEndpoint(), requestAccountList(), loadCustomerAccounts(), validateSecureUrl()
+### Community 194 - "3. Phased task plan"
+Cohesion: 0.13
+Nodes (13): 3. Phased task plan, Correlation filter characterization and decision, Dependency outline, Payment/Notification boundary analysis and implementation, Phase 0 — Characterize the boundaries, Phase 1 — Pilot in Party Service, Phase 2 — Apply the proven boundary to service-owned adapters, Phase 3 — Resolve cross-cutting candidates without premature extraction (+5 more)
 
 ### Community 196 - "containers"
 Cohesion: 0.06
 Nodes (37): env, envFrom, image, imagePullPolicy, livenessProbe, name, ports, readinessProbe (+29 more)
 
-### Community 197 - "AccountService"
-Cohesion: 0.14
-Nodes (8): AccountService, AccountOwnerNotEligibleException, DuplicateAccountException, IdempotencyConflictException, IdempotencyInProgressException, InvalidAccountException, InvalidIdempotencyKeyException, RetailSeedPayload
+### Community 197 - "OidcIdentityPrincipalClient"
+Cohesion: 0.20
+Nodes (6): IdentityPrincipalReference, IdentityPrincipalClient, OidcIdentityPrincipalClient, IdentityServiceUnavailableException, PrincipalResolveRequest, PartySeedResponse
 
 ### Community 198 - "containers"
 Cohesion: 0.06
@@ -1155,21 +1186,17 @@ Nodes (36): env, image, imagePullPolicy, livenessProbe, name, ports, readinessPr
 Cohesion: 0.06
 Nodes (36): env, image, imagePullPolicy, livenessProbe, name, ports, readinessProbe, securityContext (+28 more)
 
-### Community 207 - "OrganizationService"
-Cohesion: 0.11
-Nodes (9): OrganizationService, OrganizationRepository, OrganizationResponse, OrganizationStatus, ACTIVE, INACTIVE, JdbcOrganizationRepository, CreateOrganizationRequest (+1 more)
-
-### Community 208 - "OidcIdentityPrincipalClient"
-Cohesion: 0.26
-Nodes (5): IdentityPrincipalReference, IdentityPrincipalClient, OidcIdentityPrincipalClient, IdentityServiceUnavailableException, PrincipalResolveRequest
+### Community 207 - "CorporateExceptionHandler.java"
+Cohesion: 0.17
+Nodes (3): OrganizationService, OrganizationNotFoundException, OrganizationRepository
 
 ### Community 209 - "data"
 Cohesion: 0.09
 Nodes (22): apiVersion, data, ACCOUNT_OPENAPI_URL, AUDIT_OPENAPI_URL, BRANCH_OPENAPI_URL, CORPORATE_APPROVAL_BASE_URL, CORPORATE_OPENAPI_URL, IDENTITY_OPENAPI_URL (+14 more)
 
-### Community 210 - "com.banking.platform.transfer.domain.TransferRecord"
-Cohesion: 0.12
-Nodes (6): ApprovalEnforcedTransferService, TransferRepository, IdempotencyRecord, SubmitTransferRequest, TransferController, ApprovalEnforcedTransferServiceTests
+### Community 210 - "ApprovalEnforcedTransferServiceTests"
+Cohesion: 0.22
+Nodes (4): ExecutionAdapter, DeferredExecutionAdapter, TransferRecord, ApprovalEnforcedTransferServiceTests
 
 ### Community 211 - "environment"
 Cohesion: 0.22
@@ -1183,10 +1210,6 @@ Nodes (9): postgres, command, depends_on, image, ports, restart, volumes, condit
 Cohesion: 0.09
 Nodes (22): item_id, metadata, generated, source_spec, target_plan, missing_requirements, orphan_plan_items, items (+14 more)
 
-### Community 214 - "RetailSeedService"
-Cohesion: 0.06
-Nodes (17): AccountSeedClient, AccountSeedResult, KeycloakAdminClient, KeycloakSeedUser, PartySeedClient, PartySeedResult, RetailSeedStore, RetailSeedRun (+9 more)
-
 ### Community 215 - "healthcheck"
 Cohesion: 0.53
 Nodes (6): interval, retries, test, timeout, healthcheck, healthcheck
@@ -1196,8 +1219,8 @@ Cohesion: 0.29
 Nodes (7): command, failed, failures, passed, skipped, test_results, CORPORATE-CANONICAL-IDENTITY
 
 ### Community 217 - "identity-response.mjs"
-Cohesion: 0.16
-Nodes (10): IdentityAccessSummary, IdentityLookup, requestIdentityPrincipal(), identityEndpoint(), loadCurrentPrincipal(), isGrant(), isRecord(), parseIdentityPrincipal() (+2 more)
+Cohesion: 0.18
+Nodes (9): IdentityAccessSummary, IdentityLookup, requestIdentityPrincipal(), identityEndpoint(), loadCurrentPrincipal(), isGrant(), isRecord(), parseIdentityPrincipal() (+1 more)
 
 ### Community 218 - "TransferExceptions"
 Cohesion: 0.18
@@ -1211,9 +1234,9 @@ Nodes (6): account, identity, security, allow-http, base-url, allow-http
 Cohesion: 0.50
 Nodes (3): apiVersion, kind, resources
 
-### Community 221 - "dependencies"
-Cohesion: 0.15
-Nodes (9): nextConfig, dependencies, next@16.4.6, next-auth@^5.0.0-beta.32, react-dom@19.3.0, metadata, next, next-auth (+1 more)
+### Community 221 - "ReportingAuthorizationService"
+Cohesion: 0.18
+Nodes (6): ReportingAuthorizationService, ExportJob, ExportRequest, ReportRequest, ReportResponse, ReportingAuthorizationServiceTests
 
 ### Community 222 - "production-readiness/checkpoints/batch-report.yaml"
 Cohesion: 0.25
@@ -1260,8 +1283,8 @@ Cohesion: 0.14
 Nodes (14): account-service, api-docs-service, audit-service, branch-service, corporate-service, identity-service, ledger-service, notification-service (+6 more)
 
 ### Community 235 - "production-readiness/checkpoints/tasks-to-impl.yaml"
-Cohesion: 0.14
-Nodes (12): Not verified or blocked, Phase 8 Smoke Test Verdict, Release decision, Verified, blocked_reasons, T023, blocked_tasks, completed_tasks (+4 more)
+Cohesion: 0.18
+Nodes (9): Not verified or blocked, Phase 8 Smoke Test Verdict, Release decision, Verified, blocked_reasons, T023, blocked_tasks, completed_tasks (+1 more)
 
 ### Community 236 - "module_counts"
 Cohesion: 0.14
@@ -1270,6 +1293,10 @@ Nodes (14): module_counts, account-service, api-docs-service, audit-service, bra
 ### Community 237 - "Identity Provisioner PostgreSQL Role Remediation Plan"
 Cohesion: 0.13
 Nodes (12): 10-create-service-roles.sh script, 10. Risks and safeguards, 1. Confirmed problem statement, 2. Root cause and contributing factors, 3. Remediation options, 4. Safest remediation for the existing PostgreSQL volume, 5. Exact execution sequence, 6. Validation SQL (+4 more)
+
+### Community 238 - "DR_DEPENDENCY_SMOKE_TEST_PLAN.md"
+Cohesion: 0.05
+Nodes (37): Alert Response Runbook, First response, Owner inputs required, Resolution and handoff, Response and recovery, Triage, Backup and Restore Rehearsal, Before the rehearsal (+29 more)
 
 ### Community 239 - "branch"
 Cohesion: 0.50
@@ -1295,9 +1322,9 @@ Nodes (3): branch, security, allow-http
 Cohesion: 0.50
 Nodes (3): corporate, security, allow-http
 
-### Community 245 - "uuid"
-Cohesion: 0.05
-Nodes (3): PrivateIdentityPrincipalResponse, BalanceResponse, SubmitPaymentRequest
+### Community 245 - "org.springframework.http.ResponseEntity"
+Cohesion: 0.04
+Nodes (26): AccountExceptionHandler, BranchNotFoundException, InvalidPageRequestException, BranchExceptionHandler, ApprovalPolicyConflictException, ApprovalPolicyNotFoundException, ApprovalRequestConflictException, ApprovalRequestNotFoundException (+18 more)
 
 ### Community 246 - "corporate"
 Cohesion: 0.50
@@ -1315,17 +1342,13 @@ Nodes (3): identity, security, allow-http
 Cohesion: 0.13
 Nodes (15): 1. Tóm tắt nhanh, 2. Bản đồ thành phần, 3. Service nào chịu trách nhiệm gì?, 4. Đăng nhập, danh tính và quyền: ba khái niệm khác nhau, 5. Dữ liệu nằm ở đâu?, 6.1 Retail Seed local — ví dụ cụ thể về nhiều service phối hợp, 6.2 Đọc account của khách hàng, 6.3 Chuyển tiền nội bộ retail (+7 more)
 
-### Community 251 - "ReportingAuthorizationService"
-Cohesion: 0.22
-Nodes (6): ReportingAuthorizationService, ExportJob, ExportRequest, ReportResponse, ReportingController, ReportingAuthorizationServiceTests
-
 ### Community 252 - "party"
 Cohesion: 0.50
 Nodes (3): party, security, allow-http
 
 ### Community 253 - "org.springframework.web.client.RestTemplate"
-Cohesion: 0.16
-Nodes (3): HttpAccountEligibilityClient, HttpLedgerExecutionClient, LedgerJournalResponse
+Cohesion: 0.10
+Nodes (13): Add a microservice, API Documentation, Authenticate in Swagger UI, Kubernetes local, Local development, Troubleshooting, ApiDocsProperties, OpenApiProxyController (+5 more)
 
 ### Community 254 - "party"
 Cohesion: 0.50
@@ -1343,49 +1366,45 @@ Nodes (3): payment, security, allow-http
 Cohesion: 0.50
 Nodes (3): reporting, security, allow-http
 
-### Community 258 - "Implementation Plan: Retail Internal Transfer Authorization and Eligibility"
-Cohesion: 0.11
-Nodes (19): Applied Guidelines, Complexity Tracking, Constitution Check, Implementation Plan: Retail Internal Transfer Authorization and Eligibility, Implementation Steps, Project Structure, Requirement Mapping, Step 1: Cross-cutting normalized requirements (+11 more)
+### Community 258 - "Phase 8 - Production Readiness"
+Cohesion: 0.17
+Nodes (10): Acceptance, Decisions Still Open, Phase 8 - Production Readiness, Scope, Status, Feature Specification: Production Readiness, Functional Requirements, NEEDS CLARIFICATION (+2 more)
 
 ### Community 259 - "reporting"
 Cohesion: 0.50
 Nodes (3): reporting, security, allow-http
 
 ### Community 260 - "transfer"
-Cohesion: 0.50
-Nodes (3): allow-http, transfer, security
+Cohesion: 0.33
+Nodes (5): base-url, allow-http, transfer, identity, security
 
 ### Community 261 - "transfer"
 Cohesion: 0.50
 Nodes (3): allow-http, transfer, security
 
-### Community 262 - ".create"
-Cohesion: 0.08
-Nodes (17): Transport-record audit decision, CreateBranchRequest, PartyReferenceResponse, PartyResponse, PartyStatus, ACTIVE, INACTIVE, PartyType (+9 more)
+### Community 262 - "org.springframework.stereotype.Component"
+Cohesion: 0.24
+Nodes (4): CorrelationIdFilter, CorrelationIdFilter, CorrelationIdFilter, CorrelationIdFilter
 
-### Community 263 - "icon.tsx"
-Cohesion: 0.32
-Nodes (6): react@19.3.0, IconName, IconProps, icons, NavigationItem, react
+### Community 263 - "PaymentSubmissionClient.java"
+Cohesion: 0.36
+Nodes (3): PaymentSubmissionResponse, PaymentSubmissionClient, SubmitPaymentRequest
 
-### Community 264 - "JdbcBranchRepository.java"
-Cohesion: 0.06
-Nodes (18): AuditAuthorizationService, AuditRecord, AuditRecordRequest, AuditController, BranchAuthorizationService, BranchService, BranchNotFoundException, DuplicateBranchCodeException (+10 more)
-
-### Community 265 - "AuditSecurityPropertiesTests.java"
-Cohesion: 0.19
-Nodes (3): AuditSecurityPropertiesTests, PaymentSecurityPropertiesTests, TransferSecurityPropertiesTests
+### Community 264 - "BranchService.java"
+Cohesion: 0.10
+Nodes (7): BranchAuthorizationService, BranchService, DuplicateBranchCodeException, InvalidBranchException, BranchRepository, JdbcBranchRepository, BranchController
 
 ### Community 268 - "Core Banking design system"
 Cohesion: 0.22
 Nodes (9): Color system, Components, Core Banking design system, Design intent, Responsive and accessibility, Safety boundary, Spacing and surfaces, Typography and numbers (+1 more)
 
-### Community 269 - "identity-directory-response.mjs"
-Cohesion: 0.16
+### Community 269 - "ref_node_assert"
+Cohesion: 0.17
 Nodes (13): IdentityDirectoryLookup, requestIdentityDirectory(), identityDirectoryEndpoint(), IdentityDirectoryQuery, loadIdentityDirectory(), assignmentStatuses, identityStatuses, isAssignment() (+5 more)
 
-### Community 274 - "IdentityMappingRepository"
-Cohesion: 0.08
-Nodes (18): IdentityPrincipalReference, IdentityPrincipalService, IdentityUserDirectoryService, IdentityMappingRepository, IdentityUserDirectoryRepository, IdentityMapping, IdentityPrincipalResponse, IdentityRoleAssignmentSummary (+10 more)
+### Community 271 - ".replaysTheOriginalResponseAndRejectsAConflictingPayload"
+Cohesion: 0.17
+Nodes (8): IdentityGrant, IdentityPrincipal, PartyReference, PartyReferenceClient, PartyServiceUnavailableException, RetailSeedAccountRequest, AccountEndpointIntegrationTests, AccountStateResponse
 
 ### Community 275 - "PRIVATE-IDENTITY-CONTRACT"
 Cohesion: 0.22
@@ -1395,9 +1414,9 @@ Nodes (9): evidence_mapping, PRIVATE-IDENTITY-CONTRACT, PRIVATE-PARTY-CONTRACT, 
 Cohesion: 0.22
 Nodes (9): files_changed, PRIVATE-IDENTITY-CONTRACT, PRIVATE-PARTY-CONTRACT, change_type, description, file, change_type, description (+1 more)
 
-### Community 281 - "ADR-014: Role, Permission and Identity Grant Framework"
-Cohesion: 0.22
-Nodes (9): ADR-014: Role, Permission and Identity Grant Framework, Consequences, Context, Corporate approval boundary, Decisions, Implementation boundary, Implemented logical model, Not decided by this ADR (+1 more)
+### Community 281 - "Corporate Service"
+Cohesion: 0.20
+Nodes (8): 1.2 Layer and dependency observations, Authorization, Build and tests, Corporate Service, Database, Party owner API, Scope, ApproverEligibilityClient
 
 ### Community 282 - "Phase 8 Release Checklist"
 Cohesion: 0.29
@@ -1415,13 +1434,9 @@ Nodes (7): artifact, used_for, artifact, used_for, upstream_artifacts_consumed, 
 Cohesion: 0.33
 Nodes (6): command, failed, failures, passed, skipped, PRIVATE-IDENTITY-CONTRACT
 
-### Community 287 - "org.springframework.http.ResponseEntity"
-Cohesion: 0.04
-Nodes (27): AccountExceptionHandler, BranchExceptionHandler, ApprovalPolicyNotFoundException, ApprovalRequestConflictException, ApprovalRequestNotFoundException, ApprovalRequestValidationException, IneligibleApproverException, MakerCheckerException (+19 more)
-
 ### Community 288 - "CURRENT_SYSTEM_GUIDE.vi.md"
-Cohesion: 0.08
-Nodes (19): ADR-013: Identity-Authoritative User Authorization, Consequences, Context, Decisions, Initial scope, Core Banking frontend, Run locally, Validate (+11 more)
+Cohesion: 0.07
+Nodes (28): ADR-014: Role, Permission and Identity Grant Framework, Consequences, Context, Corporate approval boundary, Decisions, Implementation boundary, Implemented logical model, Not decided by this ADR (+20 more)
 
 ### Community 289 - "PRIVATE-PARTY-CONTRACT"
 Cohesion: 0.33
@@ -1435,93 +1450,81 @@ Nodes (6): traceability, files, plan_item, requirement, status, task
 Cohesion: 0.33
 Nodes (6): authorization-grant-type, client-id, client-secret, provider, scope, identity-service
 
-### Community 294 - "Service Recovery Runbook"
-Cohesion: 0.33
-Nodes (6): Diagnose, Environment-specific details to approve, Recover, Safety checks, Service Recovery Runbook, Verify and hand off
-
-### Community 295 - "AccountEndpointIntegrationTests"
-Cohesion: 0.29
-Nodes (5): IdentityGrant, IdentityPrincipal, AccountEndpointIntegrationTests, AccountStateResponse, IdentityPrincipal
-
-### Community 296 - "Outbox Backlog, Retry, and Replay Runbook"
-Cohesion: 0.33
-Nodes (6): Assess a backlog, Controlled replay, Implementation prerequisites, Outbox Backlog, Retry, and Replay Runbook, Restore normal delivery, Scope and guardrails
+### Community 294 - "ProvisionerSecurityConfiguration"
+Cohesion: 0.13
+Nodes (4): ProvisionerSecurityConfiguration, ProvisionerSecurityProperties, IdentitySecurityConfiguration, IdentitySecurityProperties
 
 ### Community 297 - "T007"
 Cohesion: 0.33
 Nodes (6): command, failed, failures, passed, skipped, T007
 
-### Community 299 - "Backup and Restore Rehearsal"
-Cohesion: 0.40
-Nodes (5): Backup and Restore Rehearsal, Before the rehearsal, Complete and clean up, Rehearse restore, Service-specific cautions
+### Community 298 - "frontend-retail-transfer-ui/batch-report.yaml"
+Cohesion: 0.12
+Nodes (16): batch_id, blocked_tasks, reason, required_task_ids, task_id, completed_tasks, endpoint_probes, method (+8 more)
+
+### Community 299 - "OidcAccountSeedClient"
+Cohesion: 0.31
+Nodes (3): OidcAccountSeedClient, AccountSeedRequest, OidcAccountSeedClientTests
 
 ### Community 300 - "PartyType"
 Cohesion: 0.50
 Nodes (3): PartyType, INDIVIDUAL, ORGANIZATION
 
+### Community 302 - "OrganizationAuthorizationService"
+Cohesion: 0.06
+Nodes (21): AccountAuthorizationService, AuditAuthorizationService, AuditRecord, AuditRecordRequest, AuditController, ApprovalWorkflowService, OrganizationAuthorizationService, ApprovalRepository (+13 more)
+
 ### Community 305 - "org.springframework.context.annotation.Bean"
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (8): AccountSecurityConfiguration, AuditSecurityConfiguration, BranchSecurityConfiguration, CorporateSecurityConfiguration, PartySecurityConfiguration, PaymentSecurityConfiguration, ReportingSecurityConfiguration, TransferSecurityConfiguration
 
 ### Community 308 - "identity-directory-response.d.mts"
 Cohesion: 0.50
 Nodes (3): IdentityDirectory, IdentityDirectoryAssignment, IdentityDirectoryUser
 
-### Community 313 - "ApprovalPolicyService"
-Cohesion: 0.14
-Nodes (5): ApprovalPolicyLevelCommand, ApprovalPolicyService, ApprovalPolicyConflictException, InvalidApprovalPolicyException, ApprovalPolicyRepository
+### Community 313 - "TransferStatus"
+Cohesion: 0.07
+Nodes (30): Implementation Steps, Step 1: [Cross-cutting] Normalize requirements and runtime gates, Step 2: [Cross-cutting] Define typed server-side transfer API boundary, Step 3: [G1] Add same-origin Next.js transfer routes, Step 4: [G2] Build transfer page and review flow, Step 5: [G2] Implement confirmation and immutable submit guard, Step 6: [G2] Render backend-confirmed result states, Step 7: [G1] Add reconcile and read polling controls (+22 more)
+
+### Community 314 - "CorporateApprovalClient"
+Cohesion: 0.27
+Nodes (3): CorporateApprovalClient, CreateApprovalRequest, CorporateApprovalClientTests
 
 ### Community 315 - "logging"
 Cohesion: 0.33
 Nodes (6): console, com.banking.platform.identityprovisioner.config, logging, level, structured, format
 
-### Community 316 - ".replaysTheOriginalResponseAndRejectsAConflictingPayload"
-Cohesion: 0.21
-Nodes (6): AccountIdempotencyStore, Record, PartyReference, PartyReferenceClient, PartyServiceUnavailableException, CreateAccountRequest
-
-### Community 318 - "ApprovalWorkflowService.java"
-Cohesion: 0.15
-Nodes (5): ApprovalWorkflowService, ApprovalRepository, ApprovalDecision, APPROVE, REJECT
+### Community 316 - "evidence_mapping"
+Cohesion: 0.12
+Nodes (17): evidence_mapping, T003, T005, T016, T019, evidence, output, upstream (+9 more)
 
 ### Community 319 - "Page patterns"
 Cohesion: 0.17
 Nodes (12): Accounts and transactions, Audit and reporting, Banking workspace shell, Core Banking UI guidelines, Corporate approval, Frontend/API boundary, Interaction and states, Overview (+4 more)
 
-### Community 320 - "Alert Response Runbook"
-Cohesion: 0.33
-Nodes (6): Alert Response Runbook, First response, Owner inputs required, Resolution and handoff, Response and recovery, Triage
-
-### Community 321 - "02 — Codebase Clean-Layer Architecture Roadmap"
-Cohesion: 0.11
-Nodes (17): 02 — Codebase Clean-Layer Architecture Roadmap, 1.1 Repository shape and technology, 1.2 Layer and dependency observations, 1.3 Cross-cutting behavior that must not be flattened, 1.4 Current package map and proposed direction, 1. Current-state audit, 2. Refactoring rules and scope boundaries, 4. Per-service class disposition (+9 more)
-
-### Community 322 - "Disaster Recovery and Dependency-Failure Smoke Test Plan"
-Cohesion: 0.50
-Nodes (4): Disaster Recovery and Dependency-Failure Smoke Test Plan, Exit criteria, Scenarios, Test controls
+### Community 320 - ".findReplay"
+Cohesion: 0.28
+Nodes (3): RetailIdempotencyRecord, AccountEligibilityClient, AccountEligibilityResponse
 
 ### Community 323 - "retail-seed"
 Cohesion: 0.13
 Nodes (15): retail-seed, account-client-id, account-client-secret, account-service-url, enabled, issuer-uri, keycloak-admin-client-id, keycloak-admin-client-secret (+7 more)
 
-### Community 324 - "Independent Service Rollback Rehearsal"
-Cohesion: 0.50
-Nodes (4): Evidence and cleanup, Independent Service Rollback Rehearsal, Preconditions, Rehearse
+### Community 324 - "JdbcRetailSeedStore"
+Cohesion: 0.20
+Nodes (4): RetailSeedRun, RetailSeedStateConflictException, JdbcRetailSeedStore, IdentityMapping
 
-### Community 325 - "Core Banking frontend implementation standards"
-Cohesion: 0.29
-Nodes (7): Accessibility and visual consistency, Core Banking frontend implementation standards, Financial UI types, Forms and transaction safety, Rendering and data, Suggested structure, Verification
-
-### Community 326 - "Phase 8 Security, Recovery, and Rollback Evidence"
-Cohesion: 0.50
-Nodes (4): Additional local evidence, Phase 8 Security, Recovery, and Rollback Evidence, Recovery and rollback, Security
-
-### Community 327 - "Core Banking product flows"
+### Community 326 - "PartyType"
 Cohesion: 0.25
-Nodes (7): 1. Customer transfer, 2. Corporate maker-checker, 3. Teller operation, 4. Account and activity review, 5. Audit and reports, Core Banking product flows, Status vocabulary
+Nodes (4): IndividualProfileResponse, PartyType, INDIVIDUAL, ORGANIZATION
+
+### Community 327 - "Core Banking frontend implementation standards"
+Cohesion: 0.08
+Nodes (21): Accessibility and visual consistency, Core Banking frontend implementation standards, Financial UI types, Forms and transaction safety, Rendering and data, Suggested structure, Verification, 1. Customer transfer (+13 more)
 
 ### Community 329 - "account-api.test.mjs"
-Cohesion: 0.19
-Nodes (10): AccountListClient(), AccountListClientProps, AccountListResult, accountMessage(), statusLabel(), accountStatuses, isRecord(), parseAccountList() (+2 more)
+Cohesion: 0.12
+Nodes (18): AccountListClient(), AccountListClientProps, AccountListResult, accountMessage(), statusLabel(), AccountsPage(), GET(), jsonResponse() (+10 more)
 
 ### Community 336 - "T001"
 Cohesion: 0.50
@@ -1531,9 +1534,9 @@ Nodes (4): T001, evidence, output, upstream
 Cohesion: 0.50
 Nodes (4): T002, evidence, output, upstream
 
-### Community 340 - "Core Banking frontend"
-Cohesion: 0.29
-Nodes (7): Banking safety and UX, Core Banking frontend, Product context, Product surfaces, Required preflight, Technical guidance, Visual direction
+### Community 340 - "com.banking.platform.party.domain.PartyResponse"
+Cohesion: 0.16
+Nodes (3): PartyRepository, UpdatePartyCommand, JdbcPartyRepository
 
 ### Community 341 - "T005"
 Cohesion: 0.50
@@ -1551,13 +1554,13 @@ Nodes (6): Completeness, Constitution Alignment, Open Design Items for Planning,
 Cohesion: 0.50
 Nodes (4): T006, evidence, output, upstream
 
-### Community 346 - "ApprovalDecisionController"
-Cohesion: 0.13
-Nodes (10): ApprovalDecisionResponse, ApprovalHistoryResponse, ApprovalRequestResponse, ApprovalRequestStatus, APPROVED, PENDING, REJECTED, ApprovalDecisionController (+2 more)
+### Community 346 - "org.springframework.web.client.RestClient"
+Cohesion: 0.16
+Nodes (4): IdentityPrincipalClient, OidcPartyReferenceClient, OidcPartyReferenceClient, PartyReferenceClient
 
-### Community 347 - "Authorization Data Dictionary"
-Cohesion: 0.29
-Nodes (7): Authorization Data Dictionary, Corporate authorization boundary, Grant resolution and provenance, Identity schema, Migration and initialization, Permission status inventory, Seeded Role Versions and matrix
+### Community 348 - "Implementation Plan: Retail Transfer User Interface"
+Cohesion: 0.09
+Nodes (20): Applied Guidelines, Complexity Tracking, Constitution Check, Implementation Plan: Retail Transfer User Interface, Phase 1 - Setup and contract prerequisites, Phase 2 - Foundational server API proxy, Phase 3 - User Story 1: Submit a retail internal transfer, Phase 4 - User Story 2: Resolve processing outcome (+12 more)
 
 ### Community 349 - "T001"
 Cohesion: 0.50
@@ -1571,15 +1574,11 @@ Nodes (10): batch_id, blocked_tasks, completed_tasks, errors, protocol_violation
 Cohesion: 0.22
 Nodes (8): web, include, management, endpoint, endpoints, server, port, exposure
 
-### Community 352 - "Local Retail seed"
-Cohesion: 0.33
-Nodes (6): Approve and apply the role request, Build the CLI, Complete the seed, Local Retail seed, Prepare the seed, Start prerequisites
-
 ### Community 353 - "T002"
 Cohesion: 0.50
 Nodes (4): T002, change_type, description, file
 
-### Community 354 - "RetailSeedClientConfiguration.java"
+### Community 354 - "org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager"
 Cohesion: 0.17
 Nodes (3): AccountPartyClientConfiguration, CorporatePartyClientConfiguration, RetailSeedClientConfiguration
 
@@ -1587,9 +1586,9 @@ Nodes (3): AccountPartyClientConfiguration, CorporatePartyClientConfiguration, R
 Cohesion: 0.40
 Nodes (4): provisioner, server, port, shutdown
 
-### Community 357 - "Identity Provisioner"
-Cohesion: 0.33
-Nodes (6): Configuration and local run, Current supported slice, Database security and migrations, Existing realm setup (no reset), Identity Provisioner, Private API
+### Community 356 - "IdentityMappingRepository"
+Cohesion: 0.17
+Nodes (6): IdentityPrincipalReference, IdentityPrincipalService, IdentityMappingRepository, IdentityMapping, PrincipalResolveRequest, IdentityPrincipalServiceTests
 
 ### Community 358 - "T006"
 Cohesion: 0.50
@@ -1627,37 +1626,45 @@ Nodes (5): authorization-grant-type, client-id, client-secret, provider, party-s
 Cohesion: 0.50
 Nodes (4): T010, change_type, description, file
 
-### Community 370 - "Phase 7"
-Cohesion: 0.33
-Nodes (6): Acceptance, Current evidence, Dependencies, Objective, Phase 7, Scope
+### Community 370 - "ADR-013: Identity-Authoritative User Authorization"
+Cohesion: 0.40
+Nodes (5): ADR-013: Identity-Authoritative User Authorization, Consequences, Context, Decisions, Initial scope
 
-### Community 372 - "Identity Service"
-Cohesion: 0.33
-Nodes (6): Build and tests, Configuration, Container image, Current scope, Database ownership, Identity Service
+### Community 371 - ".listForParty"
+Cohesion: 0.16
+Nodes (7): AccountEligibilityResponse, AccountListResponse, AccountStatus, ACTIVE, BLOCKED, CLOSED, AccountSummaryResponse
+
+### Community 372 - "ledger_replay"
+Cohesion: 0.40
+Nodes (5): command, failed, passed, skipped, ledger_replay
 
 ### Community 374 - "account-service"
 Cohesion: 0.33
 Nodes (6): command, failed, failures, passed, skipped, account-service
 
-### Community 376 - "Research — Retail Internal Transfer Authorization"
-Cohesion: 0.33
-Nodes (5): Missing feature-spec evidence, Open decisions requiring owner approval, Research — Retail Internal Transfer Authorization, Resolved constraints, Resolved implementation assumptions
-
-### Community 379 - "Task Breakdown"
+### Community 376 - "ApprovalPolicyStatus"
 Cohesion: 0.40
-Nodes (5): Phase 1 — Setup and contracts, Phase 2 — Account eligibility slice, Phase 3 — Ledger sufficiency and reconciliation, Phase 4 — Transfer preflight and reconciliation, Task Breakdown
+Nodes (4): ApprovalPolicyStatus, ACTIVE, DRAFT, INACTIVE
 
-### Community 380 - "JournalRequest"
-Cohesion: 0.20
-Nodes (9): EntrySide, CREDIT, DEBIT, JournalEntryRequest, JournalEntryResponse, JournalRequest, JournalResponse, ReversalRequest (+1 more)
+### Community 377 - "Transfer Service"
+Cohesion: 0.40
+Nodes (4): Run, Scope, Transfer Service, Verification
 
-### Community 382 - "CorporateApprovalClient"
-Cohesion: 0.15
-Nodes (5): PaymentSubmissionResponse, CorporateApprovalClient, CreateApprovalRequest, PaymentSubmissionClient, SubmitPaymentRequest
+### Community 378 - "summary"
+Cohesion: 0.14
+Nodes (13): metadata, generated, source_plan, target_tasks, plan_items, item_id, tasks, summary (+5 more)
 
-### Community 383 - "JdbcApprovalRepository"
-Cohesion: 0.20
-Nodes (7): JdbcApprovalRepository, IdempotencyRow, PolicyLevelRow, PolicyRow, RequestLockRow, RequestRow, StepRow
+### Community 379 - "Implementation Plan: Retail Internal Transfer Authorization and Eligibility"
+Cohesion: 0.09
+Nodes (22): Applied Guidelines, Complexity Tracking, Constitution Check, Implementation Plan: Retail Internal Transfer Authorization and Eligibility, Implementation Steps, Phase 1 — Setup and contracts, Phase 2 — Account eligibility slice, Phase 3 — Ledger sufficiency and reconciliation (+14 more)
+
+### Community 381 - "files_changed"
+Cohesion: 0.14
+Nodes (14): files_changed, T001, T002, T017, T022, change_type, description, file (+6 more)
+
+### Community 383 - "02 — Codebase Clean-Layer Architecture Roadmap"
+Cohesion: 0.22
+Nodes (9): 02 — Codebase Clean-Layer Architecture Roadmap, 1.1 Repository shape and technology, 1.3 Cross-cutting behavior that must not be flattened, 1.4 Current package map and proposed direction, 1. Current-state audit, 2. Refactoring rules and scope boundaries, 4. Per-service class disposition, 5. Definition of done (+1 more)
 
 ### Community 384 - "account-service"
 Cohesion: 0.15
@@ -1667,10 +1674,6 @@ Nodes (13): command, failed, failures, passed, skipped, test_results, ledger-ser
 Cohesion: 0.50
 Nodes (4): T010, change_type, description, file
 
-### Community 386 - "Phases 3-6"
-Cohesion: 0.40
-Nodes (5): Phase 3, Phase 4, Phase 5, Phase 6, Phases 3-6
-
 ### Community 387 - "T019"
 Cohesion: 0.50
 Nodes (4): T019, change_type, description, file
@@ -1679,37 +1682,77 @@ Nodes (4): T019, change_type, description, file
 Cohesion: 0.15
 Nodes (13): evidence_mapping, T011, T016, T018, evidence, output, upstream, evidence (+5 more)
 
+### Community 390 - "Identity Provisioner CLI"
+Cohesion: 0.40
+Nodes (4): Build and configuration, Commands, Identity Provisioner CLI, Limitations
+
 ### Community 392 - "files_changed"
 Cohesion: 0.15
 Nodes (13): files_changed, T002, T003, T024, change_type, description, file, change_type (+5 more)
 
-### Community 394 - "PaymentRepository"
-Cohesion: 0.05
-Nodes (21): PaymentReconciliationService, PaymentService, InterbankProvider, PaymentOutcomeResponse, ProviderSubmissionResponse, PaymentRepository, IdempotencyRecord, SubmissionDispatch (+13 more)
+### Community 394 - "Identity Provisioner"
+Cohesion: 0.33
+Nodes (6): Configuration and local run, Current supported slice, Database security and migrations, Existing realm setup (no reset), Identity Provisioner, Private API
 
-### Community 395 - "PartyService"
-Cohesion: 0.09
-Nodes (8): CreatePartyCommand, IndividualProfile, PartyService, IdempotencyConflictException, IdempotencyInProgressException, PartyIdempotencyStore, PartyRepository, IndividualProfileResponse
+### Community 396 - "local_kustomize"
+Cohesion: 0.50
+Nodes (4): command, failed, passed, local_kustomize
 
-### Community 402 - "MembershipController"
-Cohesion: 0.24
-Nodes (5): MandateResponse, MembershipResponse, CreateMandateRequest, CreateMembershipRequest, MembershipController
+### Community 398 - "ADR-002: Retail + Corporate Banking"
+Cohesion: 0.33
+Nodes (6): ADR-002: Retail + Corporate Banking, Alternatives, Consequences, Context, Decision, Dependencies
 
-### Community 405 - "PartyReferenceResponse"
+### Community 399 - "ADR-010: Phase 1 Technical Baseline"
+Cohesion: 0.33
+Nodes (6): ADR-010: Phase 1 Technical Baseline, Alternatives, Consequences, Context, Decision, Dependencies
+
+### Community 400 - "summary"
+Cohesion: 0.18
+Nodes (10): metadata, generated, source, requirements, plan_items, requirement_id, summary, covered_requirements (+2 more)
+
+### Community 401 - "Branch Service"
+Cohesion: 0.33
+Nodes (5): Authorization claim boundary, Branch Service, Build and tests, Configuration and database, Endpoints
+
+### Community 402 - "org.springframework.security.access.prepost.PreAuthorize"
+Cohesion: 0.12
+Nodes (8): ProvisioningCommand, ProvisioningPreview, ProvisioningResponse, ProvisioningController, HashRequest, RetailSeedController, IdentityUserDirectoryResponse, IdentityPrincipalController
+
+### Community 403 - "JdbcApprovalRepository"
 Cohesion: 0.21
-Nodes (3): PartyReferenceResponse, PartyReferenceClient, PartySeedResponse
+Nodes (7): JdbcApprovalRepository, IdempotencyRow, PolicyLevelRow, PolicyRow, RequestLockRow, RequestRow, StepRow
 
-### Community 413 - "org.springframework.jdbc.core.JdbcTemplate"
-Cohesion: 0.10
-Nodes (5): JdbcApproverEligibilityClient, PartyIdempotencyRecord, UpdatePartyCommand, JdbcPartyIdempotencyStore, JdbcPartyRepository
+### Community 404 - "metadata"
+Cohesion: 0.67
+Nodes (3): metadata, generated, source_plan
+
+### Community 405 - "transfer-api-core.d.mts"
+Cohesion: 0.40
+Nodes (4): RetailTransferCommand, RetailTransferRecord, RetailTransferStatus, TransferApiResult
+
+### Community 406 - "ScopeType"
+Cohesion: 0.13
+Nodes (12): IdentityPrincipalResponse, IdentityRoleAssignmentSummary, IdentityStatus, ACTIVE, DISABLED, IdentityUserDirectoryEntry, ScopedGrant, ScopeType (+4 more)
+
+### Community 408 - "org.slf4j.Logger"
+Cohesion: 0.19
+Nodes (4): OidcPartySeedClient, PartySeedRequest, NotificationDeliveryDispatcher, PaymentSubmissionDispatcher
+
+### Community 409 - "upstream_artifacts_consumed"
+Cohesion: 0.20
+Nodes (10): artifact, used_for, artifact, used_for, artifact, used_for, upstream_artifacts_consumed, T001 (+2 more)
+
+### Community 410 - "Party Service"
+Cohesion: 0.33
+Nodes (5): Build and test, Configuration, Database, Party Service, Scope
 
 ### Community 415 - "traceability"
 Cohesion: 0.33
 Nodes (6): traceability, files, plan_item, requirement, status, task
 
-### Community 416 - "3. Phased task plan"
-Cohesion: 0.20
-Nodes (10): 3. Phased task plan, Correlation filter characterization and decision, Dependency outline, Payment/Notification boundary analysis and implementation, Phase 0 — Characterize the boundaries, Phase 1 — Pilot in Party Service, Phase 2 — Apply the proven boundary to service-owned adapters, Phase 3 — Resolve cross-cutting candidates without premature extraction (+2 more)
+### Community 419 - "AccountSeedResult"
+Cohesion: 0.16
+Nodes (7): AccountSeedClient, AccountSeedResult, KeycloakAdminClient, KeycloakSeedUser, PartySeedClient, PartySeedResult, OidcPartySeedClientTests
 
 ### Community 420 - "T011"
 Cohesion: 0.50
@@ -1727,33 +1770,121 @@ Nodes (4): T016, change_type, description, file
 Cohesion: 0.50
 Nodes (4): T018, change_type, description, file
 
+### Community 424 - "T022"
+Cohesion: 0.29
+Nodes (7): command, failed, failures, passed, skipped, test_results, T022
+
 ### Community 425 - "T025"
 Cohesion: 0.50
 Nodes (4): T025, change_type, description, file
 
-### Community 428 - "LedgerService"
-Cohesion: 0.22
-Nodes (5): LedgerService, InsufficientFundsException, InvalidJournalException, JournalAlreadyReversedException, UnbalancedJournalException
+### Community 428 - "Research — Retail Internal Transfer Authorization"
+Cohesion: 0.33
+Nodes (5): Missing feature-spec evidence, Open decisions requiring owner approval, Research — Retail Internal Transfer Authorization, Resolved constraints, Resolved implementation assumptions
+
+### Community 432 - "traceability"
+Cohesion: 0.33
+Nodes (6): traceability, files, plan_item, requirement, status, task
+
+### Community 433 - "BranchStatus"
+Cohesion: 0.25
+Nodes (5): BranchPage, BranchResponse, BranchStatus, ACTIVE, INACTIVE
+
+### Community 438 - "Local Retail seed"
+Cohesion: 0.33
+Nodes (6): Approve and apply the role request, Build the CLI, Complete the seed, Local Retail seed, Prepare the seed, Start prerequisites
+
+### Community 440 - "OrganizationStatus"
+Cohesion: 0.50
+Nodes (3): OrganizationStatus, ACTIVE, INACTIVE
+
+### Community 441 - "T003"
+Cohesion: 0.50
+Nodes (4): T003, change_type, description, file
+
+### Community 442 - "T004"
+Cohesion: 0.50
+Nodes (4): T004, change_type, description, file
+
+### Community 443 - "T005"
+Cohesion: 0.50
+Nodes (4): T005, change_type, description, file
+
+### Community 444 - "T006"
+Cohesion: 0.50
+Nodes (4): T006, change_type, description, file
+
+### Community 445 - "T007"
+Cohesion: 0.50
+Nodes (4): T007, change_type, description, file
+
+### Community 446 - "T008"
+Cohesion: 0.50
+Nodes (4): T008, change_type, description, file
+
+### Community 447 - "T009"
+Cohesion: 0.50
+Nodes (4): T009, change_type, description, file
+
+### Community 448 - "T010"
+Cohesion: 0.50
+Nodes (4): T010, change_type, description, file
+
+### Community 449 - "T011"
+Cohesion: 0.50
+Nodes (4): T011, change_type, description, file
+
+### Community 450 - "T012"
+Cohesion: 0.50
+Nodes (4): T012, change_type, description, file
+
+### Community 451 - "T013"
+Cohesion: 0.50
+Nodes (4): T013, change_type, description, file
+
+### Community 452 - "T014"
+Cohesion: 0.50
+Nodes (4): T014, change_type, description, file
+
+### Community 453 - "T015"
+Cohesion: 0.50
+Nodes (4): T015, change_type, description, file
+
+### Community 454 - "T016"
+Cohesion: 0.50
+Nodes (4): T016, change_type, description, file
+
+### Community 455 - "T018"
+Cohesion: 0.50
+Nodes (4): T018, change_type, description, file
+
+### Community 456 - "T019"
+Cohesion: 0.50
+Nodes (4): T019, change_type, description, file
+
+### Community 457 - "T021"
+Cohesion: 0.50
+Nodes (4): T021, change_type, description, file
 
 ## Knowledge Gaps
-- **73 isolated node(s):** `com.banking.platform:transfer-service`, `com.banking.platform:core-banking-system`, `com.banking.platform:payment-service`, `com.banking.platform:account-service`, `com.banking.platform:ledger-service` (+68 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2722 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **103 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **74 isolated node(s):** `com.banking.platform:transfer-service`, `com.banking.platform:core-banking-system`, `ACTIVE`, `INACTIVE`, `INDIVIDUAL` (+69 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2929 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **107 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `JdbcProvisioningRepository` connect `ProvisioningRepository` to `uuid`, `com.banking.platform.identityprovisioner.domain.ProvisioningCommand`, `org.springframework.jdbc.core.JdbcTemplate`, `ProvisioningEndpointIntegrationTests.java`?**
-  _High betweenness centrality (0.013) - this node is a cross-community bridge._
-- **What connects `com.banking.platform:transfer-service`, `com.banking.platform:core-banking-system`, `com.banking.platform:payment-service` to the rest of the system?**
-  _73 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `API Contracts` connect `API Contracts` to `architecture/BANKING_ARCHITECTURE.md`?**
+  _High betweenness centrality (0.041) - this node is a cross-community bridge._
+- **What connects `com.banking.platform:transfer-service`, `com.banking.platform:core-banking-system`, `ACTIVE` to the rest of the system?**
+  _74 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `01 — Identity and Account Seeding Roadmap` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
-- **Why does `services` connect `postgres` to `keycloak`?**
-  _High betweenness centrality (0.011) - this node is a cross-community bridge._
-- **Should `retail-transfer-authorization/checkpoints/tasks-to-impl.yaml` be split into smaller, more focused modules?**
-  _Cohesion score 0.07142857142857142 - nodes in this community are weakly interconnected._
-- **Should `containers` be split into smaller, more focused modules?**
-  _Cohesion score 0.04421768707482993 - nodes in this community are weakly interconnected._
-- **Should `containers` be split into smaller, more focused modules?**
-  _Cohesion score 0.045068027210884355 - nodes in this community are weakly interconnected._
+- **Why does `Branch` connect `API Contracts` to `transfer-api.ts`?**
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
+- **Should `path` be split into smaller, more focused modules?**
+  _Cohesion score 0.06485671191553545 - nodes in this community are weakly interconnected._
+- **Why does `branchId()` connect `transfer-api.ts` to `API Contracts`?**
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
+- **Should `org.springframework.jdbc.core.JdbcTemplate` be split into smaller, more focused modules?**
+  _Cohesion score 0.08677098150782361 - nodes in this community are weakly interconnected._

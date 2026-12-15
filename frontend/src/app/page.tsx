@@ -1,9 +1,9 @@
-import Link from "next/link";
-import { auth, signIn, signOut } from "@/auth";
+import { auth, signIn } from "@/auth";
+import { signOutAction } from "@/app/actions";
 import { Icon } from "@/components/icon";
+import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 import { getIdentityAccessSummary } from "@/lib/identity-access-presentation.mjs";
 import { loadCurrentPrincipal, type IdentityLookup } from "@/lib/identity-api";
-import { navigation } from "@/lib/navigation.mjs";
 import { getToken } from "next-auth/jwt";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -83,11 +83,6 @@ function getIdentityPresentation(identity: IdentityLookup) {
   }
 }
 
-async function signOutAction() {
-  "use server";
-  await signOut({ redirectTo: "/login" });
-}
-
 async function signInAgainAction() {
   "use server";
   await signIn("keycloak", { redirectTo: "/" });
@@ -117,63 +112,7 @@ export default async function Home() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar" aria-label="Thanh điều hướng">
-        <Link className="brand" href="/" aria-label="Core Banking, trang tổng quan">
-          <span className="brand-mark" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
-          <span className="brand-copy">
-            <strong>Core Banking</strong>
-            <small>OPERATIONS WORKSPACE</small>
-          </span>
-        </Link>
-
-        <div className="sidebar-context">
-          <span className="context-indicator" aria-hidden="true" />
-          <div>
-            <span className="context-label">Không gian làm việc</span>
-            <strong>Vận hành ngân hàng</strong>
-          </div>
-        </div>
-
-        <nav className="primary-navigation" aria-label="Điều hướng chính">
-          <p className="nav-section-label">NGHIỆP VỤ</p>
-          <ul className="nav-list">
-            {navigation.map((item) => (
-              <li key={item.label}>
-                {item.href ? (
-                  <Link
-                    className={item.href === "/" ? "nav-item nav-item-active" : "nav-item"}
-                    href={item.href}
-                    aria-current={item.href === "/" ? "page" : undefined}
-                  >
-                    <Icon name={item.icon} />
-                    <span>{item.label}</span>
-                  </Link>
-                ) : (
-                  <span className="nav-item nav-item-disabled" aria-disabled="true">
-                    <Icon name={item.icon} />
-                    <span>{item.label}</span>
-                    <span className="nav-coming-soon">Sắp có</span>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        <div className="sidebar-footer">
-          <span className="sidebar-footer-icon">
-            <Icon name="shield" size={17} />
-          </span>
-          <p>
-            <strong>An toàn là ưu tiên</strong>
-            <span>Dữ liệu chỉ hiển thị theo quyền được cấp</span>
-          </p>
-        </div>
-      </aside>
+      <WorkspaceSidebar activeHref="/" />
 
       <div className="main-region">
         <header className="topbar">

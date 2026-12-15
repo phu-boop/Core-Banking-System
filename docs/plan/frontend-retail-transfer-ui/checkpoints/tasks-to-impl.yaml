@@ -1,0 +1,488 @@
+# Tasks-to-Implementation Traceability Checkpoint
+metadata:
+  generated: "2026-12-15"
+  source_tasks: "docs/plan/frontend-retail-transfer-ui/plan.md#task-breakdown"
+  last_updated: "2026-12-15"
+
+summary:
+  total_tasks: 23
+  completed_tasks: 21
+  in_progress_tasks: 0
+  pending_tasks: 1
+  blocked_tasks: 1
+  completion_percentage: 91.3
+
+tasks:
+  - task_id: "T001"
+    description: "Record runtime authorization and branch prerequisites"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "docs/plan/frontend-retail-transfer-ui/research.md"
+          changes:
+            - change_type: "modified"
+              description: "Document required grant, audience, branch and fixture prerequisites"
+    verification:
+      build_passed: true
+      test_results: { command: "N/A — documentation", passed: 0, failed: 0, skipped: 0, failures: [] }
+      notes: "Prerequisites remain rollout gates; they were not provisioned."
+    upstream_trace: { plan_item: "1.1", requirements: ["REQ-UI-001", "REQ-UI-002", "REQ-RT-001", "REQ-RT-007"], full_trace: "Requirements → Plan 1.1 → T001 → research.md" }
+
+  - task_id: "T002"
+    description: "Add transfer service and processing branch configuration"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/.env.example"
+          changes: [{ change_type: "modified", description: "Document server-only transfer URL and approved branch UUID" }]
+        - file: "frontend/README.md"
+          changes: [{ change_type: "modified", description: "Document local port and server-side configuration" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: "Configuration accepts no fabricated branch identifier."
+    upstream_trace: { plan_item: "1.1", requirements: ["REQ-UI-006"], full_trace: "REQ-UI-006 → Plan 1.1 → T002 → frontend configuration/docs" }
+
+  - task_id: "T003"
+    description: "Define typed transfer API client and parsers"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/lib/transfer-api.ts"
+          changes: [{ change_type: "added", description: "Server-only endpoint configuration and submit/read/reconcile client" }]
+        - file: "frontend/src/lib/transfer-api-core.mjs"
+          changes: [{ change_type: "added", description: "Validate transfer commands, responses and API outcomes" }]
+        - file: "frontend/src/lib/transfer-api-core.d.mts"
+          changes: [{ change_type: "added", description: "Type declarations for shared transfer API logic" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: "Timeout and malformed success payloads cannot become successful transfer results."
+    upstream_trace: { plan_item: "2.1", requirements: ["REQ-UI-003", "REQ-UI-004", "REQ-UI-005", "REQ-RT-005", "REQ-RT-006"], full_trace: "Requirements → Plan 2.1 → T003 → transfer API client" }
+
+  - task_id: "T004"
+    description: "Test transfer API outcomes and command validation"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/test/transfer-api.test.mjs"
+          changes: [{ change_type: "added", description: "Cover payload validation, idempotency, status/error mapping and no false success" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: ""
+    upstream_trace: { plan_item: "2.1", requirements: ["REQ-UI-004", "REQ-UI-005", "REQ-RT-005", "REQ-RT-006"], full_trace: "Requirements → Plan 2.1 → T004 → transfer-api.test.mjs" }
+
+  - task_id: "T005"
+    description: "Implement same-origin transfer submit route"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/api/transfers/internal/route.ts"
+          changes: [{ change_type: "added", description: "Authenticate, enforce origin, validate body/key and proxy the transfer request" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: "Browser does not provide branch context or service credentials."
+    upstream_trace: { plan_item: "3.1", requirements: ["REQ-UI-003", "REQ-UI-004", "REQ-UI-006"], full_trace: "Requirements → Plan 3.1 → T005 → submit route" }
+
+  - task_id: "T006"
+    description: "Implement transfer read route"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/api/transfers/internal/[transferId]/route.ts"
+          changes: [{ change_type: "added", description: "Authenticate and proxy owner-authorized transfer read" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: ""
+    upstream_trace: { plan_item: "3.1", requirements: ["REQ-UI-003", "REQ-UI-006"], full_trace: "Requirements → Plan 3.1 → T006 → transfer read route" }
+
+  - task_id: "T007"
+    description: "Implement transfer reconciliation route"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/api/transfers/internal/[transferId]/reconcile/route.ts"
+          changes: [{ change_type: "added", description: "Authenticate and proxy reconciliation request" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: ""
+    upstream_trace: { plan_item: "3.1", requirements: ["REQ-UI-003", "REQ-UI-006", "REQ-RT-009"], full_trace: "Requirements → Plan 3.1 → T007 → reconcile route" }
+
+  - task_id: "T008"
+    description: "Test transfer route authentication and response handling"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/lib/transfer-route.ts"
+          changes: [{ change_type: "added", description: "Share session, origin and response helpers across routes" }]
+        - file: "frontend/src/lib/transfer-route-core.mjs"
+          changes: [{ change_type: "added", description: "Normalize route outcomes and prevent cross-origin mutations" }]
+        - file: "frontend/src/lib/transfer-route-core.d.mts"
+          changes: [{ change_type: "added", description: "Type declarations for shared route helpers" }]
+        - file: "frontend/test/transfer-route.test.mjs"
+          changes: [{ change_type: "added", description: "Cover origin checks and normalized route responses" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: "Runtime probes returned 403 for a cross-origin mutation and 401 for unauthenticated submit/read/reconcile."
+    upstream_trace: { plan_item: "3.1", requirements: ["REQ-UI-003", "REQ-UI-004", "REQ-UI-006", "REQ-RT-009"], full_trace: "Requirements → Plan 3.1 → T008 → transfer-route tests/probes" }
+
+  - task_id: "T009"
+    description: "Create authenticated transfer page and load own accounts"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/transfers/internal/page.tsx"
+          changes: [{ change_type: "added", description: "Authenticate and load the customer account list on the server" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: ""
+    upstream_trace: { plan_item: "4.1", requirements: ["REQ-UI-001", "REQ-UI-002", "REQ-UI-007", "REQ-UI-008"], full_trace: "Requirements → Plan 4.1 → T009 → transfer page" }
+
+  - task_id: "T010"
+    description: "Create transfer form and VND amount validation"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/transfers/internal/transfer-form-client.tsx"
+          changes: [{ change_type: "added", description: "Render account selectors, decimal-string amount and interactive transfer flow" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: ""
+    upstream_trace: { plan_item: "4.1", requirements: ["REQ-UI-001", "REQ-UI-002", "REQ-UI-007", "REQ-UI-008", "REQ-RT-007"], full_trace: "Requirements → Plan 4.1 → T010 → transfer form" }
+
+  - task_id: "T011"
+    description: "Restrict selectors to eligible own accounts"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/transfers/internal/transfer-form-client.tsx"
+          changes: [{ change_type: "modified", description: "Select only ACTIVE VND accounts from authenticated account response and show explicit empty/error states" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: "Backend ownership checks remain authoritative."
+    upstream_trace: { plan_item: "4.1", requirements: ["REQ-UI-002", "REQ-RT-007"], full_trace: "Requirements → Plan 4.1 → T011 → account selectors" }
+
+  - task_id: "T012"
+    description: "Add review, confirmation and duplicate-submit guard"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/transfers/internal/transfer-form-client.tsx"
+          changes: [{ change_type: "modified", description: "Require review and confirmation; prevent duplicate in-flight submissions" }]
+        - file: "frontend/src/lib/transfer-presentation.mjs"
+          changes: [{ change_type: "added", description: "Keep idempotency key stable for identical payloads" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: ""
+    upstream_trace: { plan_item: "5.1", requirements: ["REQ-UI-008", "REQ-UI-009", "REQ-RT-005"], full_trace: "Requirements → Plan 5.1 → T012 → review/submit flow" }
+
+  - task_id: "T013"
+    description: "Map transfer API errors to actionable UI states"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/lib/transfer-presentation.mjs"
+          changes: [{ change_type: "modified", description: "Map normalized backend outcomes to non-misleading customer messages" }]
+        - file: "frontend/src/app/transfers/internal/transfer-form-client.tsx"
+          changes: [{ change_type: "modified", description: "Render validation, authorization, conflict and service-error messages" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: "Generic backend FAILED is not mislabeled as insufficient funds."
+    upstream_trace: { plan_item: "5.1", requirements: ["REQ-UI-005", "REQ-UI-008", "REQ-UI-009", "REQ-RT-005"], full_trace: "Requirements → Plan 5.1 → T013 → error presentation" }
+
+  - task_id: "T014"
+    description: "Enable retail transfer navigation"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/lib/navigation.mjs"
+          changes: [{ change_type: "modified", description: "Link Giao dịch to the internal transfer page" }]
+        - file: "frontend/test/navigation.test.mjs"
+          changes: [{ change_type: "modified", description: "Verify implemented navigation section route" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: ""
+    upstream_trace: { plan_item: "8.1", requirements: ["REQ-UI-001", "REQ-UI-007"], full_trace: "Requirements → Plan 8.1 → T014 → navigation" }
+
+  - task_id: "T015"
+    description: "Render backend-confirmed transfer result states"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/transfers/internal/transfer-form-client.tsx"
+          changes: [{ change_type: "modified", description: "Show accepted, processing, settled and failed state details" }]
+        - file: "frontend/src/lib/transfer-presentation.mjs"
+          changes: [{ change_type: "modified", description: "Present only supported backend states" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: ""
+    upstream_trace: { plan_item: "6.1", requirements: ["REQ-UI-005", "REQ-UI-010", "REQ-RT-006"], full_trace: "Requirements → Plan 6.1 → T015 → status presentation" }
+
+  - task_id: "T016"
+    description: "Add manual and bounded automatic reconciliation"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/transfers/internal/transfer-form-client.tsx"
+          changes: [{ change_type: "modified", description: "Add manual reconcile and at most three automatic checks while PROCESSING" }]
+        - file: "frontend/src/app/api/transfers/internal/[transferId]/reconcile/route.ts"
+          changes: [{ change_type: "modified", description: "Expose same-origin reconcile proxy" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: "Unknown and unavailable outcomes are not rendered as terminal failure."
+    upstream_trace: { plan_item: "7.1", requirements: ["REQ-UI-010", "REQ-RT-006", "REQ-RT-009"], full_trace: "Requirements → Plan 7.1 → T016 → reconcile flow" }
+
+  - task_id: "T017"
+    description: "Show only backend-returned transfer references"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/transfers/internal/transfer-form-client.tsx"
+          changes: [{ change_type: "modified", description: "Render transfer and transaction IDs and optional Ledger journal ID" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: ""
+    upstream_trace: { plan_item: "6.1", requirements: ["REQ-UI-005", "REQ-UI-010"], full_trace: "Requirements → Plan 6.1 → T017 → transfer references" }
+
+  - task_id: "T018"
+    description: "Test status presentation and ambiguous outcomes"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/test/transfer-presentation.test.mjs"
+          changes: [{ change_type: "added", description: "Cover status messaging, retry guidance and idempotency-key behavior" }]
+        - file: "frontend/src/lib/transfer-presentation.d.mts"
+          changes: [{ change_type: "added", description: "Type declarations for presentation helpers" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: ""
+    upstream_trace: { plan_item: "6.1", requirements: ["REQ-UI-005", "REQ-UI-010", "REQ-RT-006"], full_trace: "Requirements → Plan 6.1 → T018 → presentation tests" }
+
+  - task_id: "T019"
+    description: "Add responsive layout and accessible controls"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/globals.css"
+          changes: [{ change_type: "modified", description: "Add responsive transfer layout and visible focus/status styling" }]
+        - file: "frontend/src/app/transfers/internal/transfer-form-client.tsx"
+          changes: [{ change_type: "modified", description: "Use labelled controls and semantic status/error content" }]
+        - file: "frontend/src/app/layout.tsx"
+          changes: [{ change_type: "modified", description: "Set application metadata" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm run build", passed: 1, failed: 0, skipped: 0, failures: [] }
+      notes: "Responsive behavior was not visually browser-tested; T020 remains pending."
+    upstream_trace: { plan_item: "8.1", requirements: ["REQ-UI-007", "REQ-UI-011"], full_trace: "Requirements → Plan 8.1 → T019 → transfer styles/components" }
+
+  - task_id: "T020"
+    description: "Add browser-oriented mobile, keyboard, sign-out and stale-result isolation tests"
+    status: "pending"
+    implementation:
+      files_changed: []
+    verification:
+      build_passed: false
+      test_results: { command: "Not run", passed: 0, failed: 0, skipped: 0, failures: [] }
+      notes: "No browser automation dependency or authenticated test fixture is configured; do not treat unit/build checks as equivalent coverage."
+    upstream_trace: { plan_item: "9.1", requirements: ["REQ-UI-007", "REQ-UI-012"], full_trace: "Requirements → Plan 9.1 → T020 → pending browser tests" }
+
+  - task_id: "T021"
+    description: "Document server-side UI boundary and local setup"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/README.md"
+          changes: [{ change_type: "modified", description: "Document local setup, branch configuration and token boundary" }]
+        - file: "docs/api/API-CONTRACTS.md"
+          changes: [{ change_type: "modified", description: "Document frontend proxy boundary" }]
+        - file: "docs/architecture/CURRENT_SYSTEM_GUIDE.vi.md"
+          changes: [{ change_type: "modified", description: "Document transfer UI and configuration state" }]
+        - file: "deploy/local/keycloak/realm-core-banking.json"
+          changes: [{ change_type: "modified", description: "Add Transfer Service audience mapper for web access tokens" }]
+        - file: "frontend/test/keycloak-client.test.mjs"
+          changes: [{ change_type: "modified", description: "Verify web client audience configuration" }]
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: "Existing Keycloak realms require manual mapper update; import only initializes new realms."
+    upstream_trace: { plan_item: "9.1", requirements: ["REQ-UI-001", "REQ-UI-003", "REQ-UI-006"], full_trace: "Requirements → Plan 9.1 → T021 → docs/realm configuration" }
+
+  - task_id: "T022"
+    description: "Run tests, lint, production build and route security probes"
+    status: "completed"
+    implementation:
+      files_changed: []
+    verification:
+      build_passed: true
+      test_results: { command: "cd frontend && npm test; npm run lint; npm run build", passed: 36, failed: 0, skipped: 0, failures: [] }
+      notes: "Lint passed; production build passed with temporary HTTPS URL overrides. Route probes: cross-origin POST 403; unauthenticated submit/read/reconcile 401."
+    upstream_trace: { plan_item: "9.1", requirements: ["REQ-UI-001", "REQ-UI-012", "REQ-RT-001", "REQ-RT-005", "REQ-RT-006", "REQ-RT-009"], full_trace: "Requirements → Plan 9.1 → T022 → tests/lint/build/probes" }
+
+  - task_id: "T023"
+    description: "Run authenticated local transfer end-to-end scenarios"
+    status: "blocked"
+    implementation:
+      files_changed: []
+    verification:
+      build_passed: false
+      test_results: { command: "Not run", passed: 0, failed: 0, skipped: 0, failures: [] }
+      notes: "Requires approved processing branch, customer transfer grant and running Identity, Account, Transfer and Ledger services."
+    upstream_trace: { plan_item: "9.1", requirements: ["REQ-UI-001", "REQ-UI-002", "REQ-UI-005", "REQ-UI-010", "REQ-UI-012", "REQ-RT-001", "REQ-RT-006", "REQ-RT-009"], full_trace: "Requirements → Plan 9.1 → T023 → blocked authenticated E2E" }
+
+pending_tasks:
+  - task_id: "T020"
+    description: "Add authenticated browser tests for responsive/keyboard behavior, sign-out and stale result isolation."
+    blocked_by: []
+    priority: "P1"
+  - task_id: "T023"
+    description: "Run authenticated local E2E once service, grant and approved branch prerequisites are available."
+    blocked_by: []
+    priority: "P1"
+
+untracked_changes: []
+
+traceability_chain:
+  - chain_id: "TRACE-UI-001"
+    requirement: "REQ-UI-001"
+    plan_phase: "Phase 3 and Phase 5"
+    plan_item: "4.1, 8.1, 9.1"
+    tasks: ["T009", "T014", "T021", "T022", "T023"]
+    files: ["frontend/src/app/transfers/internal/page.tsx", "frontend/src/lib/navigation.mjs"]
+    status: "partial"
+  - chain_id: "TRACE-UI-002"
+    requirement: "REQ-UI-002"
+    plan_phase: "Phase 1 and Phase 3"
+    plan_item: "1.1, 4.1"
+    tasks: ["T001", "T009", "T010", "T011", "T023"]
+    files: ["frontend/src/app/transfers/internal/page.tsx", "frontend/src/app/transfers/internal/transfer-form-client.tsx"]
+    status: "partial"
+  - chain_id: "TRACE-UI-003"
+    requirement: "REQ-UI-003"
+    plan_phase: "Phase 2"
+    plan_item: "2.1, 3.1"
+    tasks: ["T003", "T005", "T006", "T007", "T008"]
+    files: ["frontend/src/lib/transfer-api.ts", "frontend/src/app/api/transfers/internal/route.ts"]
+    status: "complete"
+  - chain_id: "TRACE-UI-004"
+    requirement: "REQ-UI-004"
+    plan_phase: "Phase 2"
+    plan_item: "2.1, 3.1"
+    tasks: ["T003", "T004", "T005", "T008"]
+    files: ["frontend/src/lib/transfer-api-core.mjs", "frontend/src/app/api/transfers/internal/route.ts"]
+    status: "complete"
+  - chain_id: "TRACE-UI-005"
+    requirement: "REQ-UI-005"
+    plan_phase: "Phase 2 and Phase 4"
+    plan_item: "2.1, 6.1, 7.1"
+    tasks: ["T003", "T013", "T015", "T016", "T018", "T023"]
+    files: ["frontend/src/lib/transfer-api-core.mjs", "frontend/src/lib/transfer-presentation.mjs", "frontend/src/app/transfers/internal/transfer-form-client.tsx"]
+    status: "partial"
+  - chain_id: "TRACE-UI-006"
+    requirement: "REQ-UI-006"
+    plan_phase: "Phase 1 and Phase 2"
+    plan_item: "1.1, 3.1"
+    tasks: ["T001", "T002", "T005", "T006", "T007", "T008"]
+    files: ["frontend/src/lib/transfer-api.ts", "frontend/src/app/api/transfers/internal/route.ts", "frontend/.env.example"]
+    status: "complete"
+  - chain_id: "TRACE-UI-007"
+    requirement: "REQ-UI-007"
+    plan_phase: "Phase 3 and Phase 5"
+    plan_item: "4.1, 8.1, 9.1"
+    tasks: ["T009", "T010", "T014", "T019", "T020"]
+    files: ["frontend/src/app/transfers/internal/page.tsx", "frontend/src/app/transfers/internal/transfer-form-client.tsx", "frontend/src/app/globals.css"]
+    status: "partial"
+  - chain_id: "TRACE-UI-008"
+    requirement: "REQ-UI-008"
+    plan_phase: "Phase 3"
+    plan_item: "4.1, 5.1"
+    tasks: ["T009", "T010", "T012", "T013"]
+    files: ["frontend/src/app/transfers/internal/transfer-form-client.tsx"]
+    status: "complete"
+  - chain_id: "TRACE-UI-009"
+    requirement: "REQ-UI-009"
+    plan_phase: "Phase 3"
+    plan_item: "5.1"
+    tasks: ["T012", "T013"]
+    files: ["frontend/src/lib/transfer-presentation.mjs", "frontend/src/app/transfers/internal/transfer-form-client.tsx"]
+    status: "complete"
+  - chain_id: "TRACE-UI-010"
+    requirement: "REQ-UI-010"
+    plan_phase: "Phase 4"
+    plan_item: "6.1, 7.1"
+    tasks: ["T015", "T016", "T017", "T018", "T023"]
+    files: ["frontend/src/app/transfers/internal/transfer-form-client.tsx", "frontend/src/app/api/transfers/internal/[transferId]/reconcile/route.ts"]
+    status: "partial"
+  - chain_id: "TRACE-UI-011"
+    requirement: "REQ-UI-011"
+    plan_phase: "Phase 3 and Phase 4"
+    plan_item: "4.1, 6.1"
+    tasks: ["T011", "T015", "T019"]
+    files: ["frontend/src/app/transfers/internal/transfer-form-client.tsx", "frontend/src/lib/transfer-presentation.mjs"]
+    status: "complete"
+  - chain_id: "TRACE-UI-012"
+    requirement: "REQ-UI-012"
+    plan_phase: "Phase 2 and Phase 5"
+    plan_item: "3.1, 9.1"
+    tasks: ["T005", "T008", "T020", "T022", "T023"]
+    files: ["frontend/src/app/api/transfers/internal/route.ts", "frontend/src/lib/transfer-route.ts"]
+    status: "partial"
+  - chain_id: "TRACE-RT-001"
+    requirement: "REQ-RT-001"
+    plan_phase: "Phase 1 and Phase 5"
+    plan_item: "1.1, 9.1"
+    tasks: ["T001", "T022", "T023"]
+    files: ["frontend/src/app/api/transfers/internal/route.ts", "docs/plan/frontend-retail-transfer-ui/research.md"]
+    status: "partial"
+  - chain_id: "TRACE-RT-005"
+    requirement: "REQ-RT-005"
+    plan_phase: "Phase 2 and Phase 3"
+    plan_item: "2.1, 5.1"
+    tasks: ["T003", "T004", "T012", "T013"]
+    files: ["frontend/src/lib/transfer-api-core.mjs", "frontend/src/lib/transfer-presentation.mjs"]
+    status: "complete"
+  - chain_id: "TRACE-RT-006"
+    requirement: "REQ-RT-006"
+    plan_phase: "Phase 2 and Phase 4"
+    plan_item: "2.1, 6.1, 7.1"
+    tasks: ["T003", "T004", "T015", "T016", "T018", "T023"]
+    files: ["frontend/src/lib/transfer-api-core.mjs", "frontend/src/app/transfers/internal/transfer-form-client.tsx"]
+    status: "partial"
+  - chain_id: "TRACE-RT-007"
+    requirement: "REQ-RT-007"
+    plan_phase: "Phase 1 and Phase 3"
+    plan_item: "1.1, 4.1, 5.1"
+    tasks: ["T001", "T010", "T011"]
+    files: ["frontend/src/app/transfers/internal/transfer-form-client.tsx", "frontend/src/lib/transfer-api-core.mjs"]
+    status: "complete"
+  - chain_id: "TRACE-RT-009"
+    requirement: "REQ-RT-009"
+    plan_phase: "Phase 2 and Phase 4"
+    plan_item: "3.1, 7.1"
+    tasks: ["T007", "T008", "T016", "T023"]
+    files: ["frontend/src/app/api/transfers/internal/[transferId]/route.ts", "frontend/src/app/api/transfers/internal/[transferId]/reconcile/route.ts"]
+    status: "partial"
+
+validation:
+  passed: false
+  errors: []
+  warnings:
+    - "T020 browser interaction and stale-result isolation tests are pending."
+    - "T023 authenticated end-to-end scenarios are not verified."
+    - "Build used temporary HTTPS environment overrides; frontend/.env was not changed."
+  blocking_issues:
+    - "T023 needs a valid authorized processing branch, customer transfer grant, and running Identity, Account, Transfer and Ledger services."

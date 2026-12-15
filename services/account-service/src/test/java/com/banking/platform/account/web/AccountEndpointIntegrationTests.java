@@ -341,6 +341,74 @@ class AccountEndpointIntegrationTests {
         verify(partyReferenceClient).findById(partyId, "retail-seed-test-correlation");
     }
 
+    @Test
+    void createsOnlyTheFixedSecondaryRetailSeedAccountForAnActiveIndividualParty() {
+        UUID partyId = UUID.randomUUID();
+        Jwt jwt = Jwt.withTokenValue("seed-token")
+                .header("alg", "none")
+                .issuer("https://issuer.example")
+                .subject("seed-client")
+                .claim("resource_access", java.util.Map.of(
+                        "account-service",
+                        java.util.Map.of("roles", List.of("account-retail-seed-create"))))
+                .build();
+        when(jwtDecoder.decode("seed-token")).thenReturn(jwt);
+        when(partyReferenceClient.findById(partyId, "retail-seed-secondary-correlation"))
+                .thenReturn(Optional.of(new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth("seed-token");
+        headers.set("Idempotency-Key", "retail-seed-secondary-DEMO-CUST-001");
+        headers.set("X-Correlation-ID", "retail-seed-secondary-correlation");
+        var request = new RetailSeedAccountController.RetailSeedAccountRequest(
+                "DEMO-CUST-001-SECONDARY", partyId);
+
+        var first = rest.postForEntity("/internal/v1/accounts/retail-seeds",
+                new HttpEntity<>(request, headers), AccountResponse.class);
+        var replay = rest.postForEntity("/internal/v1/accounts/retail-seeds",
+                new HttpEntity<>(request, headers), AccountResponse.class);
+
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(first.getBody()).isNotNull();
+        assertThat(first.getBody().accountId()).isEqualTo(replay.getBody().accountId());
+        assertThat(first.getBody().accountNumber()).isEqualTo("DEMO-ACC-CUST-002");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM account_schema.account
+                WHERE account_number = 'DEMO-ACC-CUST-002' AND party_id = ?
+                """, Integer.class, partyId)).isEqualTo(1);
+        verify(partyReferenceClient).findById(partyId, "retail-seed-secondary-correlation");
+    }
+
+    @Test
+    void retailSeedEndpointRejectsCallerChosenSeedCodesAndAccountNumbers() {
+        UUID partyId = UUID.randomUUID();
+        Jwt jwt = Jwt.withTokenValue("seed-token")
+                .header("alg", "none")
+                .issuer("https://issuer.example")
+                .subject("seed-client")
+                .claim("resource_access", java.util.Map.of(
+                        "account-service",
+                        java.util.Map.of("roles", List.of("account-retail-seed-create"))))
+                .build();
+        when(jwtDecoder.decode("seed-token")).thenReturn(jwt);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth("seed-token");
+        headers.set("Idempotency-Key", "retail-seed-arbitrary-rejected");
+
+        var response = rest.postForEntity("/internal/v1/accounts/retail-seeds",
+                new HttpEntity<>(
+                        new RetailSeedAccountController.RetailSeedAccountRequest(
+                                "CUSTOM-SEED-ACCOUNT-999", partyId),
+                        headers),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM account_schema.account_idempotency_record
+                WHERE idempotency_key = 'retail-seed-arbitrary-rejected'
+                """, Integer.class)).isZero();
+    }
+
     private Jwt staffJwt() {
         return Jwt.withTokenValue("test-token")
                 .header("alg", "none")

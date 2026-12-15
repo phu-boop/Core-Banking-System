@@ -8,7 +8,10 @@
 				"Dev: Identity Service",
 				"Dev: Account Service",
 				"Dev: Party Service",
-				"Dev: Identity Provisioner"
+				"Dev: Branch Service",
+				"Dev: Identity Provisioner",
+				"Dev: Transfer Service",
+				"Dev: Ledger Service"
 			],
 			"dependsOrder": "parallel",
 			"group": {
@@ -66,6 +69,17 @@
 			"detail": "Run Party Service on Spring Boot"
 		},
 		{
+			"label": "Dev: Branch Service",
+			"type": "shell",
+			"command": "set +a; source deploy/local/.env; source services/branch-service/.env; export BRANCH_DATASOURCE_USERNAME=branch_service_app BRANCH_DATASOURCE_PASSWORD=\"$BRANCH_SERVICE_APP_PASSWORD\" BRANCH_DATASOURCE_URL KEYCLOAK_ISSUER_URI KEYCLOAK_JWK_SET_URI BRANCH_TOKEN_AUDIENCE SERVER_PORT=8082; exec ./mvnw -f services/branch-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Branch Service on port 8082"
+		},
+		{
 			"label": "Dev: Identity Provisioner",
 			"type": "shell",
 			"command": "set -a; source services/identity-provisioner/.env; set +a; exec ./mvnw -f services/identity-provisioner/pom.xml spring-boot:run",
@@ -75,6 +89,28 @@
 			"isBackground": true,
 			"problemMatcher": [],
 			"detail": "Run Identity Provisioner on Spring Boot"
+		},
+		{
+			"label": "Dev: Transfer Service",
+			"type": "shell",
+			"command": "set -a; source services/transfer-service/.env; set +a; export SERVER_PORT=8087; exec ./mvnw -f services/transfer-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Transfer Service on port 8087"
+		},
+		{
+			"label": "Dev: Ledger Service",
+			"type": "shell",
+			"command": "set -a; source services/ledger-service/.env; set +a; export SERVER_PORT=8086; exec ./mvnw -f services/ledger-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Ledger Service on port 8086"
 		}
 	]
 }

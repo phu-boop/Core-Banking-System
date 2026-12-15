@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
@@ -75,8 +76,7 @@ public class RetailTransferService {
         }
         if (accessToken != null && accounts != null && identity != null) {
             var principal = identity.get(accessToken);
-            if (principal == null || principal.partyId() == null
-                    || !"ACTIVE".equals(principal.status())) {
+            if (principal == null || principal.partyId() == null) {
                 throw new TransferExceptions.ConflictException(
                         "Authenticated Identity principal is not active");
             }
@@ -141,6 +141,11 @@ public class RetailTransferService {
                 .orElseThrow(() -> new TransferExceptions.NotFoundException(transferId));
     }
 
+    @Transactional(readOnly = true)
+    public boolean isSubmittedBy(UUID transferId, String actorSubject) {
+        return repository.isSubmittedBy(transferId, actorSubject);
+    }
+
     @Transactional
     public RetailTransferRecord reconcile(UUID transferId, String actor, String correlationId) {
         RetailTransferRecord transfer = get(transferId);
@@ -154,21 +159,47 @@ public class RetailTransferService {
         if (operationKey == null) {
             return transfer;
         }
+        LedgerExecutionClient.LedgerOperationResponse ledgerResult;
         try {
-            LedgerExecutionClient.LedgerOperationResponse ledgerResult =
-                    ledger.getByOperationKey(operationKey);
-            if (ledgerResult != null && ledgerResult.journalId() != null
-                    && "POSTED".equals(ledgerResult.status())) {
-                repository.updateStatus(transferId, TransferStatus.SETTLED,
-                        ledgerResult.journalId());
-                repository.audit(transferId, actor, "LEDGER_RECONCILE",
-                        "SETTLED", correlationId);
-                return get(transferId);
-            }
-        } catch (HttpClientErrorException.NotFound | ResourceAccessException ignored) {
+            ledgerResult = ledger.getByOperationKey(operationKey);
+        } catch (HttpClientErrorException.NotFound exception) {
+            return retryLedgerPost(transfer, operationKey, actor, correlationId);
+        } catch (ResourceAccessException exception) {
             return transfer;
         }
+        if (ledgerResult != null && ledgerResult.journalId() != null
+                && "POSTED".equals(ledgerResult.status())) {
+            return settle(transferId, ledgerResult.journalId(), actor, correlationId);
+        }
         return transfer;
+    }
+
+    private RetailTransferRecord retryLedgerPost(RetailTransferRecord transfer,
+                                                  String operationKey, String actor,
+                                                  String correlationId) {
+        try {
+            UUID journalId = ledger.postInternalJournal(
+                    transfer.transactionId(), transfer.sourceAccountId(),
+                    transfer.destinationAccountId(), transfer.amount(),
+                    operationKey, correlationId);
+            return settle(transfer.transferId(), journalId, actor, correlationId);
+        } catch (ResourceAccessException | HttpServerErrorException exception) {
+            return transfer;
+        } catch (HttpClientErrorException.BadRequest
+                 | HttpClientErrorException.UnprocessableEntity exception) {
+            repository.updateStatus(transfer.transferId(), TransferStatus.FAILED, null);
+            repository.audit(transfer.transferId(), actor, "LEDGER_RECONCILE",
+                    "FAILED", correlationId);
+            return get(transfer.transferId());
+        }
+    }
+
+    private RetailTransferRecord settle(UUID transferId, UUID journalId,
+                                        String actor, String correlationId) {
+        repository.updateStatus(transferId, TransferStatus.SETTLED, journalId);
+        repository.audit(transferId, actor, "LEDGER_RECONCILE",
+                "SETTLED", correlationId);
+        return get(transferId);
     }
 
     private void validate(RetailTransferRequest request) {
