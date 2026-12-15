@@ -11,6 +11,10 @@ spring:
     password: ${TRANSFER_DATASOURCE_PASSWORD}
   flyway:
     enabled: false
+    schemas: transfer_schema
+    default-schema: transfer_schema
+    user: transfer_service_migrator
+    password: ${TRANSFER_SERVICE_MIGRATOR_PASSWORD:}
 
 transfer:
   security:

@@ -1,6 +1,6 @@
 # Core Banking frontend
 
-Next.js + TypeScript workspace with Keycloak sign-in and server-side connections to Identity and Account Services. The customer account list is read-only; transaction, customer and approval data are not yet integrated.
+Next.js + TypeScript workspace with Keycloak sign-in and server-side connections to Identity, Account and retail Transfer Services. Customer account data is read-only; transfer UI supports retail internal transfers only. Customer onboarding, interbank transfers and approvals are not integrated.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ openssl rand -base64 32
 npm run dev
 ```
 
-Start local Keycloak, Identity Service, Account Service, and their required databases first. The frontend client is `core-banking-web`; its local callback URL is `http://localhost:3000/api/auth/callback/keycloak`. The Keycloak realm import configures a public OIDC client with Standard Flow, PKCE (S256), no password grant, and `identity-service` plus `account-service` audiences in access tokens. If the realm already exists, create/update the client in Keycloak Admin Console: turn Client authentication off, enable Standard Flow, require S256 PKCE, set the exact redirect URI and web origin above, then add Audience mappers for both services to access tokens only. Realm import does not update an existing realm.
+Start local Keycloak, Identity Service, Account Service, Transfer Service, Ledger Service, and their required databases first. The frontend client is `core-banking-web`; its local callback URL is `http://localhost:3000/api/auth/callback/keycloak` and its post-logout redirect URI is `http://localhost:3000/login`. The Keycloak realm import configures a public OIDC client with Standard Flow, PKCE (S256), no password grant, and `identity-service`, `account-service`, and `transfer-service` audiences in access tokens. If the realm already exists, create/update the client in Keycloak Admin Console: turn Client authentication off, enable Standard Flow, require S256 PKCE, set the exact redirect URI and web origin above, add `http://localhost:3000/login` to Valid post logout redirect URIs, then add Audience mappers for all three services to access tokens only. Realm import does not update an existing realm.
 
 Identity Service uses `GET /v1/identity/me` to resolve the authenticated Keycloak `(issuer, subject)` to an active, pre-provisioned Core Banking identity. Keycloak login can therefore succeed while this API returns `403` for an unmapped or disabled user; the dashboard reports that state and does not invent a principal. This frontend does not provision users or grants.
 
@@ -21,9 +21,13 @@ The read-only `/admin/users` directory requires the `user-directory-reader` role
 
 The customer `/accounts` page requests the same-origin `GET /api/accounts` route, which appears in browser DevTools. This Next.js route reads the session cookie server-side and proxies to Account Service with the access token; the browser never receives or forwards that token. Set `ACCOUNT_API_BASE_URL` to the Account Service base URL (local default `http://localhost:8085`). Account Service resolves the caller through Identity and returns only accounts owned by the resolved Party, with account numbers masked to their last four characters. The page shows an empty state only for a successful empty response; access and service errors are distinct and retryable when appropriate. No full account number, balance, or transaction data is exposed to browser-side code.
 
-Open <http://localhost:3000> and sign in through Keycloak. The OAuth access token remains in Auth.js's encrypted, HTTP-only server session and is used only for server-to-server Identity and Account API requests. `AUTH_KEYCLOAK_ISSUER`, `IDENTITY_API_BASE_URL`, and `ACCOUNT_API_BASE_URL` must use HTTPS in production; HTTP is accepted only for local loopback development.
+The customer `/transfers/internal` page uses same-origin Next.js routes for `POST /api/transfers/internal`, `GET /api/transfers/internal/{transferId}`, and `POST /api/transfers/internal/{transferId}/reconcile`. The server forwards the session token to Transfer Service; no browser code calls Transfer, Identity, Account or Ledger directly. Configure `TRANSFER_API_BASE_URL` and `TRANSFER_PROCESSING_BRANCH_ID` in the frontend server environment. For local development, Transfer Service can use port `8087` by starting it with `SERVER_PORT=8087`; set `TRANSFER_API_BASE_URL=http://localhost:8087`. The branch value must be a real processing-branch UUID the user is authorized to use; do not copy a made-up ID or expose it to browser code. Transfer Service still enforces Identity, account and branch authorization.
 
-The overview's account summary, transaction and approval widgets remain placeholders; the detailed account list is available from the “Tài khoản” navigation. Other navigation items are intentionally unavailable until their screens and API contracts are implemented.
+The form only offers ACTIVE VND accounts returned by the authenticated customer's Account API. It requires review and confirmation, sends a stable `Idempotency-Key`, and shows `PROCESSING` as unresolved until a backend status check confirms the result. It does not show a balance, fee, beneficiary outside the customer's Party, or fabricated receipt. The current Transfer response does not return a specific failure reason for a Ledger rejection; such a returned `FAILED` state is therefore displayed generically. A direct `422` response is mapped to insufficient funds when the API returns one.
+
+Open <http://localhost:3000> and sign in through Keycloak. OAuth tokens remain in Auth.js's encrypted, HTTP-only server session; the access token is used only for server-to-server Identity, Account and Transfer API requests, while the ID token is used as the Keycloak logout hint. The logout action clears the local Auth.js session and ends the Keycloak SSO session before returning to `/login`. `AUTH_KEYCLOAK_ISSUER`, `IDENTITY_API_BASE_URL`, `ACCOUNT_API_BASE_URL`, and `TRANSFER_API_BASE_URL` must use HTTPS in production; HTTP is accepted only for local loopback development.
+
+The overview's account summary, transaction and approval widgets remain placeholders; the detailed account list and retail internal transfer form are available from “Tài khoản” and “Giao dịch”. Corporate and interbank transfers, transaction history, customer onboarding and approvals remain unavailable.
 
 ## Validate
 

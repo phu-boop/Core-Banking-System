@@ -58,6 +58,20 @@ java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar dry
 java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar submit assignment.json --idempotency-key CHG-4001-assignment
 ```
 
+`scopeType` may be `SELF`, `ACCOUNT`, or `BRANCH`. For `SELF`, `scopeId` must match the
+target user's mapped Party ID. For `ACCOUNT` and `BRANCH`, use the canonical resource UUID.
+The Provisioner checks the UUID format but not resource ownership or existence; the separate
+approver must confirm the scope against the relevant service before approving.
+
+For the local retail transfer roles after Identity migration V10:
+
+- `RETAIL_CUSTOMER` v2 (`10000000-0000-4000-8000-00000000000b`): `SELF`, grants
+  `transfer:submit` and `account:read`.
+- `RETAIL_CUSTOMER` v1 (`10000000-0000-4000-8000-000000000001`): `ACCOUNT`, grants
+  `account:read` for that account UUID.
+- `RETAIL_CUSTOMER` v3 (`10000000-0000-4000-8000-00000000000c`): `BRANCH`, grants
+  `branch:read` for that branch UUID.
+
 Copy the returned `requestId` and `payloadHash` into the approval and application steps. Use a different operator for approval:
 
 ```sh
@@ -83,6 +97,17 @@ java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar ret
 ```
 
 The user remains disabled until `complete` verifies the Party, Account, Identity mapping and active Role Assignment. It then enables login while retaining Keycloak's `UPDATE_PASSWORD` action; the user must replace the temporary password at first sign-in. Reuse the same idempotency key to resume a partial run.
+
+For local transfer-UI testing, create the fixed second `PAYMENT`/`VND` account only after the Retail seed is `COMPLETED`. The command re-verifies the original Party, primary account and active assignment, then calls the Account owner API with a stable run-scoped idempotency key. It creates account number `DEMO-ACC-CUST-002`; it does not accept a caller-supplied Party or account number.
+
+```sh
+./mvnw -f tools/identity-provisioner-cli/pom.xml package
+SEED_TARGET_ENVIRONMENT=local ./deploy/local/seed-retail-transfer-test.sh RUN_ID
+```
+
+The script refuses non-local target values and the provisioner itself also requires its local-only configuration. The command uses the operator Device Authorization flow. A successful account seed does not authorize or submit a transfer; the customer must still have the appropriate `account:read SELF` and transfer/branch grants. The account is created through Account Service and is not automatically removed.
+
+Before running the script, rebuild/restart the updated Account Service and Identity Provisioner with their local-only seed settings enabled. The script does not start services or change their configuration.
 
 For revocation, the request file uses `action: "REVOKE_ASSIGNMENT"`, `targetUserId`, `assignmentId`, `reason`, and `ticketReference`. The API remains authoritative for validation and authorization. CLI errors include the HTTP status and structured API error code/message when available; bearer tokens and raw error payloads are not printed.
 

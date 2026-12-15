@@ -14,11 +14,12 @@ test("web client uses authorization code with PKCE and an exact local callback",
   assert.equal(client.standardFlowEnabled, true);
   assert.equal(client.directAccessGrantsEnabled, false);
   assert.equal(client.attributes["pkce.code.challenge.method"], "S256");
+  assert.equal(client.attributes["post.logout.redirect.uris"], "http://localhost:3000/login");
   assert.deepEqual(client.redirectUris, ["http://localhost:3000/api/auth/callback/keycloak"]);
   assert.deepEqual(client.webOrigins, ["http://localhost:3000"]);
 });
 
-test("web client access tokens include the Identity and Account API audiences", () => {
+test("web client access tokens include Identity, Account and Transfer API audiences", () => {
   const client = realm.clients.find((item) => item.clientId === "core-banking-web");
   const audienceMappers = client?.protocolMappers.filter(
     (mapper) => mapper.protocolMapper === "oidc-audience-mapper",
@@ -26,7 +27,7 @@ test("web client access tokens include the Identity and Account API audiences", 
 
   assert.deepEqual(
     audienceMappers?.map((mapper) => mapper.config["included.client.audience"]).sort(),
-    ["account-service", "identity-service"],
+    ["account-service", "identity-service", "transfer-service"],
   );
   assert.ok(audienceMappers?.every((mapper) => mapper.config["access.token.claim"] === "true"));
   assert.ok(audienceMappers?.every((mapper) => mapper.config["id.token.claim"] === "false"));

@@ -23,6 +23,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 @ConditionalOnProperty(prefix = "provisioner.retail-seed", name = "enabled", havingValue = "true")
@@ -113,7 +115,7 @@ public class RetailSeedService {
         }
         String actorSubject = actorSubject(actor);
         try {
-            verifyOwnerRecords(run, correlationId);
+            verifyOwnerRecords(run, correlationId, true);
             verifyRoleAssignment(run);
             store.setStatus(runId, "READY_TO_COMPLETE", null);
             RetailSeedStore.RetailSeedRun current = store.find(runId).orElseThrow();
@@ -141,11 +143,55 @@ public class RetailSeedService {
         }
     }
 
+    public AccountSeedClient.AccountSeedResult createSecondaryAccount(
+            UUID runId, Jwt actor, String correlationId) {
+        requireActiveOperator(actor);
+        RetailSeedRun run = store.find(runId)
+                .orElseThrow(() -> failure(
+                        HttpStatus.NOT_FOUND, "RETAIL_SEED_NOT_FOUND", "Retail seed run was not found"));
+        if (!"COMPLETED".equals(run.status()) || !SEED_CODE.equals(run.seedCode())
+                || run.partyId() == null || run.accountId() == null) {
+            throw failure(HttpStatus.CONFLICT, "RETAIL_SEED_NOT_COMPLETED",
+                    "The secondary test account requires a completed fixed Retail seed");
+        }
+
+        try {
+            verifyOwnerRecords(run, correlationId, false);
+            verifyRoleAssignment(run);
+            AccountSeedClient.AccountSeedResult account =
+                    accountSeedClient.ensureSecondaryAccount(
+                            run.partyId(), stageKey(run, "secondary-account"), correlationId);
+            if (account == null || account.accountId() == null
+                    || !run.partyId().equals(account.partyId())
+                    || !"DEMO-ACC-CUST-002".equals(account.accountNumber())
+                    || !"PAYMENT".equals(account.accountType())
+                    || !"VND".equals(account.currency())
+                    || !"ACTIVE".equals(account.status())) {
+                auditService.record(run, actorSubject(actor), "RETAIL_SEED:SECONDARY_ACCOUNT",
+                        "FAILED", correlationId, "ACCOUNT_SEED_MISMATCH");
+                throw failure(HttpStatus.CONFLICT, "ACCOUNT_SEED_MISMATCH",
+                        "Account owner record does not match the fixed secondary test account");
+            }
+            auditService.record(run, actorSubject(actor), "RETAIL_SEED:SECONDARY_ACCOUNT",
+                    "SUCCESS", correlationId, "ACCOUNT_CREATED");
+            return account;
+        } catch (SeedIntegrationException exception) {
+            auditService.record(run, actorSubject(actor), "RETAIL_SEED:SECONDARY_ACCOUNT",
+                    exception.conflict() ? "CONFLICT" : "FAILED", correlationId, exception.code());
+            throw failure(
+                    exception.conflict() ? HttpStatus.CONFLICT : HttpStatus.SERVICE_UNAVAILABLE,
+                    exception.code(), "The secondary test account could not be verified");
+        }
+    }
+
+    private static final Logger log = LoggerFactory.getLogger(RetailSeedService.class);
+
     private RetailSeedRun prepareStages(
             RetailSeedRun original, Jwt actor, String correlationId) {
         RetailSeedRun run = store.find(original.runId()).orElseThrow();
-        PartySeedClient.PartySeedResult party = partySeedClient.ensureParty(
-                stageKey(run, "party"), correlationId);
+        PartySeedClient.PartySeedResult party = run.partyId() == null
+                ? partySeedClient.ensureParty(stageKey(run, "party"), correlationId)
+                : partySeedClient.inspectParty(run.partyId(), correlationId);
         if (!"INDIVIDUAL".equals(party.partyType()) || !"ACTIVE".equals(party.status())) {
             throw failure(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_SEED_NOT_ELIGIBLE",
                     "Retail seed requires an ACTIVE INDIVIDUAL Party");
@@ -215,9 +261,24 @@ public class RetailSeedService {
     }
 
     private KeycloakAdminClient.KeycloakSeedUser verifyOwnerRecords(
-            RetailSeedRun run, String correlationId) {
-        PartySeedClient.PartySeedResult party = partySeedClient.ensureParty(
-                stageKey(run, "party"), correlationId);
+            RetailSeedRun run, String correlationId, boolean requirePasswordUpdate) {
+        PartySeedClient.PartySeedResult party =
+                partySeedClient.inspectParty(run.partyId(), correlationId);
+        log.info("""
+            [RETAIL-SEED] Checking Party owner record:
+            runId={}
+            correlationId={}
+            expectedPartyId={}
+            actualPartyId={}
+            partyType={}
+            status={}
+            """,
+            run.runId(),
+            correlationId,
+            run.partyId(),
+            party.partyId(),
+            party.partyType(),
+            party.status());
         if (!run.partyId().equals(party.partyId())
                 || !"INDIVIDUAL".equals(party.partyType()) || !"ACTIVE".equals(party.status())) {
             throw failure(HttpStatus.CONFLICT, "PARTY_SEED_MISMATCH",
@@ -241,7 +302,7 @@ public class RetailSeedService {
         if (!run.partyId().equals(user.partyId()) || !SEED_CODE.equals(user.seedCode())
                 || !"demo-customer-01".equals(user.username())
                 || !"demo-customer-01@example.test".equals(user.email())
-                || !user.passwordUpdateRequired()) {
+                || (requirePasswordUpdate && !user.passwordUpdateRequired())) {
             throw failure(HttpStatus.CONFLICT, "KEYCLOAK_USER_NOT_READY",
                     "Keycloak user must retain the required UPDATE_PASSWORD action");
         }

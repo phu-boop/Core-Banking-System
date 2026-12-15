@@ -32,7 +32,8 @@ public class BranchController {
                                                  @AuthenticationPrincipal Jwt jwt,
                                                  HttpServletRequest servletRequest) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
-                branchService.create(request, jwt, servletRequest.getHeader("X-Correlation-Id")));
+                branchService.create(request, jwt,
+                        (String) servletRequest.getAttribute(CorrelationIdFilter.CORRELATION_ID_ATTRIBUTE)));
     }
 
     @GetMapping("/{branchId}")

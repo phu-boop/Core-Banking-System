@@ -27,6 +27,9 @@ public class OidcAccountSeedClient implements AccountSeedClient {
             LoggerFactory.getLogger(OidcAccountSeedClient.class);
 
     private static final String SEED_CODE = "DEMO-CUST-001";
+    private static final String ACCOUNT_NUMBER = "DEMO-ACC-CUST-001";
+    private static final String SECONDARY_SEED_CODE = "DEMO-CUST-001-SECONDARY";
+    private static final String SECONDARY_ACCOUNT_NUMBER = "DEMO-ACC-CUST-002";
     private static final String CLIENT_REGISTRATION_ID = "seed-account";
     private static final String PRINCIPAL = "identity-provisioner-retail-seed";
     private static final String ENDPOINT = "/internal/v1/accounts/retail-seeds";
@@ -46,10 +49,28 @@ public class OidcAccountSeedClient implements AccountSeedClient {
             java.util.UUID partyId,
             String idempotencyKey,
             String correlationId) {
+        return ensureAccount(partyId, idempotencyKey, correlationId, SEED_CODE, ACCOUNT_NUMBER);
+    }
 
+    @Override
+    public AccountSeedResult ensureSecondaryAccount(
+            java.util.UUID partyId,
+            String idempotencyKey,
+            String correlationId) {
+        return ensureAccount(
+                partyId, idempotencyKey, correlationId,
+                SECONDARY_SEED_CODE, SECONDARY_ACCOUNT_NUMBER);
+    }
+
+    private AccountSeedResult ensureAccount(
+            java.util.UUID partyId,
+            String idempotencyKey,
+            String correlationId,
+            String seedCode,
+            String accountNumber) {
         log.info(
                 "Retail account seed started: partyId={}, correlationId={}, idempotencyKey={}, seedCode={}",
-                partyId, correlationId, idempotencyKey, SEED_CODE);
+                partyId, correlationId, idempotencyKey, seedCode);
 
         // STEP 1: Obtain OAuth2 Access Token
         var client = authorize();
@@ -83,7 +104,7 @@ public class OidcAccountSeedClient implements AccountSeedClient {
                         headers.set("Idempotency-Key", idempotencyKey);
                         headers.set("X-Correlation-ID", correlationId);
                     })
-                    .body(new AccountSeedRequest(SEED_CODE, partyId))
+                    .body(new AccountSeedRequest(seedCode, partyId))
                     .retrieve()
                     .body(AccountSeedResult.class);
 
@@ -163,7 +184,7 @@ public class OidcAccountSeedClient implements AccountSeedClient {
                     "ACCOUNT_SERVICE_INVALID_RESPONSE", false);
         }
 
-        if (!"DEMO-ACC-CUST-001".equals(response.accountNumber())) {
+        if (!accountNumber.equals(response.accountNumber())) {
             log.error("Account response validation failed: accountNumber mismatch, correlationId={}",
                     correlationId);
             throw new SeedIntegrationException(

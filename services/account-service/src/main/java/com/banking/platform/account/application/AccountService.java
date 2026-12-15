@@ -25,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountService {
     private static final String RETAIL_SEED_CODE = "DEMO-CUST-001";
     private static final String RETAIL_SEED_ACCOUNT_NUMBER = "DEMO-ACC-CUST-001";
+    private static final String RETAIL_SECONDARY_SEED_CODE = "DEMO-CUST-001-SECONDARY";
+    private static final String RETAIL_SECONDARY_ACCOUNT_NUMBER = "DEMO-ACC-CUST-002";
     private final AccountRepository repository;
     private final AccountIdempotencyStore idempotencyStore;
     private final PartyReferenceClient partyReferenceClient;
@@ -55,14 +57,18 @@ public class AccountService {
     @Transactional
     public AccountResponse createRetailSeed(
             String seedCode, UUID partyId, String actor, String idempotencyKey, String correlationId) {
-        if (!RETAIL_SEED_CODE.equals(seedCode) || partyId == null) {
+        String accountNumber = switch (seedCode == null ? "" : seedCode) {
+            case RETAIL_SEED_CODE -> RETAIL_SEED_ACCOUNT_NUMBER;
+            case RETAIL_SECONDARY_SEED_CODE -> RETAIL_SECONDARY_ACCOUNT_NUMBER;
+            default -> null;
+        };
+        if (accountNumber == null || partyId == null) {
             throw new InvalidAccountException("Only the approved Retail seed code and a partyId are accepted");
         }
-        CreateAccountRequest accountRequest =
-                new CreateAccountRequest(partyId, RETAIL_SEED_ACCOUNT_NUMBER);
+        CreateAccountRequest accountRequest = new CreateAccountRequest(partyId, accountNumber);
         return createValidated(
                 accountRequest, actor, idempotencyKey, correlationId,
-                new RetailSeedPayload(seedCode, partyId, RETAIL_SEED_ACCOUNT_NUMBER));
+                new RetailSeedPayload(seedCode, partyId, accountNumber));
     }
 
     private AccountResponse createValidated(

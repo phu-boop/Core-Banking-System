@@ -5,16 +5,24 @@ Private Spring Boot workload for controlled, out-of-band Identity Role Assignmen
 ## Current supported slice
 
 - Actions: `ASSIGN_ROLE` and `REVOKE_ASSIGNMENT`.
-- Assignments: only `SELF`, with `scopeId` equal to the active target mapping's `partyId`.
-- Revocation: only an active `SELF` assignment for the selected target and Party.
+- Assignments: `SELF`, `ACCOUNT`, and `BRANCH`. `SELF` must match the target mapping's
+  `partyId`; `ACCOUNT` and `BRANCH` require canonical UUID scope IDs.
+- Revocation: active `SELF`, `ACCOUNT`, or `BRANCH` assignments for the selected target.
 - Roles: only a published Role Version of an active Role with at least one Permission, all of which must be `ACTIVE`.
 - Operators and approvers: the token's issuer/subject must resolve to an active Identity mapping. An approver must differ from the requester; the requester cannot apply the approved request.
 - Requests: dry-run is read-only; submission requires an idempotency key and stores an immutable canonical payload/hash. Approval is bound to the hash. Submission, approval, application and their audit records are transactional. Reapplying a completed request returns its completed result.
-- Local seed: only `DEMO-CUST-001` can be prepared. Party, Keycloak user, Identity mapping, Account and pending Role Assignment are persisted/resumable; same-key retries do not reset the password or recreate owner records.
+- Local seed: only `DEMO-CUST-001` can be prepared. Party, Keycloak user, Identity mapping, primary Account and pending Role Assignment are persisted/resumable; same-key retries do not reset the password or recreate owner records. After completion, an operator may create the one fixed secondary `PAYMENT`/`VND` Account `DEMO-ACC-CUST-002` for local transfer UI testing.
 - The Party seed adapter consumes `partyId`, `partyType`, and `status` from the Party response; additional `PartyResponse` fields are intentionally ignored by that adapter.
 - Seed completion verifies the active Party, fixed Account, Identity mapping, completed two-person `RETAIL_CUSTOMER` v1 `SELF` assignment, and Keycloak `UPDATE_PASSWORD` action before enabling login. The user must change the temporary password at first sign-in.
 
-Organization/branch scopes, arbitrary mapping or Party changes, user searches, automatic cleanup, and production seeding remain out of scope.
+Organization scopes, arbitrary mapping or Party changes, user searches, automatic cleanup, and production seeding remain out of scope. The Provisioner validates `ACCOUNT` and `BRANCH` scope ID format but does not query those services to confirm resource existence or ownership; the independent approver must verify the IDs and authorization basis against the relevant system of record.
+
+Identity migration V10 enables `transfer:submit` and `branch:read`, publishes
+`RETAIL_CUSTOMER` v2 (account read + transfer submit), and publishes v3 (branch read).
+For retail transfer authorization, assign `RETAIL_CUSTOMER` v2 with `SELF` scope,
+`RETAIL_CUSTOMER` v1 with `ACCOUNT` scope for each permitted account, and `RETAIL_CUSTOMER`
+v3 with `BRANCH` scope for the processing branch. Transfer reads these scoped grants from
+Identity `/v1/identity/me`; these grants are not copied into Keycloak JWT claims.
 
 ## Private API
 
@@ -35,6 +43,7 @@ When `IDENTITY_PROVISIONER_RETAIL_SEED_ENABLED=true`, the following fixed-target
 | `POST` | `/internal/v1/retail-seeds/prepare` | `operator` | Create/resume `DEMO-CUST-001`; requires `Idempotency-Key`, reason and ticket reference |
 | `GET` | `/internal/v1/retail-seeds/{runId}` | `operator` or `approver` | Read stage IDs, status and safe error code |
 | `POST` | `/internal/v1/retail-seeds/{runId}/complete` | `operator` | Verify owners and applied role, then enable Keycloak login |
+| `POST` | `/internal/v1/retail-seeds/{runId}/secondary-account` | `operator` | For a completed seed, reverify Party, primary Account and assignment, then create the fixed second local VND Account through Account Service |
 
 Operator tokens must have audience `identity-provisioner` and the selected role in `resource_access.identity-provisioner-cli.roles`. Authority is not inferred from caller-supplied request fields. The issuer, audience, and client ID are configuration values.
 
@@ -83,7 +92,7 @@ Run this from the repository root. Maven does not load `.env` automatically. Do 
 
 The workflow does not modify Realm JSON or existing client secrets. In the already-imported `core-banking` realm, a realm administrator must configure three confidential service clients with service accounts and distinct secrets:
 
-1. `identity-provisioner-party-seeder`: audience `party-service`; client role `party-customer-seed-create`.
+1. `identity-provisioner-party-seeder`: audience `party-service`; client roles `party-customer-seed-create` and `party-reference-reader`.
 2. `identity-provisioner-account-seeder`: audience `account-service`; client role `account-retail-seed-create`.
 3. `identity-provisioner-keycloak-admin`: assign only the `realm-management` `manage-users` role needed for user create/read/update.
 
@@ -101,9 +110,12 @@ java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar ret
 # Use the returned roleRequestId and rolePayloadHash with approve/apply.
 java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar retail-seed status RUN_ID
 java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar retail-seed complete RUN_ID
+SEED_TARGET_ENVIRONMENT=local ./deploy/local/seed-retail-transfer-test.sh RUN_ID
 ```
 
 The `complete` command does not set or return credentials. It enables the user only after Party, Account, Identity and applied Role Assignment checks pass; Keycloak retains `UPDATE_PASSWORD` so the customer must replace the temporary password on first login.
+
+The secondary-account script is local-only, refuses a non-local issuer/API URL, requires the existing completed run ID, and invokes the operator Device Authorization flow. The route and Account owner API accept no caller-selected account number or Party. This creates a persistent local test Account; cleanup is not automatic.
 
 Run the workload from the repository root after setting those values:
 

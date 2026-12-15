@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { auth, signOut } from "@/auth";
+import { auth } from "@/auth";
+import { signOutAction } from "@/app/actions";
+import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 import { loadIdentityDirectory, type IdentityDirectoryLookup } from "@/lib/identity-directory-api";
 import { getToken } from "next-auth/jwt";
 import { headers } from "next/headers";
@@ -78,11 +80,6 @@ function directoryMessage(result: IdentityDirectoryLookup | "invalid-query") {
   }
 }
 
-async function signOutAction() {
-  "use server";
-  await signOut({ redirectTo: "/login" });
-}
-
 export default async function UserDirectoryPage({ searchParams }: UserDirectoryPageProps) {
   await connection();
   const session = await auth();
@@ -133,42 +130,45 @@ export default async function UserDirectoryPage({ searchParams }: UserDirectoryP
   };
 
   return (
-    <div className="directory-shell">
-      <header className="directory-topbar">
-        <Link className="directory-brand" href="/" aria-label="Trở về tổng quan">
-          <span className="directory-brand-mark" aria-hidden="true">CB</span>
-          <span>
-            <strong>Core Banking</strong>
-            <small>IDENTITY OPERATIONS</small>
-          </span>
-        </Link>
-        <div className="directory-account">
-          <span title={displayName}>{displayName}</span>
-          <form action={signOutAction}>
-            <button className="logout-button" type="submit">Đăng xuất</button>
-          </form>
-        </div>
-      </header>
+    <div className="app-shell">
+      <WorkspaceSidebar activeHref="/admin/users" />
+      <div className="main-region">
+        <div className="directory-shell">
+          <header className="directory-topbar">
+            <Link className="directory-brand" href="/" aria-label="Trở về tổng quan">
+              <span className="directory-brand-mark" aria-hidden="true">CB</span>
+              <span>
+                <strong>Core Banking</strong>
+                <small>IDENTITY OPERATIONS</small>
+              </span>
+            </Link>
+            <div className="directory-account">
+              <span title={displayName}>{displayName}</span>
+              <form action={signOutAction}>
+                <button className="logout-button" type="submit">Đăng xuất</button>
+              </form>
+            </div>
+          </header>
 
-      <main className="directory-main">
-        <nav className="directory-breadcrumbs" aria-label="Đường dẫn">
-          <Link href="/">Tổng quan</Link>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">Quản lý người dùng</span>
-        </nav>
-        <section className="directory-heading" aria-labelledby="directory-title">
-          <div>
-            <p className="eyebrow">IDENTITY · PARTY-SCOPED</p>
-            <h1 id="directory-title">Quản lý người dùng</h1>
-            <p>
-              Chỉ hiển thị hồ sơ thuộc Party được cấp quyền. Màn hình này chỉ đọc; thay đổi quyền
-              vẫn thực hiện qua quy trình operator riêng.
-            </p>
-          </div>
-          <span className="secure-label">Tra cứu được bảo vệ</span>
-        </section>
+          <main className="directory-main">
+            <nav className="directory-breadcrumbs" aria-label="Đường dẫn">
+              <Link href="/">Tổng quan</Link>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page">Quản lý người dùng</span>
+            </nav>
+            <section className="directory-heading" aria-labelledby="directory-title">
+              <div>
+                <p className="eyebrow">IDENTITY · PARTY-SCOPED</p>
+                <h1 id="directory-title">Quản lý người dùng</h1>
+                <p>
+                  Chỉ hiển thị hồ sơ thuộc Party được cấp quyền. Màn hình này chỉ đọc; thay đổi quyền
+                  vẫn thực hiện qua quy trình operator riêng.
+                </p>
+              </div>
+              <span className="secure-label">Tra cứu được bảo vệ</span>
+            </section>
 
-        <section className="panel directory-panel" aria-labelledby="directory-search-title">
+            <section className="panel directory-panel" aria-labelledby="directory-search-title">
           <div className="panel-heading">
             <div>
               <p className="eyebrow">TRA CỨU CÓ PHẠM VI</p>
@@ -197,17 +197,17 @@ export default async function UserDirectoryPage({ searchParams }: UserDirectoryP
               được tiết lộ.
             </p>
           </form>
-        </section>
+            </section>
 
-        {message ? (
-          <section className={`directory-message ${message.className}`} role="status">
-            <strong>{message.title}</strong>
-            <p>{message.detail}</p>
-          </section>
-        ) : null}
+            {message ? (
+              <section className={`directory-message ${message.className}`} role="status">
+                <strong>{message.title}</strong>
+                <p>{message.detail}</p>
+              </section>
+            ) : null}
 
-        {directory ? (
-          <section className="panel directory-results" aria-labelledby="directory-results-title">
+            {directory ? (
+              <section className="panel directory-results" aria-labelledby="directory-results-title">
             <div className="panel-heading">
               <div>
                 <p className="eyebrow">HỒ SƠ TRONG PARTY ĐƯỢC CẤP</p>
@@ -314,9 +314,11 @@ export default async function UserDirectoryPage({ searchParams }: UserDirectoryP
               Trạng thái assignment và thời hạn được hiển thị đúng như Identity trả về. Dịch vụ
               nghiệp vụ vẫn tự xác thực quyền trên tài nguyên; màn hình này không cấp quyền.
             </p>
-          </section>
-        ) : null}
-      </main>
+              </section>
+            ) : null}
+          </main>
+        </div>
+      </div>
     </div>
   );
 }

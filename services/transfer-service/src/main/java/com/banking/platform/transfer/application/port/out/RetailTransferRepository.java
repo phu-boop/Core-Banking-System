@@ -16,6 +16,8 @@ public interface RetailTransferRepository {
 
     Optional<RetailTransferRecord> find(UUID transferId);
 
+    boolean isSubmittedBy(UUID transferId, String actorSubject);
+
     void updateStatus(UUID transferId, TransferStatus status, UUID ledgerJournalId);
 
     void audit(UUID transferId, String actor, String action, String result,

@@ -70,3 +70,23 @@ java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar \
 ```
 
 The seed is ready only when this command returns `COMPLETED`. The Keycloak user remains disabled until then; first sign-in requires changing the temporary password. Do not start another seed run after completion.
+
+
+```cd /home/phudev/Developer/projects/Core-Banking-System
+
+set -a
+. ./deploy/local/.env.example
+set +a
+
+export TRANSFER_DATASOURCE_USERNAME=transfer_service_app
+export TRANSFER_DATASOURCE_PASSWORD="$TRANSFER_SERVICE_APP_PASSWORD"
+export SPRING_FLYWAY_ENABLED=true
+export SPRING_FLYWAY_USER=transfer_service_migrator
+export SPRING_FLYWAY_PASSWORD="$TRANSFER_SERVICE_MIGRATOR_PASSWORD"
+export SPRING_FLYWAY_DEFAULT_SCHEMA=transfer_schema
+export SERVER_PORT=0
+
+./mvnw -pl services/transfer-service \
+  -Dspring-boot.run.workingDirectory="$PWD" \
+  spring-boot:run
+```

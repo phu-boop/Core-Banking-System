@@ -32,6 +32,8 @@ class OidcAccountSeedClientTests {
             UUID.fromString("4338db63-0776-4da7-b612-583f31a69334");
     private static final UUID PARTY_ID =
             UUID.fromString("1c29a3c8-5d8d-494d-aee2-7e365b713789");
+    private static final UUID SECONDARY_ACCOUNT_ID =
+            UUID.fromString("8aa2afce-1836-4792-97ae-f7ff29524f36");
     private static final String IDEMPOTENCY_KEY = "retail-seed:run-id:account";
     private static final String CORRELATION_ID = "retail-seed-test-correlation";
     private static final OffsetDateTime CREATED_AT =
@@ -40,6 +42,18 @@ class OidcAccountSeedClientTests {
             {
               "accountId":"4338db63-0776-4da7-b612-583f31a69334",
               "accountNumber":"DEMO-ACC-CUST-001",
+              "partyId":"1c29a3c8-5d8d-494d-aee2-7e365b713789",
+              "accountType":"PAYMENT",
+              "status":"ACTIVE",
+              "currency":"VND",
+              "createdAt":"2026-12-07T04:29:23.102+07:00",
+              "updatedAt":"2026-12-07T04:29:23.102+07:00"
+            }
+            """;
+    private static final String SECONDARY_ACCOUNT_RESPONSE = """
+            {
+              "accountId":"8aa2afce-1836-4792-97ae-f7ff29524f36",
+              "accountNumber":"DEMO-ACC-CUST-002",
               "partyId":"1c29a3c8-5d8d-494d-aee2-7e365b713789",
               "accountType":"PAYMENT",
               "status":"ACTIVE",
@@ -97,6 +111,30 @@ class OidcAccountSeedClientTests {
         assertThat(result.status()).isEqualTo("ACTIVE");
         assertThat(result.createdAt()).isEqualTo(CREATED_AT);
         assertThat(result.updatedAt()).isEqualTo(CREATED_AT);
+        server.verify();
+    }
+
+    @Test
+    void requestsOnlyTheFixedSecondaryAccountForTheProvidedParty() {
+        server.expect(requestTo("http://localhost:8085/internal/v1/accounts/retail-seeds"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Idempotency-Key", "retail-seed:run-id:secondary-account"))
+                .andExpect(header("X-Correlation-ID", CORRELATION_ID))
+                .andExpect(jsonPath("$.seedCode").value("DEMO-CUST-001-SECONDARY"))
+                .andExpect(jsonPath("$.partyId").value(PARTY_ID.toString()))
+                .andRespond(withStatus(HttpStatus.CREATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(SECONDARY_ACCOUNT_RESPONSE));
+
+        AccountSeedResult result = client.ensureSecondaryAccount(
+                PARTY_ID, "retail-seed:run-id:secondary-account", CORRELATION_ID);
+
+        assertThat(result.accountId()).isEqualTo(SECONDARY_ACCOUNT_ID);
+        assertThat(result.partyId()).isEqualTo(PARTY_ID);
+        assertThat(result.accountNumber()).isEqualTo("DEMO-ACC-CUST-002");
+        assertThat(result.accountType()).isEqualTo("PAYMENT");
+        assertThat(result.currency()).isEqualTo("VND");
+        assertThat(result.status()).isEqualTo("ACTIVE");
         server.verify();
     }
 }

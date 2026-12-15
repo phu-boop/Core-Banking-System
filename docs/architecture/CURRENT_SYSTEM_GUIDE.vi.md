@@ -15,7 +15,7 @@ Một số luồng nghiệp vụ đã chạy được ở mức lát cắt đầ
 - Thiết lập approval policy, gửi yêu cầu duyệt và kiểm tra trạng thái duyệt.
 - Retail Seed cố định `DEMO-CUST-001` cho môi trường local.
 
-Điều này **không** có nghĩa hệ thống đã hỗ trợ đầy đủ vận hành ngân hàng thật: chưa có nhà cung cấp thanh toán liên ngân hàng production hoặc settlement/reconciliation hoàn chỉnh; giao diện web mới có danh sách account chỉ đọc, chưa tích hợp transaction, customer onboarding hay approval.
+Điều này **không** có nghĩa hệ thống đã hỗ trợ đầy đủ vận hành ngân hàng thật: chưa có nhà cung cấp thanh toán liên ngân hàng production hoặc settlement/reconciliation hoàn chỉnh; giao diện web có danh sách account chỉ đọc và form khởi tạo retail internal transfer, nhưng chưa có transaction history, customer onboarding, corporate/interbank transfer hay approval UI. Luồng transfer UI cần đúng audience, grant account/branch và processing branch được cấu hình phía server; không đồng nghĩa đã sẵn sàng production.
 
 ## 2. Bản đồ thành phần
 
@@ -151,13 +151,13 @@ Payment Service lưu submission và dispatch intent trước, worker gọi provi
 - `X-Correlation-Id` được dùng để nối log/audit giữa các bước; idempotency key bảo vệ một số lệnh khỏi tạo trùng khi retry.
 - Các database runtime role bị giới hạn vào schema/tables thuộc owner; không dùng runtime role để chạy migration.
 - API Gateway, event broker và nhà cung cấp production cho một số tích hợp chưa được quyết định. REST là lựa chọn cho các giao tiếp đồng bộ trong lát cắt hiện tại; điều đó không có nghĩa event-driven broker đã được chọn.
-- Frontend vẫn là workspace từng phần: ngoài Identity UI đã có trang account retail chỉ đọc, nhưng chưa phải giao diện ngân hàng đầy đủ. Xem [README frontend](../../frontend/README.md).
+- Frontend vẫn là workspace từng phần: có trang account retail chỉ đọc và form retail internal transfer dùng API proxy cùng origin; chưa phải giao diện ngân hàng đầy đủ. Xem [README frontend](../../frontend/README.md).
 
 ## 8. Đã có và chưa nên hiểu là hoàn tất
 
 **Có trong code hiện tại:** các service Spring Boot và schema riêng; Party/Account/Identity slices; catalog role/permission; Provisioner workflow; branch/org/approval slices; Ledger journal/balance/reversal; retail internal transfer; Payment boundary với trạng thái unresolved; Audit, Notification, Reporting và API docs service.
 
-**Chưa hoàn tất hoặc còn mở:** API Gateway; event broker và event delivery tổng quát; authorization chuyển hết sang Identity; onboarding/duplicate resolution hoàn chỉnh; corporate transfer execution adapter; interbank provider/protocol và settlement/reconciliation production; notification provider thật; UI cho account/customer/transfer/approval; production deployment/secret-store choices.
+**Chưa hoàn tất hoặc còn mở:** API Gateway; event broker và event delivery tổng quát; authorization chuyển hết sang Identity; onboarding/duplicate resolution hoàn chỉnh; corporate transfer execution adapter; interbank provider/protocol và settlement/reconciliation production; notification provider thật; customer transaction history, onboarding và corporate approval UI; production deployment/secret-store choices. Retail transfer UI chưa thay thế các gate authorization/runtime và chưa phải production-ready.
 
 Một endpoint hoặc module tồn tại không tự chứng minh luồng nghiệp vụ đã đầy đủ end-to-end hoặc production-ready. Cần phân biệt:
 

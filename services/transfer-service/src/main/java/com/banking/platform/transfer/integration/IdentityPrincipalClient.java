@@ -35,7 +35,6 @@ public class IdentityPrincipalClient {
     public record IdentityPrincipal(
             UUID userId,
             UUID partyId,
-            String status,
             java.util.List<Grant> grants) {
         public record Grant(String permission, String scopeType, String scopeId) {
         }

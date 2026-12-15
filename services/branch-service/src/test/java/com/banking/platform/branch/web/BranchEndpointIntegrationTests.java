@@ -150,6 +150,26 @@ class BranchEndpointIntegrationTests {
     }
 
     @Test
+    void createsBranchWithoutCallerCorrelationIdAndAuditsGeneratedId() throws Exception {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth("admin-token");
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        ResponseEntity<String> created = restTemplate.postForEntity(
+                "/v1/branches",
+                new HttpEntity<>(createBody("HCM-02", "Ho Chi Minh"), headers),
+                String.class);
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String correlationId = created.getHeaders().getFirst("X-Correlation-Id");
+        assertThat(correlationId).isNotBlank();
+        String resourceId = objectMapper.readTree(created.getBody()).get("branchId").asText();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT correlation_id FROM branch_schema.branch_audit WHERE resource_id = ?",
+                String.class, resourceId)).isEqualTo(correlationId);
+    }
+
+    @Test
     void codeIsUniqueWithoutCaseSensitivityAndScopedReadHidesOtherBranches() throws Exception {
         ResponseEntity<String> first = post("admin-token", "HN-01", "Ha Noi");
         ResponseEntity<String> duplicate = post("admin-token", "hn-01", "Another Name");

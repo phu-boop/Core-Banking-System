@@ -49,16 +49,16 @@ public class PartyService {
             if (!record.payloadHash().equals(hash)) {
                 throw new IdempotencyConflictException();
             }
-            if (record.expiresAt().isBefore(Instant.now())) {
-                idempotencyStore.refreshExpired(
-                        actor, operation, businessScope, idempotencyKey, hash,
-                        Instant.now().plusSeconds(24 * 60 * 60));
-            } else if (!record.responseBody().isBlank()) {
+            if (!record.responseBody().isBlank()) {
                 try {
                     return objectMapper.readValue(record.responseBody(), PartyResponse.class);
                 } catch (JsonProcessingException exception) {
                     throw new IllegalStateException("Cannot replay party create response", exception);
                 }
+            } else if (record.expiresAt().isBefore(Instant.now())) {
+                idempotencyStore.refreshExpired(
+                        actor, operation, businessScope, idempotencyKey, hash,
+                        Instant.now().plusSeconds(24 * 60 * 60));
             } else if (reservationInserted == 0) {
                 throw new IdempotencyInProgressException();
             }

@@ -1,0 +1,12 @@
+{
+  "action": "ASSIGN_ROLE",
+  "targetUserId": "9ebad1eb-5747-46d3-8357-dee850a77bc7",
+  "roleVersionId": "10000000-0000-4000-8000-00000000000b",
+  "scopeType": "SELF",
+  "scopeId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+  "validFrom": "2026-12-15T17:11:02Z",
+  "expiresAt": null,
+  "assignmentId": null,
+  "reason": "Grant retail customer self access",
+  "ticketReference": "LOCAL-RETAIL-SELF-001"
+}
