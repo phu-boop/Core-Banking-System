@@ -12,11 +12,18 @@ class IdentityProvisionerCliTests {
     @Test
     void helpListsOnlyTheSupportedProvisioningCommandsWithoutAuthenticating() {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        CommandLine cli = new CommandLine(new IdentityProvisionerCli())
+        CommandLine root = new CommandLine(new IdentityProvisionerCli())
                 .setOut(new PrintWriter(output, true, StandardCharsets.UTF_8));
 
-        assertThat(cli.execute("--help")).isZero();
+        assertThat(root.execute("--help")).isZero();
         assertThat(output.toString(StandardCharsets.UTF_8))
                 .contains("dry-run", "submit", "get", "approve", "apply", "retail-seed");
+
+        output.reset();
+        CommandLine retailSeed = root.getSubcommands().get("retail-seed")
+                .setOut(new PrintWriter(output, true, StandardCharsets.UTF_8));
+        assertThat(retailSeed.execute("--help")).isZero();
+        assertThat(output.toString(StandardCharsets.UTF_8))
+                .contains("prepare", "status", "complete", "secondary-account");
     }
 }

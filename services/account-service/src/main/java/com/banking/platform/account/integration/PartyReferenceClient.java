@@ -4,7 +4,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface PartyReferenceClient {
-    Optional<PartyReference> findById(UUID partyId);
+    Optional<PartyReference> findById(UUID partyId, String correlationId);
 
     class PartyServiceUnavailableException extends RuntimeException {
         public PartyServiceUnavailableException(Throwable cause) {

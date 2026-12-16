@@ -42,14 +42,23 @@ public class TransferController {
         channelAuthorization.requireRetailSubmit(jwt, request.processingBranchId(),
                 request.sourceAccountId(), request.destinationAccountId());
         return retailService.submit(request, idempotencyKey, jwt.getSubject(),
-                correlationId(servletRequest));
+                correlationId(servletRequest), jwt.getTokenValue());
     }
 
     @GetMapping("/internal/{transferId}")
     public RetailTransferRecord getInternal(@PathVariable UUID transferId,
                                             @AuthenticationPrincipal Jwt jwt) {
-        channelAuthorization.requireTransferRead(jwt, transferId);
+        requireTransferRead(jwt, transferId);
         return retailService.get(transferId);
+    }
+
+    @PostMapping("/internal/{transferId}/reconcile")
+    public RetailTransferRecord reconcileInternal(@PathVariable UUID transferId,
+                                                  @AuthenticationPrincipal Jwt jwt,
+                                                  HttpServletRequest servletRequest) {
+        requireTransferRead(jwt, transferId);
+        return retailService.reconcile(
+                transferId, jwt.getSubject(), correlationId(servletRequest));
     }
 
     @PostMapping
@@ -100,5 +109,10 @@ public class TransferController {
     private String correlationId(HttpServletRequest request) {
         Object value = request.getAttribute(CorrelationIdFilter.ATTRIBUTE);
         return value instanceof String text ? text : "";
+    }
+
+    private void requireTransferRead(Jwt jwt, UUID transferId) {
+        channelAuthorization.requireTransferRead(
+                jwt, transferId, retailService.isSubmittedBy(transferId, jwt.getSubject()));
     }
 }

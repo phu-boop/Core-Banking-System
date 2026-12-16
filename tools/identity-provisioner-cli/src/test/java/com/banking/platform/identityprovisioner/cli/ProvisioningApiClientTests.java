@@ -6,12 +6,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.Base64;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,6 +85,35 @@ class ProvisioningApiClientTests {
     }
 
     @Test
+    void debugTokenDiagnosticsNeverPrintTheAccessToken() {
+        String accessToken = "header."
+                + Base64.getUrlEncoder().withoutPadding().encodeToString(
+                        "{\"iss\":\"https://issuer.example\",\"aud\":\"identity-provisioner\"}"
+                                .getBytes(StandardCharsets.UTF_8))
+                + ".signature";
+        String originalProperty =
+                System.getProperty("identity.provisioner.cli.debug-token-claims");
+        PrintStream originalError = System.err;
+        ByteArrayOutputStream errorOutput = new ByteArrayOutputStream();
+        try {
+            System.setProperty("identity.provisioner.cli.debug-token-claims", "true");
+            System.setErr(new PrintStream(errorOutput, true, StandardCharsets.UTF_8));
+            apiClient(accessToken);
+        } finally {
+            System.setErr(originalError);
+            if (originalProperty == null) {
+                System.clearProperty("identity.provisioner.cli.debug-token-claims");
+            } else {
+                System.setProperty("identity.provisioner.cli.debug-token-claims", originalProperty);
+            }
+        }
+
+        assertThat(errorOutput.toString(StandardCharsets.UTF_8))
+                .contains("JWT diagnostic")
+                .doesNotContain(accessToken);
+    }
+
+    @Test
     void submitsRetailSeedPrepareToTheDedicatedEndpointWithoutCredentials() {
         AtomicReference<String> requestPath = new AtomicReference<>();
         AtomicReference<String> idempotencyKey = new AtomicReference<>();
@@ -102,6 +134,28 @@ class ProvisioningApiClientTests {
                 .contains("\"ticketReference\":\"LOCAL-TEST-1\"")
                 .doesNotContain("password");
         assertThat(response).contains("c735ac0d-51b9-4cec-9f62-2cab034ddfbb");
+    }
+
+    @Test
+    void requestsTheFixedSecondaryAccountUsingTheCompletedSeedRunId() {
+        UUID runId = UUID.fromString("c735ac0d-51b9-4cec-9f62-2cab034ddfbb");
+        AtomicReference<String> requestPath = new AtomicReference<>();
+        AtomicReference<String> requestBody = new AtomicReference<>();
+        server.createContext("/internal/v1/retail-seeds/" + runId + "/secondary-account", exchange -> {
+            requestPath.set(exchange.getRequestURI().getPath());
+            requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, 201, """
+                    {"accountNumber":"DEMO-ACC-CUST-002","currency":"VND"}
+                    """);
+        });
+
+        String response = apiClient("secret-access-token")
+                .createSecondaryRetailSeedAccount(runId);
+
+        assertThat(requestPath.get())
+                .isEqualTo("/internal/v1/retail-seeds/" + runId + "/secondary-account");
+        assertThat(requestBody.get()).isEqualTo("{}");
+        assertThat(response).contains("DEMO-ACC-CUST-002").doesNotContain("secret-access-token");
     }
 
     private ProvisioningApiClient apiClient(String token) {

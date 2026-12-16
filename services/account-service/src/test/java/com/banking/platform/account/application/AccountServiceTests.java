@@ -15,6 +15,7 @@ import com.banking.platform.account.integration.PartyReference;
 import com.banking.platform.account.integration.PartyReferenceClient;
 import com.banking.platform.account.web.CreateAccountRequest;
 import com.banking.platform.account.web.StateChangeRequest;
+import com.banking.platform.account.domain.AccountEligibilityResponse;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -56,7 +57,7 @@ class AccountServiceTests {
         });
         when(idempotencyStore.find(any(), any())).thenAnswer(invocation ->
                 Optional.of(new AccountIdempotencyStore.Record(requestHash.get(), null)));
-        when(partyReferenceClient.findById(partyId)).thenReturn(Optional.of(
+        when(partyReferenceClient.findById(partyId, "corr")).thenReturn(Optional.of(
                 new PartyReference(partyId, "ORGANIZATION", "ACTIVE")));
 
         assertThatThrownBy(() -> service().create(
@@ -92,7 +93,7 @@ class AccountServiceTests {
                     invocation.getArgument(2)));
             return null;
         }).when(idempotencyStore).complete(any(), any(), any());
-        when(partyReferenceClient.findById(partyId))
+        when(partyReferenceClient.findById(partyId, "corr"))
                 .thenReturn(Optional.of(new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
         when(repository.create(any(), any(), any())).thenReturn(account);
 
@@ -109,6 +110,32 @@ class AccountServiceTests {
         assertThatThrownBy(() -> service.create(
                 new CreateAccountRequest(partyId, "DEMO-ACC-002"), "actor", "key", "corr"))
                 .isInstanceOf(AccountService.IdempotencyConflictException.class);
+    }
+
+    @Test
+    void returnsAccountEligibilityWithoutExposingAccountNumber() {
+        UUID accountId = UUID.randomUUID();
+        UUID partyId = UUID.randomUUID();
+        AccountResponse account = new AccountResponse(
+                accountId, "123456789", partyId, "PAYMENT", AccountStatus.BLOCKED,
+                "VND", OffsetDateTime.now(), OffsetDateTime.now());
+        when(repository.findById(accountId)).thenReturn(Optional.of(account));
+
+        AccountEligibilityResponse result = service().eligibility(accountId);
+
+        assertThat(result.accountId()).isEqualTo(accountId);
+        assertThat(result.partyId()).isEqualTo(partyId);
+        assertThat(result.status()).isEqualTo(AccountStatus.BLOCKED);
+        assertThat(result.currency()).isEqualTo("VND");
+    }
+
+    @Test
+    void eligibilityFailsClosedForUnknownAccount() {
+        UUID accountId = UUID.randomUUID();
+        when(repository.findById(accountId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service().eligibility(accountId))
+                .isInstanceOf(AccountService.AccountNotFoundException.class);
     }
 
     @Test

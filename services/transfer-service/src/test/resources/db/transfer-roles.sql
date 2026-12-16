@@ -1,0 +1,11 @@
+CREATE ROLE transfer_service_migrator
+    LOGIN PASSWORD 'migrator-test-password'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+
+CREATE ROLE transfer_service_app
+    LOGIN PASSWORD 'app-test-password'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+
+CREATE SCHEMA transfer_schema AUTHORIZATION transfer_service_migrator;
+REVOKE ALL ON SCHEMA transfer_schema FROM PUBLIC;
+GRANT USAGE ON SCHEMA transfer_schema TO transfer_service_app;

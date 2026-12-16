@@ -40,7 +40,7 @@ public class IdentitySecurityConfiguration {
                                 "/actuator/health",
                                 "/actuator/health/**",
                                 "/v3/api-docs",
-                                "/v3/api-docs/**")
+                                "/v3/api-docs/**","/v1/identity/me/**")
                         .permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(jwt ->

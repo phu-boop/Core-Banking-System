@@ -1,5 +1,3 @@
-CREATE SCHEMA IF NOT EXISTS notification_schema;
-
 CREATE TABLE notification_schema.notifications (
     notification_id UUID PRIMARY KEY,
     notification_key VARCHAR(255) UNIQUE NOT NULL,

@@ -50,7 +50,7 @@ final class ProvisioningApiClient {
                     .path(configuration.clientId())
                     .path("roles");
 
-            System.err.println("JWT diagnostic (claims are unverified; token hidden):" + accessToken);
+            System.err.println("JWT diagnostic (claims are unverified; token hidden).");
             System.err.println("  iss: " + claims.path("iss").asText("<missing>"));
             System.err.println("  aud: " + (audience.isMissingNode() ? "<missing>" : audience));
             System.err.println("  azp: " + claims.path("azp").asText("<missing>"));
@@ -109,6 +109,11 @@ final class ProvisioningApiClient {
     String completeRetailSeed(UUID runId) {
         return sendInternal(
                 "POST", "/internal/v1/retail-seeds/" + runId + "/complete", "{}", null);
+    }
+
+    String createSecondaryRetailSeedAccount(UUID runId) {
+        return sendInternal(
+                "POST", "/internal/v1/retail-seeds/" + runId + "/secondary-account", "{}", null);
     }
 
     private String send(String method, String path, String body, String idempotencyKey) {

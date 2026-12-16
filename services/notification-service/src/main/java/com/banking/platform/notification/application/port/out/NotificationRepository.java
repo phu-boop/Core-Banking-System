@@ -1,6 +1,7 @@
 package com.banking.platform.notification.application.port.out;
 
 import com.banking.platform.notification.domain.NotificationAttempt;
+import com.banking.platform.notification.domain.NotificationInboxItem;
 import com.banking.platform.notification.domain.NotificationRecord;
 import com.banking.platform.notification.domain.NotificationRequest;
 import com.banking.platform.notification.domain.NotificationStatus;
@@ -25,6 +26,12 @@ public interface NotificationRepository {
                                       com.banking.platform.notification.domain.NotificationStatus status,
                                       String providerReference, String errorCode);
     List<NotificationAttempt> findAttempts(UUID notificationId);
+    boolean recordTransferFailure(UUID eventId, String consumerName, String eventType,
+                                  NotificationRequest request, UUID transferId,
+                                  String failureCode, Instant occurredAt);
+    List<NotificationInboxItem> findInbox(String recipientRef, int limit);
+    Optional<NotificationInboxItem> markRead(UUID notificationId, String recipientRef,
+                                             Instant readAt);
 
     record DeliveryDispatch(NotificationRecord notification, UUID claimToken) {
     }

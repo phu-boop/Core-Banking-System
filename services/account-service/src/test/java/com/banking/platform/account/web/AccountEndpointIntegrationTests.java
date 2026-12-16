@@ -2,12 +2,15 @@ package com.banking.platform.account.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.banking.platform.account.AccountServiceApplication;
 import com.banking.platform.account.domain.AccountStatus;
 import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.integration.IdentityGrant;
 import com.banking.platform.account.integration.IdentityPrincipal;
 import com.banking.platform.account.integration.IdentityPrincipalClient;
+import com.banking.platform.account.integration.IdentityServiceUnavailableException;
 import com.banking.platform.account.integration.PartyReference;
 import com.banking.platform.account.integration.PartyReferenceClient;
 import java.util.Optional;
@@ -84,7 +87,7 @@ class AccountEndpointIntegrationTests {
         headers.setBearerAuth("test-token");
 
         UUID partyId = UUID.randomUUID();
-        when(partyReferenceClient.findById(partyId)).thenReturn(Optional.of(
+        when(partyReferenceClient.findById(partyId, "none")).thenReturn(Optional.of(
                 new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
         headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
         CreateAccountRequest request = new CreateAccountRequest(partyId, "ACC-" + UUID.randomUUID().toString().substring(0, 8));
@@ -120,7 +123,7 @@ class AccountEndpointIntegrationTests {
                         List.of(new IdentityGrant("account:read", "SELF", partyId.toString()))));
         HttpHeaders headers = bearerHeaders();
         headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
-        when(partyReferenceClient.findById(partyId)).thenReturn(Optional.of(
+        when(partyReferenceClient.findById(partyId, "none")).thenReturn(Optional.of(
                 new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
         CreateAccountRequest request = new CreateAccountRequest(
                 partyId, "ACC-" + UUID.randomUUID().toString().substring(0, 8));
@@ -152,7 +155,7 @@ class AccountEndpointIntegrationTests {
                         List.of(new IdentityGrant("account:read", "SELF", ownerPartyId.toString()))));
         HttpHeaders headers = bearerHeaders();
         headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
-        when(partyReferenceClient.findById(ownerPartyId)).thenReturn(Optional.of(
+        when(partyReferenceClient.findById(ownerPartyId, "none")).thenReturn(Optional.of(
                 new PartyReference(ownerPartyId, "INDIVIDUAL", "ACTIVE")));
         CreateAccountRequest request = new CreateAccountRequest(
                 ownerPartyId, "ACC-" + UUID.randomUUID().toString().substring(0, 8));
@@ -171,6 +174,124 @@ class AccountEndpointIntegrationTests {
     }
 
     @Test
+    void customerCanListOnlyOwnAccountsWithMaskedNumbersAndActualStatuses() throws Exception {
+        UUID ownerPartyId = UUID.randomUUID();
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        AccountResponse blocked = createAccount(ownerPartyId, "DEMO-ACC-OWNER-1234");
+        AccountResponse closed = createAccount(ownerPartyId, "DEMO-ACC-OWNER-5678");
+        AccountResponse other = createAccount(UUID.randomUUID(), "DEMO-ACC-OTHER-9876");
+        jdbcTemplate.update("UPDATE account_schema.account SET status = 'BLOCKED' WHERE account_id = ?",
+                blocked.accountId());
+        jdbcTemplate.update("UPDATE account_schema.account SET status = 'CLOSED' WHERE account_id = ?",
+                closed.accountId());
+
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        ownerPartyId,
+                        List.of(new IdentityGrant("account:read", "SELF", ownerPartyId.toString()))));
+
+        var response = rest.exchange(
+                "/v1/accounts?partyId=" + other.partyId(),
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode accounts = new ObjectMapper().readTree(response.getBody()).path("accounts");
+        assertThat(accounts).hasSize(2);
+        List<JsonNode> listedAccounts = List.of(accounts.get(0), accounts.get(1));
+        assertThat(listedAccounts)
+                .extracting(account -> account.path("accountId").asText())
+                .containsExactlyInAnyOrder(blocked.accountId().toString(), closed.accountId().toString());
+        assertThat(listedAccounts)
+                .extracting(account -> account.path("status").asText())
+                .containsExactlyInAnyOrder("BLOCKED", "CLOSED");
+        assertThat(listedAccounts).anySatisfy(account -> {
+            assertThat(account.path("accountId").asText()).isEqualTo(blocked.accountId().toString());
+            assertThat(account.path("maskedAccountNumber").asText()).endsWith("1234");
+        });
+        assertThat(listedAccounts).anySatisfy(account -> {
+            assertThat(account.path("accountId").asText()).isEqualTo(closed.accountId().toString());
+            assertThat(account.path("maskedAccountNumber").asText()).endsWith("5678");
+        });
+        assertThat(listedAccounts).allSatisfy(account -> {
+            assertThat(account.path("maskedAccountNumber").asText()).startsWith("****");
+            assertThat(account.path("accountType").asText()).isEqualTo("PAYMENT");
+            assertThat(account.path("currency").asText()).isEqualTo("VND");
+            assertThat(account.has("partyId")).isFalse();
+            assertThat(account.has("createdAt")).isFalse();
+            assertThat(account.has("balance")).isFalse();
+            assertThat(account.path("accountId").asText()).isNotEqualTo(other.accountId().toString());
+        });
+    }
+
+    @Test
+    void customerWithNoAccountsGetsAnEmptySuccessfulList() throws Exception {
+        UUID partyId = UUID.randomUUID();
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        partyId,
+                        List.of(new IdentityGrant("account:read", "SELF", partyId.toString()))));
+
+        var response = rest.exchange(
+                "/v1/accounts",
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(new ObjectMapper().readTree(response.getBody()).path("accounts")).isEmpty();
+    }
+
+    @Test
+    void customerWithoutSelfReadGrantIsDeniedFromAccountList() {
+        UUID partyId = UUID.randomUUID();
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        partyId,
+                        List.of(new IdentityGrant("account:manage", "SELF", partyId.toString()))));
+
+        var response = rest.exchange(
+                "/v1/accounts",
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void accountListRejectsRequestsWithoutBearerToken() {
+        var response = rest.exchange(
+                "/v1/accounts",
+                org.springframework.http.HttpMethod.GET,
+                HttpEntity.EMPTY,
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void accountListFailsClosedWhenIdentityServiceIsUnavailable() {
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        when(identityPrincipalClient.currentPrincipal("test-token"))
+                .thenThrow(new IdentityServiceUnavailableException());
+
+        var response = rest.exchange(
+                "/v1/accounts",
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    @Test
     void retailSeedEndpointIsLimitedToItsDedicatedServiceRoleAndIdempotent() {
         UUID partyId = UUID.randomUUID();
         Jwt jwt = Jwt.withTokenValue("seed-token")
@@ -182,11 +303,12 @@ class AccountEndpointIntegrationTests {
                         java.util.Map.of("roles", List.of("account-retail-seed-create"))))
                 .build();
         when(jwtDecoder.decode("seed-token")).thenReturn(jwt);
-        when(partyReferenceClient.findById(partyId)).thenReturn(Optional.of(
+        when(partyReferenceClient.findById(partyId, "retail-seed-test-correlation")).thenReturn(Optional.of(
                 new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth("seed-token");
         headers.set("Idempotency-Key", "retail-seed-DEMO-CUST-001");
+        headers.set("X-Correlation-ID", "retail-seed-test-correlation");
         var request = new RetailSeedAccountController.RetailSeedAccountRequest("DEMO-CUST-001", partyId);
 
         var first = rest.postForEntity("/internal/v1/accounts/retail-seeds",
@@ -196,9 +318,95 @@ class AccountEndpointIntegrationTests {
 
         assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(first.getBody()).isNotNull();
+        assertThat(first.getBody().createdAt()).isNotNull();
+        assertThat(first.getBody().updatedAt()).isNotNull();
         assertThat(first.getBody().accountId()).isEqualTo(replay.getBody().accountId());
         assertThat(first.getBody().accountNumber()).isEqualTo("DEMO-ACC-CUST-001");
-        verify(partyReferenceClient).findById(partyId);
+        assertThat(first.getBody().createdAt()).isEqualTo(replay.getBody().createdAt());
+        assertThat(first.getBody().updatedAt()).isEqualTo(replay.getBody().updatedAt());
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM account_schema.account
+                WHERE account_number = 'DEMO-ACC-CUST-001'
+                """, Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM account_schema.account_idempotency_record
+                WHERE idempotency_key = 'retail-seed-DEMO-CUST-001'
+                  AND response_body IS NOT NULL
+                """, Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM account_schema.account_audit
+                WHERE account_id = ?
+                """, Integer.class, first.getBody().accountId())).isEqualTo(1);
+        verify(partyReferenceClient).findById(partyId, "retail-seed-test-correlation");
+    }
+
+    @Test
+    void createsOnlyTheFixedSecondaryRetailSeedAccountForAnActiveIndividualParty() {
+        UUID partyId = UUID.randomUUID();
+        Jwt jwt = Jwt.withTokenValue("seed-token")
+                .header("alg", "none")
+                .issuer("https://issuer.example")
+                .subject("seed-client")
+                .claim("resource_access", java.util.Map.of(
+                        "account-service",
+                        java.util.Map.of("roles", List.of("account-retail-seed-create"))))
+                .build();
+        when(jwtDecoder.decode("seed-token")).thenReturn(jwt);
+        when(partyReferenceClient.findById(partyId, "retail-seed-secondary-correlation"))
+                .thenReturn(Optional.of(new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth("seed-token");
+        headers.set("Idempotency-Key", "retail-seed-secondary-DEMO-CUST-001");
+        headers.set("X-Correlation-ID", "retail-seed-secondary-correlation");
+        var request = new RetailSeedAccountController.RetailSeedAccountRequest(
+                "DEMO-CUST-001-SECONDARY", partyId);
+
+        var first = rest.postForEntity("/internal/v1/accounts/retail-seeds",
+                new HttpEntity<>(request, headers), AccountResponse.class);
+        var replay = rest.postForEntity("/internal/v1/accounts/retail-seeds",
+                new HttpEntity<>(request, headers), AccountResponse.class);
+
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(first.getBody()).isNotNull();
+        assertThat(first.getBody().accountId()).isEqualTo(replay.getBody().accountId());
+        assertThat(first.getBody().accountNumber()).isEqualTo("DEMO-ACC-CUST-002");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM account_schema.account
+                WHERE account_number = 'DEMO-ACC-CUST-002' AND party_id = ?
+                """, Integer.class, partyId)).isEqualTo(1);
+        verify(partyReferenceClient).findById(partyId, "retail-seed-secondary-correlation");
+    }
+
+    @Test
+    void retailSeedEndpointRejectsCallerChosenSeedCodesAndAccountNumbers() {
+        UUID partyId = UUID.randomUUID();
+        Jwt jwt = Jwt.withTokenValue("seed-token")
+                .header("alg", "none")
+                .issuer("https://issuer.example")
+                .subject("seed-client")
+                .claim("resource_access", java.util.Map.of(
+                        "account-service",
+                        java.util.Map.of("roles", List.of("account-retail-seed-create"))))
+                .build();
+        when(jwtDecoder.decode("seed-token")).thenReturn(jwt);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth("seed-token");
+        headers.set("Idempotency-Key", "retail-seed-arbitrary-rejected");
+
+        var response = rest.postForEntity("/internal/v1/accounts/retail-seeds",
+                new HttpEntity<>(
+                        new RetailSeedAccountController.RetailSeedAccountRequest(
+                                "CUSTOM-SEED-ACCOUNT-999", partyId),
+                        headers),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM account_schema.account_idempotency_record
+                WHERE idempotency_key = 'retail-seed-arbitrary-rejected'
+                """, Integer.class)).isZero();
     }
 
     private Jwt staffJwt() {
@@ -214,6 +422,19 @@ class AccountEndpointIntegrationTests {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth("test-token");
         return headers;
+    }
+
+    private AccountResponse createAccount(UUID partyId, String accountNumber) {
+        when(partyReferenceClient.findById(partyId, "none"))
+                .thenReturn(Optional.of(new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
+        HttpHeaders headers = bearerHeaders();
+        headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
+        var response = rest.postForEntity(
+                "/v1/accounts",
+                new HttpEntity<>(new CreateAccountRequest(partyId, accountNumber), headers),
+                AccountResponse.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        return response.getBody();
     }
 
     private record AccountStateResponse(UUID accountId, AccountStatus status) {}

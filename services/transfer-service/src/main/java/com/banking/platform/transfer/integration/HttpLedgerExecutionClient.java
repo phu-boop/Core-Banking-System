@@ -31,6 +31,7 @@ public class HttpLedgerExecutionClient implements LedgerExecutionClient {
                 "transactionId", transactionId,
                 "operationKey", operationKey,
                 "currency", "VND",
+                "enforceSufficientFunds", true,
                 "entries", List.of(
                         Map.of("accountId", sourceAccountId, "side", "DEBIT", "amount", amount),
                         Map.of("accountId", destinationAccountId, "side", "CREDIT", "amount", amount)));
@@ -45,6 +46,13 @@ public class HttpLedgerExecutionClient implements LedgerExecutionClient {
             throw new IllegalStateException("Ledger returned no journal");
         }
         return response.journalId();
+    }
+
+    @Override
+    public LedgerOperationResponse getByOperationKey(String operationKey) {
+        return restTemplate.getForObject(
+                ledgerBaseUrl + "/internal/ledger/operations/" + operationKey,
+                LedgerOperationResponse.class);
     }
 
     public record LedgerJournalResponse(UUID journalId, String status) {}

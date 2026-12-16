@@ -63,6 +63,36 @@ class OidcPartySeedClientTests {
         server.verify();
     }
 
+    @Test
+    void inspectsPartyByStoredIdWithoutCallingTheSeedCreateEndpoint() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://party.test");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(
+                        "http://party.test/internal/v1/parties/" + PARTY_ID + "/reference"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("Authorization", "Bearer " + accessTokenValue()))
+                .andExpect(header("X-Correlation-ID", "correlation-id"))
+                .andRespond(withSuccess("""
+                        {
+                          "partyId": "123e4567-e89b-12d3-a456-426614174000",
+                          "partyType": "INDIVIDUAL",
+                          "status": "ACTIVE"
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        OAuth2AuthorizedClientManager authorizedClientManager =
+                mock(OAuth2AuthorizedClientManager.class);
+        when(authorizedClientManager.authorize(any(OAuth2AuthorizeRequest.class)))
+                .thenReturn(authorizedClient());
+        OidcPartySeedClient client = new OidcPartySeedClient(
+                authorizedClientManager, builder.build(), new ObjectMapper());
+
+        PartySeedResult result = client.inspectParty(PARTY_ID, "correlation-id");
+
+        assertThat(result).isEqualTo(new PartySeedResult(PARTY_ID, "INDIVIDUAL", "ACTIVE"));
+        server.verify();
+    }
+
     private static OAuth2AuthorizedClient authorizedClient() {
         ClientRegistration registration = ClientRegistration.withRegistrationId("seed-party")
                 .clientId("identity-provisioner-party-seeder")

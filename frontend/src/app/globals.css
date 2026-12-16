@@ -63,15 +63,18 @@ button:disabled {
 }
 
 .app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
 }
 
 .sidebar {
-  position: fixed;
-  inset: 0 auto 0 0;
+  position: sticky;
+  top: 0;
   z-index: 5;
   display: flex;
-  width: var(--sidebar-width);
+  width: auto;
+  height: 100vh;
   flex-direction: column;
   padding: 26px 18px 18px;
   color: #e6eef4;
@@ -285,7 +288,7 @@ button:disabled {
 
 .main-region {
   min-height: 100vh;
-  margin-left: var(--sidebar-width);
+  min-width: 0;
 }
 
 .topbar {
@@ -1126,10 +1129,15 @@ button:disabled {
 }
 
 @media (max-width: 860px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .sidebar {
     position: static;
     width: 100%;
     min-height: auto;
+    height: auto;
     padding: 15px 18px 10px;
   }
 
@@ -1726,10 +1734,417 @@ button:disabled {
   line-height: 1.5;
 }
 
+.account-list {
+  margin-top: 18px;
+}
+
+.account-list .panel-heading {
+  padding: 18px 20px 14px;
+}
+
+.directory-table.account-list-table {
+  min-width: 580px;
+}
+
+.account-list-table td code {
+  font-size: 12px;
+  letter-spacing: 0.4px;
+}
+
+.account-list-empty {
+  padding: 28px 20px;
+  border-top: 1px solid #edf1f4;
+  color: var(--color-text-primary);
+}
+
+.account-list-empty p {
+  margin: 7px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.account-retry {
+  margin-top: 12px;
+}
+
+.account-retry button {
+  cursor: pointer;
+}
+
+
+.transfer-panel {
+  max-width: 820px;
+  margin: 18px auto 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-card);
+}
+
+.transfer-step-heading {
+  margin-bottom: 22px;
+}
+
+.transfer-step-heading h2,
+.transfer-result h2 {
+  margin: 5px 0 0;
+  color: var(--color-text-primary);
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.transfer-step-heading p,
+.transfer-result > p {
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.transfer-form {
+  display: grid;
+  gap: 18px;
+}
+
+.transfer-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.transfer-form input,
+.transfer-form select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 7px;
+  color: var(--color-text-primary);
+  background: var(--color-surface-elevated);
+  font: inherit;
+}
+
+.transfer-form input:focus-visible,
+.transfer-form select:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-color: var(--color-accent);
+}
+
+.transfer-form label small {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.transfer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.transfer-actions .button,
+.transfer-panel .button {
+  min-height: 42px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.transfer-actions .button:disabled {
+  cursor: not-allowed;
+}
+
+.transfer-review,
+.transfer-result-summary {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-subtle);
+}
+
+.transfer-review > div,
+.transfer-result-summary > div {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.8fr) minmax(0, 1.2fr);
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.transfer-review > div + div,
+.transfer-result-summary > div + div {
+  border-top: 1px solid var(--color-border);
+}
+
+.transfer-review dt,
+.transfer-result-summary dt,
+.transfer-references dt {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.transfer-review dd,
+.transfer-result-summary dd,
+.transfer-references dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.transfer-message {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  line-height: 1.55;
+}
+
+.transfer-message strong {
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+
+.transfer-message p {
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.transfer-message .button {
+  margin-top: 12px;
+}
+
+.transfer-message-error,
+.transfer-inline-error,
+.transfer-status-failed {
+  border-color: #f0c4c0;
+  background: #fff7f6;
+}
+
+.transfer-message-info,
+.transfer-status-info {
+  border-color: #b7d5f8;
+  background: #f4f8ff;
+}
+
+.transfer-status-pending {
+  border-color: #e8d39e;
+  background: #fffbf0;
+}
+
+.transfer-status-settled {
+  border-color: #b7dec8;
+  background: #f3fbf6;
+}
+
+.transfer-result {
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+}
+
+.transfer-result-summary {
+  margin-top: 18px;
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.transfer-poll-note {
+  margin: 12px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.transfer-references {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+}
+
+.transfer-references > div {
+  display: grid;
+  gap: 4px;
+}
+
+.transfer-references code {
+  font-size: 11px;
+  user-select: all;
+}
+
+.transfer-inline-error {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #f0c4c0;
+  border-radius: 7px;
+  color: var(--color-error);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.transfer-inline-error p {
+  margin: 0;
+}
+
+.transfer-inline-error .button {
+  margin-top: 10px;
+}
+
+.transfer-disclaimer {
+  margin: 18px 0 0;
+  padding-top: 13px;
+  border-top: 1px solid #edf1f4;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.notification-inbox {
+  max-width: 900px;
+  margin: 18px auto 0;
+}
+
+.notification-inbox-toolbar,
+.notification-card-heading,
+.notification-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.notification-inbox-toolbar {
+  margin-bottom: 14px;
+}
+
+.notification-inbox-toolbar p,
+.notification-description,
+.notification-state p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.notification-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-card,
+.notification-state {
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-card);
+}
+
+.notification-unread {
+  border-color: #b7d5f8;
+  background: #f8fbff;
+}
+
+.notification-card-heading h2 {
+  margin: 5px 0 0;
+  color: var(--color-text-primary);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.notification-read-label,
+.notification-unread-label {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.notification-unread-label {
+  color: var(--color-brand-primary);
+  font-weight: 650;
+}
+
+.notification-description {
+  margin-top: 12px;
+}
+
+.notification-details {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+}
+
+.notification-details > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.6fr) minmax(0, 1.4fr);
+  gap: 12px;
+}
+
+.notification-details dt {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.notification-details dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.notification-details code {
+  font-size: 11px;
+}
+
+.notification-actions {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.notification-state {
+  display: grid;
+  justify-items: start;
+  gap: 9px;
+}
+
+.notification-state strong {
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+
+.notification-state-error {
+  border-color: #f0c4c0;
+  background: #fff7f6;
+}
+
 @media (max-width: 860px) {
   .directory-topbar {
     min-height: 58px;
     padding: 0 20px;
+  }
+
+  @media (max-width: 560px) {
+    .notification-inbox-toolbar,
+    .notification-card-heading {
+      align-items: flex-start;
+    }
+
+    .notification-details > div {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
   }
 
   .directory-main {
@@ -1748,6 +2163,25 @@ button:disabled {
 
   .directory-main {
     padding: 20px 14px 30px;
+  }
+
+  .transfer-panel {
+    padding: 16px;
+  }
+
+  .transfer-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .transfer-actions .button {
+    width: 100%;
+  }
+
+  .transfer-review > div,
+  .transfer-result-summary > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
   }
 
   .directory-heading {

@@ -13,6 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
 public class CorrelationIdFilter extends OncePerRequestFilter {
+    static final String CORRELATION_ID_ATTRIBUTE = CorrelationIdFilter.class.getName() + ".correlationId";
     private static final Pattern VALID = Pattern.compile("[A-Za-z0-9._-]{1,64}");
 
     @Override
@@ -26,6 +27,7 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
         if (correlationId == null) {
             correlationId = UUID.randomUUID().toString();
         }
+        request.setAttribute(CORRELATION_ID_ATTRIBUTE, correlationId);
         MDC.put("correlationId", correlationId);
         MDC.put("serviceName", "branch-service");
         response.setHeader("X-Correlation-Id", correlationId);

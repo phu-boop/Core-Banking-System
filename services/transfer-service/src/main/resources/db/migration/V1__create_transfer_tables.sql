@@ -1,5 +1,3 @@
-CREATE SCHEMA IF NOT EXISTS transfer_schema;
-
 CREATE TABLE transfer_schema.transfers (
     transfer_id UUID PRIMARY KEY,
     organization_id UUID NOT NULL,

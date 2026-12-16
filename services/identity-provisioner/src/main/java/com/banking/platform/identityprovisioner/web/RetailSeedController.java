@@ -1,5 +1,6 @@
 package com.banking.platform.identityprovisioner.web;
 
+import com.banking.platform.identityprovisioner.application.port.out.AccountSeedClient.AccountSeedResult;
 import com.banking.platform.identityprovisioner.application.RetailSeedService;
 import com.banking.platform.identityprovisioner.domain.RetailSeedPrepareRequest;
 import com.banking.platform.identityprovisioner.domain.RetailSeedResponse;
@@ -55,6 +56,16 @@ public class RetailSeedController {
             @AuthenticationPrincipal Jwt jwt,
             HttpServletRequest request) {
         return service.complete(runId, jwt, correlationId(request));
+    }
+
+    @PostMapping("/{runId}/secondary-account")
+    @PreAuthorize("hasAuthority('operator')")
+    public ResponseEntity<AccountSeedResult> createSecondaryAccount(
+            @PathVariable UUID runId,
+            @AuthenticationPrincipal Jwt jwt,
+            HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                service.createSecondaryAccount(runId, jwt, correlationId(request)));
     }
 
     private String correlationId(HttpServletRequest request) {
