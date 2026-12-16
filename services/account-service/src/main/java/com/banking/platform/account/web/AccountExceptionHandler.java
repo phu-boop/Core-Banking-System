@@ -3,7 +3,10 @@ package com.banking.platform.account.web;
 import com.banking.platform.account.application.AccountService;
 import com.banking.platform.account.integration.IdentityServiceUnavailableException;
 import com.banking.platform.account.integration.PartyReferenceClient;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -11,6 +14,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class AccountExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(AccountExceptionHandler.class);
+
     @ExceptionHandler(AccountService.InvalidAccountException.class)
     public ResponseEntity<Map<String, String>> invalid(AccountService.InvalidAccountException exception) {
         return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
@@ -64,7 +69,15 @@ public class AccountExceptionHandler {
 
     @ExceptionHandler(PartyReferenceClient.PartyServiceUnavailableException.class)
     public ResponseEntity<Map<String, String>> partyUnavailable(
-            PartyReferenceClient.PartyServiceUnavailableException exception) {
+            PartyReferenceClient.PartyServiceUnavailableException exception,
+            HttpServletRequest request) {
+        String correlationId = request.getHeader("X-Correlation-ID");
+        if (correlationId == null || correlationId.isBlank()) {
+            correlationId = "none";
+        }
+        Throwable cause = exception.getCause();
+        log.error("Party reference validation unavailable; returning HTTP 503: causeType={}, correlationId={}",
+                cause == null ? "none" : cause.getClass().getSimpleName(), correlationId);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(Map.of("error", "Party Service is unavailable"));
     }

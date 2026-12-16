@@ -4,6 +4,8 @@ import com.banking.platform.transfer.domain.RetailTransferRecord;
 import com.banking.platform.transfer.domain.RetailTransferRequest;
 import com.banking.platform.transfer.domain.TransferStatus;
 import com.banking.platform.transfer.integration.LedgerExecutionClient;
+import com.banking.platform.transfer.integration.AccountEligibilityClient;
+import com.banking.platform.transfer.integration.IdentityPrincipalClient;
 import com.banking.platform.transfer.application.port.out.RetailTransferRepository;
 import com.banking.platform.transfer.application.port.out.RetailTransferRepository.RetailIdempotencyRecord;
 import java.math.BigDecimal;
@@ -13,29 +15,55 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 public class RetailTransferService {
     private static final String OPERATION = "retail-internal-transfer";
+    private static final Logger LOGGER = LoggerFactory.getLogger(RetailTransferService.class);
     private final RetailTransferRepository repository;
     private final LedgerExecutionClient ledger;
+    private final AccountEligibilityClient accounts;
+    private final IdentityPrincipalClient identity;
 
     public RetailTransferService(RetailTransferRepository repository,
                                  LedgerExecutionClient ledger) {
+        this(repository, ledger, null, null);
+    }
+
+    @Autowired
+    public RetailTransferService(RetailTransferRepository repository,
+                                 LedgerExecutionClient ledger,
+                                 AccountEligibilityClient accounts,
+                                 IdentityPrincipalClient identity) {
         this.repository = repository;
         this.ledger = ledger;
+        this.accounts = accounts;
+        this.identity = identity;
     }
 
     @Transactional
     public RetailTransferRecord submit(RetailTransferRequest request, String idempotencyKey,
                                        String actor, String correlationId) {
+        return submit(request, idempotencyKey, actor, correlationId, null);
+    }
+
+    @Transactional
+    public RetailTransferRecord submit(RetailTransferRequest request, String idempotencyKey,
+                                       String actor, String correlationId, String accessToken) {
         validate(request);
         String businessScope = "branch:" + request.processingBranchId();
         String payloadHash = payloadHash(request);
+        UUID actorUserId = null;
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new TransferExceptions.ValidationException("Idempotency-Key is required");
         }
@@ -51,6 +79,32 @@ public class RetailTransferService {
                     .orElseThrow(() -> new TransferExceptions.NotFoundException(
                             replay.get().transferId()));
         }
+        if (accessToken != null && accounts != null && identity != null) {
+            var principal = identity.get(accessToken);
+            if (principal == null || principal.userId() == null || principal.partyId() == null) {
+                throw new TransferExceptions.ConflictException(
+                        "Authenticated Identity principal is not active");
+            }
+            actorUserId = principal.userId();
+            var source = accounts.get(request.sourceAccountId(), accessToken);
+            var destination = accounts.get(request.destinationAccountId(), accessToken);
+            if (source == null || destination == null) {
+                throw new TransferExceptions.NotFoundException(request.sourceAccountId());
+            }
+            if (!principal.partyId().equals(source.partyId())
+                    || !principal.partyId().equals(destination.partyId())) {
+                throw new TransferExceptions.ConflictException(
+                        "Retail internal transfer requires both accounts owned by the authenticated Party");
+            }
+            if (!"ACTIVE".equals(source.status()) || !"ACTIVE".equals(destination.status())) {
+                throw new TransferExceptions.ValidationException(
+                        "Source and destination accounts must be ACTIVE");
+            }
+            if (!"VND".equals(source.currency()) || !"VND".equals(destination.currency())) {
+                throw new TransferExceptions.ValidationException(
+                        "Only VND account transfers are supported");
+            }
+        }
 
         UUID transferId = UUID.randomUUID();
         UUID transactionId = UUID.randomUUID();
@@ -62,7 +116,7 @@ public class RetailTransferService {
                 TransferStatus.ACCEPTED, null, correlationId, now, now);
         repository.insert(record);
         repository.saveIdempotency(idempotencyKey, actor, businessScope,
-                OPERATION, payloadHash, transferId);
+                OPERATION, payloadHash, actorUserId, transferId);
         repository.audit(transferId, actor, "RETAIL_SUBMIT", "ACCEPTED", correlationId);
 
         try {
@@ -74,15 +128,19 @@ public class RetailTransferService {
             repository.updateStatus(transferId, TransferStatus.SETTLED, journalId);
             repository.audit(transferId, actor, "LEDGER_POST", "SETTLED", correlationId);
             return repository.find(transferId).orElseThrow();
-        } catch (ResourceAccessException exception) {
-            repository.updateStatus(transferId, TransferStatus.PROCESSING, null);
-            repository.audit(transferId, actor, "LEDGER_POST", "PROCESSING", correlationId);
+        } catch (HttpClientErrorException.UnprocessableEntity exception) {
+            return fail(transferId, transactionId, actorUserId, "INSUFFICIENT_FUNDS",
+                    true, actor, "LEDGER_POST", correlationId);
+        } catch (HttpClientErrorException exception) {
+            return fail(transferId, transactionId, actorUserId, "LEDGER_REJECTED",
+                    false, actor, "LEDGER_POST", correlationId);
+        } catch (ResourceAccessException | HttpServerErrorException exception) {
+            keepProcessing(transferId, actor, "LEDGER_POST", correlationId, exception);
             return repository.find(transferId).orElseThrow();
         } catch (DuplicateKeyException exception) {
             return repository.find(transferId).orElseThrow();
-        } catch (RuntimeException exception) {
-            repository.updateStatus(transferId, TransferStatus.FAILED, null);
-            repository.audit(transferId, actor, "LEDGER_POST", "FAILED", correlationId);
+        } catch (RestClientException exception) {
+            keepProcessing(transferId, actor, "LEDGER_POST", correlationId, exception);
             return repository.find(transferId).orElseThrow();
         }
     }
@@ -91,6 +149,99 @@ public class RetailTransferService {
     public RetailTransferRecord get(UUID transferId) {
         return repository.find(transferId)
                 .orElseThrow(() -> new TransferExceptions.NotFoundException(transferId));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isSubmittedBy(UUID transferId, String actorSubject) {
+        return repository.isSubmittedBy(transferId, actorSubject);
+    }
+
+    @Transactional
+    public RetailTransferRecord reconcile(UUID transferId, String actor, String correlationId) {
+        RetailTransferRecord transfer = get(transferId);
+        if (transfer.status() != TransferStatus.PROCESSING) {
+            return transfer;
+        }
+        if (ledger == null) {
+            return transfer;
+        }
+        String operationKey = repository.findIdempotencyKey(transferId).orElse(null);
+        if (operationKey == null) {
+            return transfer;
+        }
+        LedgerExecutionClient.LedgerOperationResponse ledgerResult;
+        try {
+            ledgerResult = ledger.getByOperationKey(operationKey);
+        } catch (HttpClientErrorException.NotFound exception) {
+            return retryLedgerPost(transfer, operationKey, actor, correlationId);
+        } catch (ResourceAccessException | HttpServerErrorException exception) {
+            return transfer;
+        } catch (HttpClientErrorException exception) {
+            return transfer;
+        }
+        if (ledgerResult != null && ledgerResult.journalId() != null
+                && "POSTED".equals(ledgerResult.status())) {
+            return settle(transferId, ledgerResult.journalId(), actor, correlationId);
+        }
+        return transfer;
+    }
+
+    private RetailTransferRecord retryLedgerPost(RetailTransferRecord transfer,
+                                                  String operationKey, String actor,
+                                                  String correlationId) {
+        try {
+            UUID journalId = ledger.postInternalJournal(
+                    transfer.transactionId(), transfer.sourceAccountId(),
+                    transfer.destinationAccountId(), transfer.amount(),
+                    operationKey, correlationId);
+            return settle(transfer.transferId(), journalId, actor, correlationId);
+        } catch (ResourceAccessException | HttpServerErrorException exception) {
+            return transfer;
+        } catch (HttpClientErrorException.UnprocessableEntity exception) {
+            return fail(transfer.transferId(), transfer.transactionId(),
+                    repository.findActorUserId(transfer.transferId()).orElse(null),
+                    "INSUFFICIENT_FUNDS", true, actor, "LEDGER_RECONCILE", correlationId);
+        } catch (HttpClientErrorException exception) {
+            return fail(transfer.transferId(), transfer.transactionId(),
+                    repository.findActorUserId(transfer.transferId()).orElse(null),
+                    "LEDGER_REJECTED", false, actor, "LEDGER_RECONCILE", correlationId);
+        }
+    }
+
+    private RetailTransferRecord fail(UUID transferId, UUID transactionId,
+                                      UUID recipientUserId, String failureCode,
+                                      boolean notify, String actor, String action,
+                                      String correlationId) {
+        if (repository.markFailed(transferId, failureCode)) {
+            repository.audit(transferId, actor, action, "FAILED", correlationId);
+            if (notify) {
+                if (recipientUserId == null) {
+                    LOGGER.warn("Transfer failure notification was not queued; "
+                            + "initiating user is unavailable, transferId={}", transferId);
+                } else {
+                    Instant occurredAt = Instant.now();
+                    repository.insertTransferFailedEvent(UUID.randomUUID(), transferId,
+                            transactionId, recipientUserId, failureCode, correlationId, occurredAt);
+                }
+            }
+        }
+        return get(transferId);
+    }
+
+    private void keepProcessing(UUID transferId, String actor, String action,
+                                String correlationId, RuntimeException exception) {
+        repository.updateStatus(transferId, TransferStatus.PROCESSING, null);
+        repository.audit(transferId, actor, action, "PROCESSING", correlationId);
+        LOGGER.warn("Ledger outcome is ambiguous; transfer remains PROCESSING, transferId={}",
+                transferId, exception);
+    }
+
+    private RetailTransferRecord settle(UUID transferId, UUID journalId,
+                                        String actor, String correlationId) {
+        repository.updateStatus(transferId, TransferStatus.SETTLED, journalId);
+        repository.audit(transferId, actor, "LEDGER_RECONCILE",
+                "SETTLED", correlationId);
+        return get(transferId);
     }
 
     private void validate(RetailTransferRequest request) {

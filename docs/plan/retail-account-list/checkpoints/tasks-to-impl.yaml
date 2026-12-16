@@ -1,0 +1,431 @@
+metadata:
+  generated: "2026-12-10"
+  source_tasks: "docs/plan/retail-account-list/plan.md"
+  last_updated: "2026-12-10"
+
+summary:
+  total_tasks: 10
+  completed_tasks: 9
+  in_progress_tasks: 1
+  pending_tasks: 0
+  completion_percentage: 90.0
+
+tasks:
+  - task_id: "T001"
+    description: "Add customer-safe account-list and account-summary response records."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/account-service/src/main/java/com/banking/platform/account/domain/AccountListResponse.java"
+          changes:
+            - line_start: 1
+              line_end: 9
+              change_type: "added"
+              description: "Wraps the account summaries in an immutable accounts list."
+        - file: "services/account-service/src/main/java/com/banking/platform/account/domain/AccountSummaryResponse.java"
+          changes:
+            - line_start: 1
+              line_end: 13
+              change_type: "added"
+              description: "Defines the five permitted customer-visible summary fields."
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/account-service/pom.xml verify"
+        passed: 22
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Response excludes raw account number, Party ID, timestamps, and balances."
+    upstream_trace:
+      plan_item: "1.1"
+      requirements: ["REQ-002", "REQ-009"]
+      full_trace: "REQ-002, REQ-009 -> Plan 1.1 -> T001 -> AccountListResponse.java, AccountSummaryResponse.java"
+
+  - task_id: "T002"
+    description: "Add Party-filtered account lookup to the Account-owned repository."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/account-service/src/main/java/com/banking/platform/account/application/port/out/AccountRepository.java"
+          changes:
+            - line_start: 16
+              line_end: 16
+              change_type: "modified"
+              description: "Adds findByPartyId(UUID) to the repository port."
+        - file: "services/account-service/src/main/java/com/banking/platform/account/persistence/JdbcAccountRepository.java"
+          changes:
+            - line_start: 57
+              line_end: 66
+              change_type: "modified"
+              description: "Queries only account_schema.account for the trusted Party ID, without status filtering."
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/account-service/pom.xml verify"
+        passed: 22
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Integration coverage confirms owner filtering and inclusion of BLOCKED and CLOSED accounts."
+    upstream_trace:
+      plan_item: "1.1"
+      requirements: ["REQ-001", "REQ-005", "REQ-009"]
+      full_trace: "REQ-001, REQ-005, REQ-009 -> Plan 1.1 -> T002 -> AccountRepository.java, JdbcAccountRepository.java"
+
+  - task_id: "T003"
+    description: "Resolve Identity once and enforce the matching account:read SELF grant."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/account-service/src/main/java/com/banking/platform/account/application/AccountAuthorizationService.java"
+          changes:
+            - line_start: 40
+              line_end: 57
+              change_type: "modified"
+              description: "Returns the trusted Party ID only when the principal has a matching SELF read grant."
+        - file: "services/account-service/src/test/java/com/banking/platform/account/application/AccountAuthorizationServiceTests.java"
+          changes:
+            - line_start: 65
+              line_end: 82
+              change_type: "modified"
+              description: "Covers valid grant, missing Party, and mismatched grant."
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/account-service/pom.xml verify"
+        passed: 22
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Identity dependency failure continues to surface as an explicit service error."
+    upstream_trace:
+      plan_item: "1.2"
+      requirements: ["REQ-003", "REQ-004"]
+      full_trace: "REQ-003, REQ-004 -> Plan 1.2 -> T003 -> AccountAuthorizationService.java, AccountAuthorizationServiceTests.java"
+
+  - task_id: "T004"
+    description: "Expose GET /v1/accounts and project masked summaries."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/account-service/src/main/java/com/banking/platform/account/application/AccountService.java"
+          changes:
+            - line_start: 148
+              line_end: 165
+              change_type: "modified"
+              description: "Lists accounts by trusted Party and masks all but the final four characters."
+        - file: "services/account-service/src/main/java/com/banking/platform/account/web/AccountController.java"
+          changes:
+            - line_start: 42
+              line_end: 47
+              change_type: "modified"
+              description: "Adds an authenticated list route without client-selected Party scope."
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/account-service/pom.xml verify"
+        passed: 22
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Existing account-by-ID and mutation routes remain covered by the same module suite."
+    upstream_trace:
+      plan_item: "1.2"
+      requirements: ["REQ-001", "REQ-002", "REQ-003", "REQ-008", "REQ-009"]
+      full_trace: "REQ-001, REQ-002, REQ-003, REQ-008, REQ-009 -> Plan 1.2 -> T004 -> AccountService.java, AccountController.java"
+
+  - task_id: "T005"
+    description: "Verify owner filtering, all statuses, safe fields, empty results, authorization, and dependency failures."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "services/account-service/src/test/java/com/banking/platform/account/web/AccountEndpointIntegrationTests.java"
+          changes:
+            - line_start: 176
+              line_end: 283
+              change_type: "modified"
+              description: "Exercises account-list success, empty, forbidden, unavailable, and cross-Party query behavior using PostgreSQL Testcontainers."
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/account-service/pom.xml verify"
+        passed: 22
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "The endpoint integration tests run through an actual Spring web server and PostgreSQL container."
+    upstream_trace:
+      plan_item: "1.2"
+      requirements: ["REQ-001", "REQ-002", "REQ-004", "REQ-005", "REQ-009"]
+      full_trace: "REQ-001, REQ-002, REQ-004, REQ-005, REQ-009 -> Plan 1.2 -> T005 -> AccountEndpointIntegrationTests.java"
+
+  - task_id: "T006"
+    description: "Add a server-only Account API client with response validation and typed outcomes."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/lib/account-api.ts"
+          changes:
+            - line_start: 1
+              line_end: 27
+              change_type: "added"
+              description: "Builds the secure server-side Account endpoint from ACCOUNT_API_BASE_URL."
+        - file: "frontend/src/lib/account-api-core.mjs"
+          changes:
+            - line_start: 1
+              line_end: 82
+              change_type: "added"
+              description: "Validates masked account summaries and distinguishes auth, malformed-response, and availability outcomes."
+        - file: "frontend/src/lib/account-api-core.d.mts"
+          changes:
+            - line_start: 1
+              line_end: 28
+              change_type: "added"
+              description: "Declares the typed account summary and lookup result union."
+        - file: "frontend/test/account-api.test.mjs"
+          changes:
+            - line_start: 1
+              line_end: 81
+              change_type: "added"
+              description: "Covers empty/safe payloads, malformed masking, token forwarding, no-store, and failure states."
+        - file: "frontend/.env.example"
+          changes:
+            - line_start: 8
+              line_end: 9
+              change_type: "modified"
+              description: "Documents the local Account Service URL."
+    verification:
+      build_passed: true
+      test_results:
+        command: "cd frontend && npm test"
+        passed: 21
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Bearer token is forwarded only by server-side fetch with cache disabled."
+    upstream_trace:
+      plan_item: "2.1"
+      requirements: ["REQ-003", "REQ-006", "REQ-007", "REQ-009"]
+      full_trace: "REQ-003, REQ-006, REQ-007, REQ-009 -> Plan 2.1 -> T006 -> account-api.ts, account-api-core.mjs, account-api.test.mjs"
+
+  - task_id: "T007"
+    description: "Add the server-rendered account page and enable its navigation route."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/accounts/page.tsx"
+          changes:
+            - line_start: 1
+              line_end: 199
+              change_type: "added"
+              description: "Renders masked account fields and a successful empty state without browser token access."
+        - file: "frontend/src/lib/navigation.mjs"
+          changes:
+            - line_start: 5
+              line_end: 5
+              change_type: "modified"
+              description: "Enables the Tài khoản route."
+        - file: "frontend/test/navigation.test.mjs"
+          changes:
+            - line_start: 4
+              line_end: 27
+              change_type: "modified"
+              description: "Asserts account navigation is available and other unfinished sections remain unavailable."
+        - file: "frontend/src/app/globals.css"
+          changes:
+            - line_start: 1777
+              line_end: 1814
+              change_type: "modified"
+              description: "Adds responsive account table, empty state, and retry styling."
+    verification:
+      build_passed: true
+      test_results:
+        command: "cd frontend && npm test && npm run lint && AUTH_KEYCLOAK_ISSUER=https://localhost:8180/realms/core-banking AUTH_URL=https://localhost:3000 npm run build"
+        passed: 21
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Build passed with HTTPS local issuer/auth URLs because Next build runs in production mode."
+    upstream_trace:
+      plan_item: "2.2"
+      requirements: ["REQ-001", "REQ-002", "REQ-005", "REQ-008", "REQ-009"]
+      full_trace: "REQ-001, REQ-002, REQ-005, REQ-008, REQ-009 -> Plan 2.2 -> T007 -> accounts/page.tsx, navigation.mjs"
+
+  - task_id: "T008"
+    description: "Render distinct authorization, configuration, invalid-response, and unavailable states with retry where appropriate."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/accounts/page.tsx"
+          changes:
+            - line_start: 11
+              line_end: 60
+              change_type: "modified"
+              description: "Maps typed outcomes to distinct customer messages and actions."
+            - line_start: 143
+              line_end: 158
+              change_type: "modified"
+              description: "Shows retry and sign-in-again actions only for the corresponding outcomes."
+    verification:
+      build_passed: true
+      test_results:
+        command: "cd frontend && npm test && npm run lint && AUTH_KEYCLOAK_ISSUER=https://localhost:8180/realms/core-banking AUTH_URL=https://localhost:3000 npm run build"
+        passed: 21
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "No error result is rendered as a successful empty account list."
+    upstream_trace:
+      plan_item: "3.1"
+      requirements: ["REQ-004", "REQ-006", "REQ-007"]
+      full_trace: "REQ-004, REQ-006, REQ-007 -> Plan 3.1 -> T008 -> accounts/page.tsx, account-api-core.mjs"
+
+  - task_id: "T009"
+    description: "Update frontend and current-system documentation."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/README.md"
+          changes:
+            - line_start: 1
+              line_end: 28
+              change_type: "modified"
+              description: "Documents the account page, server-only API configuration, and security limits."
+        - file: "docs/architecture/CURRENT_SYSTEM_GUIDE.vi.md"
+          changes:
+            - line_start: 9
+              line_end: 140
+              change_type: "modified"
+              description: "Documents Account Service list behavior and the implemented customer UI."
+    verification:
+      build_passed: true
+      test_results:
+        command: "git diff --check"
+        passed: 1
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Relative links in existing documentation were preserved."
+    upstream_trace:
+      plan_item: "4.1"
+      requirements: ["REQ-001", "REQ-002", "REQ-003", "REQ-004", "REQ-005", "REQ-006", "REQ-007", "REQ-008", "REQ-009"]
+      full_trace: "REQ-001..REQ-009 -> Plan 4.1 -> T009 -> frontend/README.md, CURRENT_SYSTEM_GUIDE.vi.md"
+
+  - task_id: "T010"
+    description: "Run module/frontend verification and check the local mapped-customer journey."
+    status: "in-progress"
+    implementation:
+      files_changed: []
+    verification:
+      build_passed: true
+      test_results:
+        command: "./mvnw -f services/account-service/pom.xml verify; cd frontend && npm test && npm run lint && AUTH_KEYCLOAK_ISSUER=https://localhost:8180/realms/core-banking AUTH_URL=https://localhost:3000 npm run build"
+        passed: 43
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Local Keycloak, Identity, and Account health endpoints returned HTTP 200. Browser navigation to /accounts redirected to /login; an authenticated mapped-customer session was unavailable for a live UI walkthrough."
+    upstream_trace:
+      plan_item: "4.1"
+      requirements: ["REQ-001", "REQ-002", "REQ-003", "REQ-004", "REQ-005", "REQ-006", "REQ-007", "REQ-008", "REQ-009"]
+      full_trace: "REQ-001..REQ-009 -> Plan 4.1 -> T010 -> automated verification and endpoint integration evidence"
+
+pending_tasks: []
+
+untracked_changes: []
+
+traceability_chain:
+  - chain_id: "TRACE-001"
+    requirement: "REQ-001"
+    plan_phase: "Phase 1 / Phase 2"
+    plan_item: "1.1, 1.2, 2.2"
+    tasks: ["T001", "T002", "T004", "T005", "T007"]
+    files:
+      - "services/account-service/src/main/java/com/banking/platform/account/persistence/JdbcAccountRepository.java"
+      - "services/account-service/src/main/java/com/banking/platform/account/web/AccountController.java"
+      - "frontend/src/app/accounts/page.tsx"
+    status: "complete"
+  - chain_id: "TRACE-002"
+    requirement: "REQ-002"
+    plan_phase: "Phase 1 / Phase 2"
+    plan_item: "1.1, 1.2, 2.2"
+    tasks: ["T001", "T004", "T005", "T007"]
+    files:
+      - "services/account-service/src/main/java/com/banking/platform/account/domain/AccountSummaryResponse.java"
+      - "services/account-service/src/main/java/com/banking/platform/account/application/AccountService.java"
+      - "frontend/src/app/accounts/page.tsx"
+    status: "complete"
+  - chain_id: "TRACE-003"
+    requirement: "REQ-003"
+    plan_phase: "Phase 1"
+    plan_item: "1.2"
+    tasks: ["T003", "T004", "T005"]
+    files:
+      - "services/account-service/src/main/java/com/banking/platform/account/application/AccountAuthorizationService.java"
+      - "services/account-service/src/main/java/com/banking/platform/account/web/AccountController.java"
+    status: "complete"
+  - chain_id: "TRACE-004"
+    requirement: "REQ-004"
+    plan_phase: "Phase 1 / Phase 3"
+    plan_item: "1.2, 3.1"
+    tasks: ["T003", "T005", "T008"]
+    files:
+      - "services/account-service/src/test/java/com/banking/platform/account/application/AccountAuthorizationServiceTests.java"
+      - "services/account-service/src/test/java/com/banking/platform/account/web/AccountEndpointIntegrationTests.java"
+      - "frontend/src/app/accounts/page.tsx"
+    status: "complete"
+  - chain_id: "TRACE-005"
+    requirement: "REQ-005"
+    plan_phase: "Phase 1 / Phase 2"
+    plan_item: "1.1, 2.2"
+    tasks: ["T002", "T005", "T007"]
+    files:
+      - "services/account-service/src/main/java/com/banking/platform/account/persistence/JdbcAccountRepository.java"
+      - "services/account-service/src/test/java/com/banking/platform/account/web/AccountEndpointIntegrationTests.java"
+    status: "complete"
+  - chain_id: "TRACE-006"
+    requirement: "REQ-006"
+    plan_phase: "Phase 2 / Phase 3"
+    plan_item: "2.1, 3.1"
+    tasks: ["T006", "T008"]
+    files:
+      - "frontend/src/lib/account-api-core.mjs"
+      - "frontend/src/app/accounts/page.tsx"
+    status: "complete"
+  - chain_id: "TRACE-007"
+    requirement: "REQ-007"
+    plan_phase: "Phase 2 / Phase 3"
+    plan_item: "2.1, 3.1"
+    tasks: ["T006", "T008"]
+    files:
+      - "frontend/src/lib/account-api-core.mjs"
+      - "frontend/src/app/accounts/page.tsx"
+    status: "complete"
+  - chain_id: "TRACE-008"
+    requirement: "REQ-008"
+    plan_phase: "Phase 1 / Phase 2"
+    plan_item: "1.2, 2.2"
+    tasks: ["T004", "T007"]
+    files:
+      - "services/account-service/src/main/java/com/banking/platform/account/web/AccountController.java"
+      - "frontend/src/app/accounts/page.tsx"
+    status: "complete"
+  - chain_id: "TRACE-009"
+    requirement: "REQ-009"
+    plan_phase: "Phase 1 / Phase 2"
+    plan_item: "1.1, 1.2, 2.2"
+    tasks: ["T001", "T004", "T005", "T006", "T007"]
+    files:
+      - "services/account-service/src/main/java/com/banking/platform/account/domain/AccountSummaryResponse.java"
+      - "frontend/src/lib/account-api-core.mjs"
+      - "frontend/src/app/accounts/page.tsx"
+    status: "complete"
+
+validation:
+  passed: false
+  errors: []
+  warnings:
+    - "Authenticated live browser journey was not completed; /accounts redirected to /login."
+  blocking_issues:
+    - "A valid mapped-customer browser session is needed to complete the local end-to-end walkthrough."

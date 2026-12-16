@@ -11,7 +11,7 @@ public interface LedgerRepository {
     Optional<JournalResponse> findByOperationKey(String operationKey);
     JournalResponse post(UUID journalId, UUID transactionId, String operationKey,
                          List<JournalEntryRequest> entries, String currency,
-                         String actor, String correlationId);
+                         String actor, String correlationId, boolean enforceSufficientFunds);
     Optional<JournalResponse> findById(UUID journalId);
     Optional<JournalResponse> findReversal(UUID originalJournalId);
     JournalResponse reverse(UUID reversalJournalId, UUID transactionId, String operationKey,

@@ -3,6 +3,7 @@ package com.banking.platform.ledger.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -63,10 +64,11 @@ class LedgerServiceTests {
         JournalResponse posted = new JournalResponse(UUID.randomUUID(), transactionId, "POSTED",
                 OffsetDateTime.now(), List.of());
         when(repository.findByOperationKey("op-1")).thenReturn(Optional.empty());
-        when(repository.post(any(), any(), any(), any(), any(), any(), any())).thenReturn(posted);
+        when(repository.post(any(), any(), any(), any(), any(), any(), any(), anyBoolean()))
+                .thenReturn(posted);
 
         LedgerService service = new LedgerService(repository);
         assertThat(service.post(request, "actor", "corr")).isEqualTo(posted);
-        verify(repository).post(any(), any(), any(), any(), any(), any(), any());
+        verify(repository).post(any(), any(), any(), any(), any(), any(), any(), anyBoolean());
     }
 }

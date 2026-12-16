@@ -1,0 +1,12 @@
+{
+  "action": "ASSIGN_ROLE",
+  "targetUserId": "9ebad1eb-5747-46d3-8357-dee850a77bc7",
+  "roleVersionId": "10000000-0000-4000-8000-00000000000c",
+  "scopeType": "BRANCH",
+  "scopeId": "a8986a90-7d56-4e69-bf56-4819347adc49",
+  "validFrom": "2026-12-15T17:11:30Z",
+  "expiresAt": null,
+  "assignmentId": null,
+  "reason": "Grant retail customer processing branch read access",
+  "ticketReference": "LOCAL-RETAIL-BRANCH-001"
+}

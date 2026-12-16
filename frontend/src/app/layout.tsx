@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Core Banking | Tổng quan",
-  description:
-    "Giao diện nền tảng Core Banking. Chưa kết nối dữ liệu khách hàng hoặc giao dịch.",
+  title: "Core Banking",
+  description: "Giao diện Internet Banking cho tài khoản và chuyển tiền nội bộ retail.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

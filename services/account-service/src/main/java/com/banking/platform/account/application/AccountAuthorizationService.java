@@ -31,6 +31,17 @@ public class AccountAuthorizationService {
     }
 
     public void requireRead(Jwt jwt, AccountResponse account) {
+        UUID partyId = requireSelfReadPartyId(jwt);
+        if (!partyId.equals(account.partyId())) {
+            throw new AccessDeniedException("Account read permission is required");
+        }
+    }
+
+    public UUID requireList(Jwt jwt) {
+        return requireSelfReadPartyId(jwt);
+    }
+
+    private UUID requireSelfReadPartyId(Jwt jwt) {
         IdentityPrincipal principal = identityPrincipalClient.currentPrincipal(jwt.getTokenValue());
         UUID partyId = principal.partyId();
         boolean hasSelfReadGrant = partyId != null
@@ -38,9 +49,10 @@ public class AccountAuthorizationService {
                         "account:read".equals(grant.permission())
                                 && "SELF".equals(grant.scopeType())
                                 && partyId.toString().equals(grant.scopeId()));
-        if (!hasSelfReadGrant || !partyId.equals(account.partyId())) {
+        if (!hasSelfReadGrant) {
             throw new AccessDeniedException("Account read permission is required");
         }
+        return partyId;
     }
 
     public void requireManage(Jwt jwt, AccountResponse account) {

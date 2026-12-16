@@ -195,9 +195,10 @@ public class JdbcProvisioningRepository implements ProvisioningRepository {
                 INSERT INTO identity_schema.role_assignment
                     (assignment_id, user_id, role_version_id, scope_type, scope_id,
                      status, assigned_by, assigned_at, valid_from, expires_at)
-                VALUES (?, ?, ?, 'SELF', ?, 'ACTIVE', ?, CURRENT_TIMESTAMP, ?, ?)
+                VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, CURRENT_TIMESTAMP, ?, ?)
                 """, assignmentId, request.targetUserId(), command.roleVersionId(),
-                command.scopeId(), actorUserId.toString(), Timestamp.from(command.validFrom()),
+                command.scopeType(), command.scopeId(), actorUserId.toString(),
+                Timestamp.from(command.validFrom()),
                 command.expiresAt() == null ? null : Timestamp.from(command.expiresAt()));
         return assignmentId;
     }

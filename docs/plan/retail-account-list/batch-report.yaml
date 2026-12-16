@@ -1,0 +1,250 @@
+batch_id: "B01"
+completed_tasks: ["T001", "T002", "T003", "T004", "T005", "T006", "T007", "T008", "T009"]
+blocked_tasks:
+  - task_id: "T010"
+    reason: "Automated verification passed, but the live mapped-customer browser walkthrough requires an authenticated customer session; the available browser redirected /accounts to /login."
+    required_task_ids: []
+files_changed:
+  T001:
+    - file: "services/account-service/src/main/java/com/banking/platform/account/domain/AccountListResponse.java"
+      change_type: "created"
+      description: "Immutable account-list response wrapper."
+    - file: "services/account-service/src/main/java/com/banking/platform/account/domain/AccountSummaryResponse.java"
+      change_type: "created"
+      description: "Safe summary projection without raw account number or Party metadata."
+  T002:
+    - file: "services/account-service/src/main/java/com/banking/platform/account/application/port/out/AccountRepository.java"
+      change_type: "modified"
+      description: "Added Party-scoped account lookup."
+    - file: "services/account-service/src/main/java/com/banking/platform/account/persistence/JdbcAccountRepository.java"
+      change_type: "modified"
+      description: "Added owner-filtered query with no status restriction."
+  T003:
+    - file: "services/account-service/src/main/java/com/banking/platform/account/application/AccountAuthorizationService.java"
+      change_type: "modified"
+      description: "Added Identity SELF grant check returning the trusted Party ID."
+    - file: "services/account-service/src/test/java/com/banking/platform/account/application/AccountAuthorizationServiceTests.java"
+      change_type: "modified"
+      description: "Covered valid, Party-less, and mismatched grant authorization."
+  T004:
+    - file: "services/account-service/src/main/java/com/banking/platform/account/application/AccountService.java"
+      change_type: "modified"
+      description: "Added read-only list projection and account number masking."
+    - file: "services/account-service/src/main/java/com/banking/platform/account/web/AccountController.java"
+      change_type: "modified"
+      description: "Added GET /v1/accounts without accepting a Party selector."
+  T005:
+    - file: "services/account-service/src/test/java/com/banking/platform/account/web/AccountEndpointIntegrationTests.java"
+      change_type: "modified"
+      description: "Added owner, status, mask, empty, forbidden, unavailable, and supplied-Party query coverage."
+  T006:
+    - file: "frontend/src/lib/account-api.ts"
+      change_type: "created"
+      description: "Added server-only secure Account API URL configuration and request boundary."
+    - file: "frontend/src/lib/account-api-core.mjs"
+      change_type: "created"
+      description: "Added response validation and typed API outcome handling."
+    - file: "frontend/src/lib/account-api-core.d.mts"
+      change_type: "created"
+      description: "Added TypeScript declarations for API outcomes."
+    - file: "frontend/test/account-api.test.mjs"
+      change_type: "created"
+      description: "Added account API response, token forwarding, no-store, and failure-state tests."
+    - file: "frontend/.env.example"
+      change_type: "modified"
+      description: "Documented ACCOUNT_API_BASE_URL using local Account Service port 8085."
+  T007:
+    - file: "frontend/src/app/accounts/page.tsx"
+      change_type: "created"
+      description: "Added server-rendered masked account list and success empty state."
+    - file: "frontend/src/lib/navigation.mjs"
+      change_type: "modified"
+      description: "Enabled the Tài khoản link."
+    - file: "frontend/test/navigation.test.mjs"
+      change_type: "modified"
+      description: "Updated routable-section expectations."
+    - file: "frontend/src/app/globals.css"
+      change_type: "modified"
+      description: "Added account list table, empty-state, and retry styling."
+  T008:
+    - file: "frontend/src/app/accounts/page.tsx"
+      change_type: "modified"
+      description: "Added distinct unauthorized, forbidden, configuration, invalid-response, and unavailable UI states with appropriate actions."
+  T009:
+    - file: "frontend/README.md"
+      change_type: "modified"
+      description: "Documented account page, server-side API configuration, and security boundaries."
+    - file: "docs/architecture/CURRENT_SYSTEM_GUIDE.vi.md"
+      change_type: "modified"
+      description: "Documented Account Service list flow and customer UI capability."
+  T010:
+    - file: "docs/plan/retail-account-list/plan.md"
+      change_type: "modified"
+      description: "Recorded completed implementation tasks; live customer walkthrough remains pending."
+upstream_artifacts_consumed:
+  T001:
+    - artifact: "docs/specs/retail-account-list/api-contract.md"
+      used_for: "Permitted response fields and list response shape."
+    - artifact: "docs/plan/retail-account-list/plan.md"
+      used_for: "Task T001 and plan item 1.1."
+  T002:
+    - artifact: "docs/specs/retail-account-list/feature-spec.md"
+      used_for: "Party ownership and all-status inclusion requirements."
+    - artifact: "docs/plan/retail-account-list/plan.md"
+      used_for: "Task T002 and plan item 1.1."
+  T003:
+    - artifact: "docs/specs/retail-account-list/api-contract.md"
+      used_for: "Identity account:read SELF authorization rule."
+    - artifact: "docs/plan/retail-account-list/plan.md"
+      used_for: "Task T003 and plan item 1.2."
+  T004:
+    - artifact: "docs/specs/retail-account-list/api-contract.md"
+      used_for: "GET /v1/accounts request and safe response contract."
+    - artifact: "docs/plan/retail-account-list/plan.md"
+      used_for: "Task T004 and plan item 1.2."
+  T005:
+    - artifact: "docs/specs/retail-account-list/feature-spec.md"
+      used_for: "Authorization, masking, empty, status, and failure acceptance scenarios."
+    - artifact: "docs/plan/retail-account-list/plan.md"
+      used_for: "Task T005 and plan item 1.2."
+  T006:
+    - artifact: "docs/specs/retail-account-list/api-contract.md"
+      used_for: "Response shape, bearer forwarding, and failure semantics."
+    - artifact: "docs/plan/retail-account-list/plan.md"
+      used_for: "Task T006 and plan item 2.1."
+  T007:
+    - artifact: "docs/specs/retail-account-list/feature-spec.md"
+      used_for: "Customer-visible fields, successful empty state, and read-only scope."
+    - artifact: "docs/plan/retail-account-list/plan.md"
+      used_for: "Task T007 and plan item 2.2."
+  T008:
+    - artifact: "docs/specs/retail-account-list/feature-spec.md"
+      used_for: "Distinct authorization/unavailable states and retry requirement."
+    - artifact: "docs/plan/retail-account-list/plan.md"
+      used_for: "Task T008 and plan item 3.1."
+  T009:
+    - artifact: "docs/specs/retail-account-list/feature-spec.md"
+      used_for: "Documented customer capability and explicit security limits."
+    - artifact: "docs/plan/retail-account-list/plan.md"
+      used_for: "Task T009 and plan item 4.1."
+  T010:
+    - artifact: "docs/plan/retail-account-list/plan.md"
+      used_for: "Task T010 validation commands and local walkthrough requirement."
+evidence_mapping:
+  T001:
+    - upstream: "docs/specs/retail-account-list/api-contract.md#Response shape"
+      output: "services/account-service/src/main/java/com/banking/platform/account/domain/AccountSummaryResponse.java"
+      evidence: "Account Service verify passed; DTO exposes only approved fields."
+  T002:
+    - upstream: "docs/specs/retail-account-list/feature-spec.md#REQ-001, REQ-005"
+      output: "services/account-service/src/main/java/com/banking/platform/account/persistence/JdbcAccountRepository.java#findByPartyId"
+      evidence: "PostgreSQL integration test returns only owner Party accounts including BLOCKED and CLOSED statuses."
+  T003:
+    - upstream: "docs/specs/retail-account-list/api-contract.md#Authorization"
+      output: "services/account-service/src/main/java/com/banking/platform/account/application/AccountAuthorizationService.java#requireList"
+      evidence: "AccountAuthorizationServiceTests pass for valid, Party-less, and mismatched grants."
+  T004:
+    - upstream: "docs/specs/retail-account-list/api-contract.md#GET /v1/accounts"
+      output: "services/account-service/src/main/java/com/banking/platform/account/web/AccountController.java#list"
+      evidence: "Endpoint integration suite confirms successful scoped response."
+  T005:
+    - upstream: "docs/specs/retail-account-list/feature-spec.md#Acceptance Scenarios"
+      output: "services/account-service/src/test/java/com/banking/platform/account/web/AccountEndpointIntegrationTests.java"
+      evidence: "Account Service verify passed all 22 tests."
+  T006:
+    - upstream: "docs/specs/retail-account-list/api-contract.md#Response shape"
+      output: "frontend/src/lib/account-api-core.mjs#requestAccountList"
+      evidence: "Frontend tests pass 21 cases including status distinctions, masking validation, bearer forwarding, and no-store."
+  T007:
+    - upstream: "docs/specs/retail-account-list/feature-spec.md#User Story 1"
+      output: "frontend/src/app/accounts/page.tsx#AccountsPage"
+      evidence: "Navigation tests, ESLint, and Next.js production build pass."
+  T008:
+    - upstream: "docs/specs/retail-account-list/feature-spec.md#REQ-006, REQ-007"
+      output: "frontend/src/app/accounts/page.tsx#accountMessage"
+      evidence: "Distinct typed failure branches compile; API outcome tests pass."
+  T009:
+    - upstream: "docs/specs/retail-account-list/feature-spec.md#Requirements"
+      output: "frontend/README.md and docs/architecture/CURRENT_SYSTEM_GUIDE.vi.md"
+      evidence: "Documentation updated and git diff --check passes."
+traceability:
+  - requirement: "REQ-001"
+    plan_item: "1.1, 1.2, 2.2"
+    task: "T001, T002, T004, T005, T007"
+    files: ["JdbcAccountRepository.java", "AccountController.java", "accounts/page.tsx"]
+    status: "completed"
+  - requirement: "REQ-002"
+    plan_item: "1.1, 1.2, 2.2"
+    task: "T001, T004, T005, T007"
+    files: ["AccountSummaryResponse.java", "AccountService.java", "accounts/page.tsx"]
+    status: "completed"
+  - requirement: "REQ-003"
+    plan_item: "1.2, 2.1"
+    task: "T003, T004, T006"
+    files: ["AccountAuthorizationService.java", "AccountController.java", "account-api.ts"]
+    status: "completed"
+  - requirement: "REQ-004"
+    plan_item: "1.2, 3.1"
+    task: "T003, T005, T008"
+    files: ["AccountAuthorizationServiceTests.java", "AccountEndpointIntegrationTests.java", "accounts/page.tsx"]
+    status: "completed"
+  - requirement: "REQ-005"
+    plan_item: "1.1, 2.2"
+    task: "T002, T005, T007"
+    files: ["JdbcAccountRepository.java", "AccountEndpointIntegrationTests.java", "accounts/page.tsx"]
+    status: "completed"
+  - requirement: "REQ-006"
+    plan_item: "2.1, 3.1"
+    task: "T006, T008"
+    files: ["account-api-core.mjs", "accounts/page.tsx"]
+    status: "completed"
+  - requirement: "REQ-007"
+    plan_item: "2.1, 3.1"
+    task: "T006, T008"
+    files: ["account-api-core.mjs", "accounts/page.tsx"]
+    status: "completed"
+  - requirement: "REQ-008"
+    plan_item: "1.2, 2.2"
+    task: "T004, T007"
+    files: ["AccountController.java", "accounts/page.tsx"]
+    status: "completed"
+  - requirement: "REQ-009"
+    plan_item: "1.1, 1.2, 2.2"
+    task: "T001, T004, T005, T006, T007"
+    files: ["AccountSummaryResponse.java", "AccountService.java", "account-api-core.mjs", "accounts/page.tsx"]
+    status: "completed"
+protocol_violation: false
+errors: []
+test_results:
+  T001:
+    command: "./mvnw -f services/account-service/pom.xml verify"
+    passed: 22
+    failed: 0
+    skipped: 0
+    failures: []
+  T006:
+    command: "cd frontend && npm test"
+    passed: 21
+    failed: 0
+    skipped: 0
+    failures: []
+  T007:
+    command: "cd frontend && npm run lint"
+    passed: 1
+    failed: 0
+    skipped: 0
+    failures: []
+  T010:
+    command: "cd frontend && AUTH_KEYCLOAK_ISSUER=https://localhost:8180/realms/core-banking AUTH_URL=https://localhost:3000 npm run build"
+    passed: 1
+    failed: 0
+    skipped: 0
+    failures: []
+endpoint_probes:
+  - method: "GET"
+    path: "/v1/accounts"
+    status: 200
+    result: "PASS (TestRestTemplate integration)"
+warnings:
+  - severity: "MEDIUM"
+    message: "The Account API route and cross-Party denial have backend integration coverage; API outcome tests cover authorization and failure states. A live customer browser walkthrough was not completed because no authenticated mapped-customer session was available."

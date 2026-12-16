@@ -28,4 +28,11 @@ public class LedgerExceptionHandler {
     public ResponseEntity<Map<String, String>> reversed(LedgerService.JournalAlreadyReversedException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", exception.getMessage()));
     }
+
+    @ExceptionHandler(LedgerService.InsufficientFundsException.class)
+    public ResponseEntity<Map<String, String>> insufficientFunds(
+            LedgerService.InsufficientFundsException exception) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(Map.of("error", exception.getMessage()));
+    }
 }

@@ -9,9 +9,11 @@ import com.banking.platform.ledger.domain.JournalResponse;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.banking.platform.ledger.application.LedgerService.InsufficientFundsException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -38,7 +40,8 @@ public class JdbcLedgerRepository implements LedgerRepository {
     @Transactional
     public JournalResponse post(UUID journalId, UUID transactionId, String operationKey,
                                 List<JournalEntryRequest> entries, String currency,
-                                String actor, String correlationId) {
+                                String actor, String correlationId,
+                                boolean enforceSufficientFunds) {
         int inserted = jdbcTemplate.update("""
                 INSERT INTO ledger_schema.journal
                     (journal_id, transaction_id, operation_key, status)
@@ -47,6 +50,30 @@ public class JdbcLedgerRepository implements LedgerRepository {
                 """, journalId, transactionId, operationKey);
         if (inserted == 0) {
             return findByOperationKey(operationKey).orElseThrow();
+        }
+        if (enforceSufficientFunds) {
+            List<UUID> debitAccountIds = entries.stream()
+                    .filter(entry -> entry.side() == EntrySide.DEBIT)
+                    .map(JournalEntryRequest::accountId)
+                    .distinct()
+                    .toList();
+            for (UUID accountId : debitAccountIds) {
+                jdbcTemplate.queryForObject(
+                        "SELECT pg_advisory_xact_lock(hashtext(?))",
+                        (rs, rowNum) -> rs.getObject(1),
+                        accountId.toString());
+            }
+            for (UUID accountId : debitAccountIds) {
+                BigDecimal debitAmount = entries.stream()
+                        .filter(entry -> entry.accountId().equals(accountId)
+                                && entry.side() == EntrySide.DEBIT)
+                        .map(JournalEntryRequest::amount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                BigDecimal balance = getBalance(accountId).balance();
+                if (balance.compareTo(debitAmount) < 0) {
+                    throw new InsufficientFundsException(accountId);
+                }
+            }
         }
         insertEntries(journalId, entries, currency);
         audit(actor, "POST_JOURNAL", journalId, "SUCCESS", correlationId);
@@ -91,7 +118,7 @@ public class JdbcLedgerRepository implements LedgerRepository {
     @Override
     public BalanceResponse getBalance(UUID accountId) {
         BigDecimalBalance balance = jdbcTemplate.queryForObject("""
-                SELECT COALESCE(SUM(CASE WHEN side = 'DEBIT' THEN amount ELSE -amount END), 0)
+            SELECT COALESCE(SUM(CASE WHEN side = 'CREDIT' THEN amount ELSE -amount END), 0)
                 FROM ledger_schema.journal_entry
                 WHERE account_id = ?
                 """, (rs, rowNum) -> new BigDecimalBalance(rs.getBigDecimal(1)), accountId);

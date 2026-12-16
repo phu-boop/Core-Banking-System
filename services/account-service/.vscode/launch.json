@@ -1,0 +1,18 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Debug Account Service (local)",
+            "request": "launch",
+            "mainClass": "com.banking.platform.account.AccountServiceApplication",
+            "projectName": "account-service",
+            "cwd": "${workspaceFolder}",
+            "envFile": "${workspaceFolder}/.env",
+            "env": {
+                "SPRING_PROFILES_ACTIVE": "local"
+            },
+            "console": "integratedTerminal"
+        }
+    ]
+}

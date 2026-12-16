@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import Keycloak from "next-auth/providers/keycloak";
+import { isKeycloakLogoutUrl } from "@/lib/keycloak-logout.mjs";
 import { validateSecureUrl } from "@/lib/secure-url.mjs";
 
 const issuer = process.env.AUTH_KEYCLOAK_ISSUER;
@@ -40,12 +41,38 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: "/login",
   },
   callbacks: {
+    async redirect({ url, baseUrl }) {
+      const clientId = process.env.AUTH_KEYCLOAK_ID ?? "core-banking-web";
+      const postLogoutRedirectUri = new URL(
+        "/login",
+        process.env.AUTH_URL ?? baseUrl,
+      ).toString();
+      if (issuer && isKeycloakLogoutUrl(url, {
+        issuer,
+        clientId,
+        postLogoutRedirectUri,
+      })) {
+        return url;
+      }
+
+      try {
+        const destination = new URL(url, baseUrl);
+        return destination.origin === new URL(baseUrl).origin
+          ? destination.toString()
+          : baseUrl;
+      } catch {
+        return baseUrl;
+      }
+    },
     async jwt({ token, account }) {
       if (account) {
         if (!account.access_token) {
           throw new TypeError("Keycloak did not return an access token.");
         }
         token.accessToken = account.access_token;
+        if (account.id_token) {
+          token.idToken = account.id_token;
+        }
       }
       return token;
     },
@@ -55,5 +82,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 declare module "next-auth/jwt" {
   interface JWT {
     accessToken?: string;
+    idToken?: string;
   }
 }

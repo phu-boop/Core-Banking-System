@@ -1,4 +1,4 @@
-batch_id: "B03"
+batch_id: "B04"
 
 completed_tasks:
   - "T001"
@@ -21,6 +21,13 @@ completed_tasks:
   - "T018"
   - "T019"
   - "T020"
+  - "T021"
+  - "T022"
+  - "T023"
+  - "T024"
+  - "T025"
+  - "T026"
+  - "T027"
 
 blocked_tasks: []
 
@@ -57,6 +64,42 @@ files_changed:
     - "docs/plan/phase/channels-operations/checkpoints/SMOKE_TEST_VERDICT.md"
   T020:
     - "docs/plan/phase/channels-operations/checkpoints/SMOKE_TEST_VERDICT.md"
+  T021:
+    - "services/transfer-service/src/main/java/com/banking/platform/transfer/domain/RetailTransferRecord.java"
+    - "services/transfer-service/src/main/java/com/banking/platform/transfer/application/RetailTransferService.java"
+    - "services/transfer-service/src/test/java/com/banking/platform/transfer/application/RetailTransferServiceTests.java"
+  T022:
+    - "services/transfer-service/src/main/resources/db/migration/V5__add_transfer_failure_event_outbox.sql"
+    - "services/transfer-service/src/main/java/com/banking/platform/transfer/application/TransferFailedEventPublisher.java"
+    - "services/transfer-service/src/main/java/com/banking/platform/transfer/persistence/JdbcTransferEventOutboxRepository.java"
+    - "services/transfer-service/src/test/java/com/banking/platform/transfer/application/TransferFailedEventPublisherTests.java"
+  T023:
+    - "deploy/local/docker-compose.yml"
+    - "services/transfer-service/src/main/resources/application-local.yml"
+    - "services/notification-service/src/main/resources/application-local.yml"
+    - "services/notification-service/src/main/resources/application.yml"
+    - "services/notification-service/src/main/resources/db/migration/V4__add_in_app_transfer_notifications.sql"
+  T024:
+    - "services/notification-service/src/main/java/com/banking/platform/notification/integration/TransferFailedEventListener.java"
+    - "services/notification-service/src/main/java/com/banking/platform/notification/application/NotificationService.java"
+    - "services/notification-service/src/main/java/com/banking/platform/notification/persistence/JdbcNotificationRepository.java"
+    - "services/notification-service/src/test/java/com/banking/platform/notification/integration/TransferFailedKafkaIntegrationTests.java"
+  T025:
+    - "services/notification-service/src/main/java/com/banking/platform/notification/web/NotificationInboxController.java"
+    - "services/notification-service/src/main/java/com/banking/platform/notification/config/"
+    - "services/notification-service/src/main/java/com/banking/platform/notification/integration/IdentityPrincipalClient.java"
+    - "services/notification-service/src/test/java/com/banking/platform/notification/persistence/NotificationRepositoryIntegrationTests.java"
+  T026:
+    - "frontend/src/app/api/notifications/"
+    - "frontend/src/app/notifications/"
+    - "frontend/src/lib/notification-api-core.mjs"
+    - "frontend/test/notification-api.test.mjs"
+    - "deploy/local/keycloak/realm-core-banking.json"
+  T027:
+    - "docs/architecture/EVENT-CONTRACTS.md"
+    - "docs/operations/OUTBOX_OPERATIONS.md"
+    - "docs/plan/phase/channels-operations/plan.md"
+    - "docs/plan/phase/channels-operations/checkpoints/tasks-to-impl.yaml"
 
 test_results:
   account_service:
@@ -89,9 +132,29 @@ test_results:
     passed: 6
     failed: 0
     skipped: 0
+  transfer_service_step_7:
+    command: "./mvnw -f services/transfer-service/pom.xml test"
+    passed: 36
+    failed: 0
+    skipped: 0
+  notification_service_step_7:
+    command: "./mvnw -f services/notification-service/pom.xml test"
+    passed: 12
+    failed: 0
+    skipped: 0
+  frontend_step_7:
+    command: "npm test, npm run lint, npm run build (build with temporary HTTPS URL overrides)"
+    passed: 43
+    failed: 0
+    skipped: 0
+  local_config_step_7:
+    command: "docker compose config --quiet; node JSON.parse for deploy/local/keycloak/realm-core-banking.json"
+    result: "passed"
 
 warnings:
   - severity: MEDIUM
     message: "API Gateway, event broker and notification provider remain OPEN."
+  - severity: MEDIUM
+    message: "Live local service/broker end-to-end startup was not run; existing Keycloak realms need the Notification audience mapper applied before users receive the required audience."
 
 protocol_violation: false

@@ -2,6 +2,9 @@ package com.banking.platform.account.application;
 
 import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.domain.AccountStatus;
+import com.banking.platform.account.domain.AccountListResponse;
+import com.banking.platform.account.domain.AccountSummaryResponse;
+import com.banking.platform.account.domain.AccountEligibilityResponse;
 import com.banking.platform.account.application.port.out.AccountIdempotencyStore;
 import com.banking.platform.account.application.port.out.AccountRepository;
 import com.banking.platform.account.integration.PartyReference;
@@ -22,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountService {
     private static final String RETAIL_SEED_CODE = "DEMO-CUST-001";
     private static final String RETAIL_SEED_ACCOUNT_NUMBER = "DEMO-ACC-CUST-001";
+    private static final String RETAIL_SECONDARY_SEED_CODE = "DEMO-CUST-001-SECONDARY";
+    private static final String RETAIL_SECONDARY_ACCOUNT_NUMBER = "DEMO-ACC-CUST-002";
     private final AccountRepository repository;
     private final AccountIdempotencyStore idempotencyStore;
     private final PartyReferenceClient partyReferenceClient;
@@ -52,14 +57,18 @@ public class AccountService {
     @Transactional
     public AccountResponse createRetailSeed(
             String seedCode, UUID partyId, String actor, String idempotencyKey, String correlationId) {
-        if (!RETAIL_SEED_CODE.equals(seedCode) || partyId == null) {
+        String accountNumber = switch (seedCode == null ? "" : seedCode) {
+            case RETAIL_SEED_CODE -> RETAIL_SEED_ACCOUNT_NUMBER;
+            case RETAIL_SECONDARY_SEED_CODE -> RETAIL_SECONDARY_ACCOUNT_NUMBER;
+            default -> null;
+        };
+        if (accountNumber == null || partyId == null) {
             throw new InvalidAccountException("Only the approved Retail seed code and a partyId are accepted");
         }
-        CreateAccountRequest accountRequest =
-                new CreateAccountRequest(partyId, RETAIL_SEED_ACCOUNT_NUMBER);
+        CreateAccountRequest accountRequest = new CreateAccountRequest(partyId, accountNumber);
         return createValidated(
                 accountRequest, actor, idempotencyKey, correlationId,
-                new RetailSeedPayload(seedCode, partyId, RETAIL_SEED_ACCOUNT_NUMBER));
+                new RetailSeedPayload(seedCode, partyId, accountNumber));
     }
 
     private AccountResponse createValidated(
@@ -83,7 +92,7 @@ public class AccountService {
             return readResponse(reservation.responseBody());
         }
 
-        requireActiveIndividualParty(request.partyId());
+        requireActiveIndividualParty(request.partyId(), correlationId);
         try {
             AccountResponse response = repository.create(
                     UUID.randomUUID(), request.accountNumber().trim(), request.partyId());
@@ -95,8 +104,8 @@ public class AccountService {
         }
     }
 
-    private void requireActiveIndividualParty(UUID partyId) {
-        PartyReference party = partyReferenceClient.findById(partyId)
+    private void requireActiveIndividualParty(UUID partyId, String correlationId) {
+        PartyReference party = partyReferenceClient.findById(partyId, correlationId)
                 .orElseThrow(() -> new AccountOwnerNotEligibleException());
         if (!partyId.equals(party.partyId())
                 || !"INDIVIDUAL".equals(party.partyType())
@@ -140,6 +149,35 @@ public class AccountService {
     @Transactional(readOnly = true)
     public AccountResponse get(UUID accountId) {
         return repository.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
+    }
+
+    @Transactional(readOnly = true)
+    public AccountEligibilityResponse eligibility(UUID accountId) {
+        AccountResponse account = repository.findById(accountId)
+                .orElseThrow(() -> new AccountNotFoundException(accountId));
+        return new AccountEligibilityResponse(
+                account.accountId(), account.partyId(), account.accountType(),
+                account.currency(), account.status());
+    }
+
+    @Transactional(readOnly = true)
+    public AccountListResponse listForParty(UUID partyId) {
+        var accounts = repository.findByPartyId(partyId).stream()
+                .map(account -> new AccountSummaryResponse(
+                        account.accountId(),
+                        maskAccountNumber(account.accountNumber()),
+                        account.accountType(),
+                        account.currency(),
+                        account.status()))
+                .toList();
+        return new AccountListResponse(accounts);
+    }
+
+    private String maskAccountNumber(String accountNumber) {
+        if (accountNumber.length() <= 4) {
+            return "****";
+        }
+        return "****" + accountNumber.substring(accountNumber.length() - 4);
     }
 
     @Transactional

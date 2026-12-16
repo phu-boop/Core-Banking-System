@@ -184,10 +184,12 @@ public final class IdentityProvisionerCli implements Runnable {
     @Command(
             name = "retail-seed",
             description = "Prepare, inspect, or complete the approved local Retail seed.",
+            mixinStandardHelpOptions = true,
             subcommands = {
                 RetailSeedPrepareCommand.class,
                 RetailSeedStatusCommand.class,
-                RetailSeedCompleteCommand.class
+                RetailSeedCompleteCommand.class,
+                RetailSeedSecondaryAccountCommand.class
             })
     static final class RetailSeedCommand implements Runnable {
         @ParentCommand
@@ -195,7 +197,8 @@ public final class IdentityProvisionerCli implements Runnable {
 
         @Override
         public void run() {
-            System.out.println("Use retail-seed prepare, status, or complete.");
+            System.out.println(
+                    "Use retail-seed prepare, status, complete, or secondary-account.");
         }
     }
 
@@ -209,7 +212,6 @@ public final class IdentityProvisionerCli implements Runnable {
 
         @Option(names = "--reason", required = true)
         private String reason;
-
         @Option(names = "--ticket-reference", required = true)
         private String ticketReference;
 
@@ -249,6 +251,24 @@ public final class IdentityProvisionerCli implements Runnable {
         public Integer call() {
             System.out.println(parent.root.authenticatedApiClient()
                     .completeRetailSeed(parseRequestId(runId)));
+            return 0;
+        }
+    }
+
+    @Command(
+            name = "secondary-account",
+            description = "Create the fixed second local VND account for a completed Retail seed.")
+    static final class RetailSeedSecondaryAccountCommand implements Callable<Integer> {
+        @ParentCommand
+        private RetailSeedCommand parent;
+
+        @Parameters(index = "0", paramLabel = "RUN_ID")
+        private String runId;
+
+        @Override
+        public Integer call() {
+            System.out.println(parent.root.authenticatedApiClient()
+                    .createSecondaryRetailSeedAccount(parseRequestId(runId)));
             return 0;
         }
     }

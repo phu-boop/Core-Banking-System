@@ -60,8 +60,8 @@
     "semantic_hash": ""
   },
   "services/branch-service/src/main/java/com/banking/platform/branch/config/BranchSecurityConfiguration.java": {
-    "mtime": 1796019674.6479897,
-    "seen": 1796022809.866902,
+    "mtime": 1797361109.1848905,
+    "seen": 1797361120.6730297,
     "ast_hash": "a458d64cdfc5e86705912b21d003e8d8",
     "semantic_hash": ""
   },
@@ -90,9 +90,9 @@
     "semantic_hash": ""
   },
   "services/branch-service/src/main/java/com/banking/platform/branch/web/BranchController.java": {
-    "mtime": 1795115056.2214289,
-    "seen": 1795231215.6317465,
-    "ast_hash": "73fc6145a0205d37fbc6b4165838b1a8",
+    "mtime": 1797361045.4817572,
+    "seen": 1797361062.8667166,
+    "ast_hash": "a84fc18ec69378ec437579f370bfd1f9",
     "semantic_hash": ""
   },
   "services/branch-service/src/main/java/com/banking/platform/branch/web/BranchExceptionHandler.java": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "services/branch-service/src/main/java/com/banking/platform/branch/web/CorrelationIdFilter.java": {
-    "mtime": 1795115024.0070314,
-    "seen": 1795231215.6317487,
-    "ast_hash": "ff222f8424fab57f41345427af88dd3f",
+    "mtime": 1797361045.4687572,
+    "seen": 1797361062.8668275,
+    "ast_hash": "8540701a24b563058967062de2a7b79e",
     "semantic_hash": ""
   },
   "services/branch-service/src/main/java/com/banking/platform/branch/web/CreateBranchRequest.java": {
@@ -120,9 +120,9 @@
     "semantic_hash": ""
   },
   "services/branch-service/src/test/java/com/banking/platform/branch/web/BranchEndpointIntegrationTests.java": {
-    "mtime": 1795116895.9140437,
-    "seen": 1795231215.631752,
-    "ast_hash": "2ad82777ad34219ddaedf5899281775a",
+    "mtime": 1797361045.4947572,
+    "seen": 1797361062.8673055,
+    "ast_hash": "f4f2a5c8fba177d78a277f671ce54d2f",
     "semantic_hash": ""
   },
   "services/corporate-service/pom.xml": {
@@ -402,9 +402,9 @@
     "semantic_hash": ""
   },
   "services/identity-service/src/main/java/com/banking/platform/identity/config/IdentitySecurityConfiguration.java": {
-    "mtime": 1796019674.6530874,
-    "seen": 1796022809.8693643,
-    "ast_hash": "8489682c76d6104b2f875daa79e8fe75",
+    "mtime": 1797284064.5375228,
+    "seen": 1797284163.9822986,
+    "ast_hash": "281d01306db3688b9830696b6504e3f3",
     "semantic_hash": ""
   },
   "services/identity-service/src/main/java/com/banking/platform/identity/config/IdentitySecurityProperties.java": {
@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "services/identity-service/src/main/java/com/banking/platform/identity/domain/ScopeType.java": {
-    "mtime": 1795109591.8250854,
-    "seen": 1795231215.6318214,
-    "ast_hash": "bea8f20800b1700a2aa1907fd11a58cc",
+    "mtime": 1797287504.1305187,
+    "seen": 1797353268.9586194,
+    "ast_hash": "51229791af64905e747160d8862ab4c7",
     "semantic_hash": ""
   },
   "services/identity-service/src/main/java/com/banking/platform/identity/domain/ScopedGrant.java": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "services/identity-service/src/test/java/com/banking/platform/identity/web/IdentityPrincipalEndpointIntegrationTests.java": {
-    "mtime": 1796103361.2733176,
-    "seen": 1796103430.9744399,
-    "ast_hash": "0e10f51a7cd1023c2165dfcb1c97fb3b",
+    "mtime": 1797353177.5687947,
+    "seen": 1797353268.9595358,
+    "ast_hash": "3889e925a77b005254b1c3ec2c13db05",
     "semantic_hash": ""
   },
   "services/party-service/pom.xml": {
@@ -504,9 +504,9 @@
     "semantic_hash": ""
   },
   "services/party-service/src/main/java/com/banking/platform/party/application/PartyService.java": {
-    "mtime": 1796024833.8027358,
-    "seen": 1796056476.0674255,
-    "ast_hash": "bff491373cf67e695a0a89a8fc0ece0c",
+    "mtime": 1797275043.0914435,
+    "seen": 1797275150.160146,
+    "ast_hash": "1e3abbb956b3dc385374e350fd05c5af",
     "semantic_hash": ""
   },
   "services/party-service/src/main/java/com/banking/platform/party/config/PartySecurityConfiguration.java": {
@@ -582,9 +582,9 @@
     "semantic_hash": ""
   },
   "services/party-service/src/test/java/com/banking/platform/party/web/PartyEndpointIntegrationTests.java": {
-    "mtime": 1796102426.96175,
-    "seen": 1796103308.3051336,
-    "ast_hash": "6a098de0b41d1620976c94c8e50fc223",
+    "mtime": 1797275043.1024435,
+    "seen": 1797275150.1614454,
+    "ast_hash": "753aeecca37963bf4093993b3793dda0",
     "semantic_hash": ""
   },
   "services/service-template/database/bootstrap/00-validate-local-credentials.sh": {
@@ -750,9 +750,9 @@
     "semantic_hash": ""
   },
   "docs/api/API-CONTRACTS.md": {
-    "mtime": 1796103068.7996294,
-    "seen": 1796103308.3126748,
-    "ast_hash": "525db15a3ba6a237f4082f8b17131376",
+    "mtime": 1797270822.1752625,
+    "seen": 1797271139.134485,
+    "ast_hash": "55789e4cc983ceee6d01b092a3affe5c",
     "semantic_hash": ""
   },
   "docs/architecture/BANKING_ARCHITECTURE.md": {
@@ -762,15 +762,15 @@
     "semantic_hash": ""
   },
   "docs/architecture/EVENT-CONTRACTS.md": {
-    "mtime": 1796019674.4177125,
-    "seen": 1796022809.874175,
-    "ast_hash": "3d7f83aae1a1a19bc330b778b996f128",
+    "mtime": 1797372456.323857,
+    "seen": 1797372637.5224915,
+    "ast_hash": "4d171e76948b9f3f20819580d767db73",
     "semantic_hash": ""
   },
   "docs/architecture/OPEN-DECISIONS.md": {
-    "mtime": 1796019674.4180887,
-    "seen": 1796022809.8741775,
-    "ast_hash": "94f8f46b523e7ec929c0b0e160b4bb3e",
+    "mtime": 1797371380.7840831,
+    "seen": 1797372637.5224934,
+    "ast_hash": "8fd38d295f2e50bb3d480d0b8e23172a",
     "semantic_hash": ""
   },
   "docs/database/ERD.md": {
@@ -840,9 +840,9 @@
     "semantic_hash": ""
   },
   "services/identity-service/README.md": {
-    "mtime": 1796212399.4247305,
-    "seen": 1796337212.1020918,
-    "ast_hash": "b5bfaec01baa8ff5509cf45e8966033c",
+    "mtime": 1797353194.3928442,
+    "seen": 1797353268.9719062,
+    "ast_hash": "068a6c0cbc2ba2495c41d74005672815",
     "semantic_hash": ""
   },
   "services/party-service/README.md": {
@@ -906,15 +906,15 @@
     "semantic_hash": ""
   },
   "services/transfer-service/pom.xml": {
-    "mtime": 1796056919.2669935,
-    "seen": 1796056994.2613997,
-    "ast_hash": "31a7c5591cb4adfe1631fc3a5db39161",
+    "mtime": 1797371651.480783,
+    "seen": 1797372637.5175543,
+    "ast_hash": "86de57b39ace164f68ad0866be28f5a1",
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/TransferServiceApplication.java": {
-    "mtime": 1796019674.6619222,
-    "seen": 1796022809.873087,
-    "ast_hash": "ecaf0e812fe47830089e6d690464d492",
+    "mtime": 1797371651.508783,
+    "seen": 1797372637.5175562,
+    "ast_hash": "4f8800209c5aeba01217e9341f48e287",
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/application/ApprovalEnforcedTransferService.java": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/web/TransferController.java": {
-    "mtime": 1796019674.663274,
-    "seen": 1796022809.8731623,
-    "ast_hash": "8c8ccd23e531782badfdd9372c730bef",
+    "mtime": 1797368746.1247232,
+    "seen": 1797368791.7889023,
+    "ast_hash": "a5627b17bfba87bde5bb8c8196c76b86",
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/web/TransferExceptionHandler.java": {
@@ -996,9 +996,9 @@
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/resources/application.yml": {
-    "mtime": 1796019674.6634412,
-    "seen": 1796022809.873176,
-    "ast_hash": "8d4c253581ed2ef838e447dac39914e8",
+    "mtime": 1797372503.9724348,
+    "seen": 1797372637.5193472,
+    "ast_hash": "d9178fe28cd3c7fabff21c1f4ccfbe60",
     "semantic_hash": ""
   },
   "services/transfer-service/src/test/java/com/banking/platform/transfer/application/ApprovalEnforcedTransferServiceTests.java": {
@@ -1008,15 +1008,15 @@
     "semantic_hash": ""
   },
   "services/transfer-service/src/test/java/com/banking/platform/transfer/persistence/TransferRepositoryIntegrationTests.java": {
-    "mtime": 1796056901.0819433,
-    "seen": 1796056994.2631283,
-    "ast_hash": "a67aa7783a5243b0326820a0b6dfec05",
+    "mtime": 1797372504.0539794,
+    "seen": 1797372637.519694,
+    "ast_hash": "8c54e5841aea978def468f96089b6f6f",
     "semantic_hash": ""
   },
   "services/transfer-service/README.md": {
-    "mtime": 1796019674.6617684,
-    "seen": 1796022809.8745897,
-    "ast_hash": "638cfd0a28bdf3cccd7e26387e844997",
+    "mtime": 1797287578.0294952,
+    "seen": 1797353268.9720056,
+    "ast_hash": "f15804a37e35d548396c4e7b06c83d86",
     "semantic_hash": ""
   },
   "services/transfer-service/src/test/java/com/banking/platform/transfer/integration/CorporateApprovalClientTests.java": {
@@ -1236,9 +1236,9 @@
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/application/AccountService.java": {
-    "mtime": 1796102207.6616223,
-    "seen": 1796103308.2883599,
-    "ast_hash": "783fa4dd70eb4b27990ef1770a131886",
+    "mtime": 1797270529.6568258,
+    "seen": 1797271139.1115012,
+    "ast_hash": "44a3c3b00f59801ff6c9ff894495190c",
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/domain/AccountResponse.java": {
@@ -1254,21 +1254,21 @@
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/persistence/JdbcAccountRepository.java": {
-    "mtime": 1796102112.7016406,
-    "seen": 1796103308.288945,
-    "ast_hash": "2323ed8a48a059e564ece6e9a6781717",
+    "mtime": 1796850043.2487888,
+    "seen": 1796850334.0209293,
+    "ast_hash": "68d05c2998871654f496ec32784420a9",
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/web/AccountController.java": {
-    "mtime": 1796102130.5595732,
-    "seen": 1796103308.2889464,
-    "ast_hash": "a2d74f1d4ba2535fbb50234c8bf306ff",
+    "mtime": 1797025200.8780296,
+    "seen": 1797025731.0559316,
+    "ast_hash": "851c992655a370b8cfa905aaa58e624d",
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/web/AccountExceptionHandler.java": {
-    "mtime": 1796102130.5945733,
-    "seen": 1796103308.2889478,
-    "ast_hash": "caeae836855782929316ffcfbd2cb672",
+    "mtime": 1796592082.4234774,
+    "seen": 1796592106.3453681,
+    "ast_hash": "21236d741a6f22ec97390caaf9f87074",
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/web/CreateAccountRequest.java": {
@@ -1290,15 +1290,15 @@
     "semantic_hash": ""
   },
   "services/account-service/src/test/java/com/banking/platform/account/application/AccountServiceTests.java": {
-    "mtime": 1796102351.320714,
-    "seen": 1796103308.2892628,
-    "ast_hash": "ea62ef1b5b8da507d953350951d812ce",
+    "mtime": 1797026016.3962803,
+    "seen": 1797026252.0652428,
+    "ast_hash": "766f33b6fd2037b4be23edc335c62e6d",
     "semantic_hash": ""
   },
   "services/account-service/src/test/java/com/banking/platform/account/web/AccountEndpointIntegrationTests.java": {
-    "mtime": 1796102388.848738,
-    "seen": 1796103308.2893207,
-    "ast_hash": "951061660f0175f3f2807fd35c1b417d",
+    "mtime": 1797271040.6832154,
+    "seen": 1797271139.1134708,
+    "ast_hash": "91c68546e56725db4234966627dd81ef",
     "semantic_hash": ""
   },
   "services/ledger-service/pom.xml": {
@@ -1314,9 +1314,9 @@
     "semantic_hash": ""
   },
   "services/ledger-service/src/main/java/com/banking/platform/ledger/application/LedgerService.java": {
-    "mtime": 1796056642.0722322,
-    "seen": 1796056725.4749537,
-    "ast_hash": "8440c283fc49b57c5305c283a6a06e62",
+    "mtime": 1797025434.8416927,
+    "seen": 1797025731.0663743,
+    "ast_hash": "2f8d7e9f221c0877b9ef7537d83a7391",
     "semantic_hash": ""
   },
   "services/ledger-service/src/main/java/com/banking/platform/ledger/domain/BalanceResponse.java": {
@@ -1344,9 +1344,9 @@
     "semantic_hash": ""
   },
   "services/ledger-service/src/main/java/com/banking/platform/ledger/domain/JournalRequest.java": {
-    "mtime": 1796019674.655182,
-    "seen": 1796022809.870189,
-    "ast_hash": "fad7d5970f93ff9d5417a86d63eb742f",
+    "mtime": 1797025434.8196926,
+    "seen": 1797025731.0665915,
+    "ast_hash": "03b0fb2aa43aa71f2a88f82d98a0efa6",
     "semantic_hash": ""
   },
   "services/ledger-service/src/main/java/com/banking/platform/ledger/domain/JournalResponse.java": {
@@ -1362,21 +1362,21 @@
     "semantic_hash": ""
   },
   "services/ledger-service/src/main/java/com/banking/platform/ledger/persistence/JdbcLedgerRepository.java": {
-    "mtime": 1796056642.0502322,
-    "seen": 1796056725.475381,
-    "ast_hash": "60deb55421401143c7bcd6f15b9b41a2",
+    "mtime": 1797025434.8516927,
+    "seen": 1797025731.0666986,
+    "ast_hash": "ae0dd8454672cb0ea4c8be4165000868",
     "semantic_hash": ""
   },
   "services/ledger-service/src/main/java/com/banking/platform/ledger/web/LedgerController.java": {
-    "mtime": 1796019674.6554887,
-    "seen": 1796022809.8702147,
-    "ast_hash": "bbac84c40f3867422e6be1912af4e2cd",
+    "mtime": 1797025229.7601218,
+    "seen": 1797025731.0667,
+    "ast_hash": "0393a6c0de66855ed7f7785fb0eb6faa",
     "semantic_hash": ""
   },
   "services/ledger-service/src/main/java/com/banking/platform/ledger/web/LedgerExceptionHandler.java": {
-    "mtime": 1796019674.6556125,
-    "seen": 1796022809.8702176,
-    "ast_hash": "a0f635ca97f9c0643c4a32367801fc9c",
+    "mtime": 1797025229.7661219,
+    "seen": 1797025731.0667014,
+    "ast_hash": "4a917071a626d13819d128f323f2bba0",
     "semantic_hash": ""
   },
   "services/ledger-service/src/main/resources/application.yml": {
@@ -1386,15 +1386,15 @@
     "semantic_hash": ""
   },
   "services/ledger-service/src/test/java/com/banking/platform/ledger/application/LedgerServiceTests.java": {
-    "mtime": 1796056642.0902324,
-    "seen": 1796056725.4755604,
-    "ast_hash": "f55ed8676994e6f508b716a93abed0fb",
+    "mtime": 1797025449.9097338,
+    "seen": 1797025731.0668015,
+    "ast_hash": "aa21bba340b17bdd77b2eee80c3cf111",
     "semantic_hash": ""
   },
   "services/ledger-service/src/test/java/com/banking/platform/ledger/web/LedgerEndpointIntegrationTests.java": {
-    "mtime": 1796019674.6559927,
-    "seen": 1796022809.870227,
-    "ast_hash": "643febcfb8eff8d5b0c8b4584462f728",
+    "mtime": 1797025570.4370627,
+    "seen": 1797025731.0668032,
+    "ast_hash": "9054c2f7cdc5d319d1c6bb5fcc617f0f",
     "semantic_hash": ""
   },
   "docs/plan/phase/Phase-3-Account-Ledger.md": {
@@ -1404,15 +1404,15 @@
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/application/RetailTransferService.java": {
-    "mtime": 1796056901.0329432,
-    "seen": 1796056994.2616143,
-    "ast_hash": "bda0edbfde732c0bfab8ff3ca1ac9054",
+    "mtime": 1797371621.771706,
+    "seen": 1797372637.5177264,
+    "ast_hash": "d9614412b9a02db8a36aab57279fd3f5",
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/domain/RetailTransferRecord.java": {
-    "mtime": 1796019674.6625288,
-    "seen": 1796022809.8731208,
-    "ast_hash": "1bfed3ccfc06cbe48dc1b0388773ce67",
+    "mtime": 1797371573.1195803,
+    "seen": 1797372637.5181344,
+    "ast_hash": "45950868b28ca6b13eacd7ef2010bb94",
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/domain/RetailTransferRequest.java": {
@@ -1428,21 +1428,21 @@
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/integration/HttpLedgerExecutionClient.java": {
-    "mtime": 1796019674.6628916,
-    "seen": 1796022809.873143,
-    "ast_hash": "7cfb85f6f8a1fea619e251ffda42cb9c",
+    "mtime": 1797025434.8616927,
+    "seen": 1797025731.0733056,
+    "ast_hash": "1f985791d0c334590033781a67cf7277",
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/integration/LedgerExecutionClient.java": {
-    "mtime": 1796019674.6628916,
-    "seen": 1796022809.8731458,
-    "ast_hash": "1c61bb3e5188f05c944c4240dcd67905",
+    "mtime": 1797025275.5132577,
+    "seen": 1797025731.0733085,
+    "ast_hash": "5efab6102e79e0048d487875907c860e",
     "semantic_hash": ""
   },
   "services/transfer-service/src/test/java/com/banking/platform/transfer/application/RetailTransferServiceTests.java": {
-    "mtime": 1796056901.0669434,
-    "seen": 1796056994.2629943,
-    "ast_hash": "5976d7d2c4b29dd19f9d6a1a1ad8b0b8",
+    "mtime": 1797372178.4641447,
+    "seen": 1797372637.5194628,
+    "ast_hash": "8f9fcdf0a9ec719782e144f1f30513f6",
     "semantic_hash": ""
   },
   "docs/plan/phase/Phase-4-Retail-Internal-Transfer.md": {
@@ -1548,39 +1548,39 @@
     "semantic_hash": ""
   },
   "docs/plan/phase/channels-operations/plan.md": {
-    "mtime": 1796019674.4267395,
-    "seen": 1796022809.8743324,
-    "ast_hash": "a419f3b5fb69397194cd7a5a909e4b5c",
+    "mtime": 1797372679.5604293,
+    "seen": 1797409436.651575,
+    "ast_hash": "b00e7a7ad5a16b3edb7bb09710e910ae",
     "semantic_hash": ""
   },
   "docs/plan/phase/channels-operations/research.md": {
-    "mtime": 1796019674.4271512,
-    "seen": 1796022809.8743353,
-    "ast_hash": "616ecc56cd68804c5a926f3b9edf7b7c",
+    "mtime": 1797371364.10804,
+    "seen": 1797372637.523441,
+    "ast_hash": "6d65f60aa1e8f2d53bdf5046c763cf98",
     "semantic_hash": ""
   },
   "docs/specs/phase-7-channels-operations/feature-spec.md": {
-    "mtime": 1796019674.4344182,
-    "seen": 1796022809.8743734,
-    "ast_hash": "30851399a22deebe85d10afa090c2bc8",
+    "mtime": 1797371317.7229202,
+    "seen": 1797372637.524175,
+    "ast_hash": "345e309007c5838124c8c6339913c629",
     "semantic_hash": ""
   },
   "docs/specs/phase-7-channels-operations/requirements-checklist.md": {
-    "mtime": 1796019674.4350538,
-    "seen": 1796022809.8743763,
-    "ast_hash": "fc5241ed6b9c4fb9678e6f25775b3674",
+    "mtime": 1797371368.2070506,
+    "seen": 1797372637.5241768,
+    "ast_hash": "25a347abf86e3d5cc55a24b8c132e129",
     "semantic_hash": ""
   },
   "docs/plan/phase/channels-operations/checkpoints/batch-report.yaml": {
-    "mtime": 1796019674.4256094,
-    "seen": 1796022809.8661325,
-    "ast_hash": "cd6d035a3106f0e89e2b4f7b5473f34b",
+    "mtime": 1797372730.9705613,
+    "seen": 1797409436.6122544,
+    "ast_hash": "41ff8362dfd594e90c9cda8912671558",
     "semantic_hash": ""
   },
   "docs/plan/phase/channels-operations/checkpoints/tasks-to-impl.yaml": {
-    "mtime": 1796019674.4257984,
-    "seen": 1796022809.8661408,
-    "ast_hash": "88e156f359833fcb7dba3cf98a5104c5",
+    "mtime": 1797372679.5784295,
+    "seen": 1797409436.6123707,
+    "ast_hash": "780887d53f9b5ca6ec2a6acc188be312",
     "semantic_hash": ""
   },
   "CURRENT_STATUS.md": {
@@ -1596,9 +1596,9 @@
     "semantic_hash": ""
   },
   "command.md": {
-    "mtime": 1796333475.6032076,
-    "seen": 1796337212.09951,
-    "ast_hash": "ec23ff9f296efae3c95d8fa628fae5ec",
+    "mtime": 1797409054.1687317,
+    "seen": 1797409436.6494026,
+    "ast_hash": "5b09e86b0f8d6a6278c4a2f4c58cf2dd",
     "semantic_hash": ""
   },
   "docs/api-documentation/AUDIT.md": {
@@ -1692,9 +1692,9 @@
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/application/AccountAuthorizationService.java": {
-    "mtime": 1796102130.5455732,
-    "seen": 1796103308.2883584,
-    "ast_hash": "c9397d3c92b3f234a50d1f4b2893fbde",
+    "mtime": 1796850791.7879896,
+    "seen": 1796850813.8487735,
+    "ast_hash": "2ace17ae00f143ebffa287187b3b1e8d",
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/application/ChannelContext.java": {
@@ -1704,9 +1704,9 @@
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/config/AccountSecurityConfiguration.java": {
-    "mtime": 1796019674.6439495,
-    "seen": 1796022809.866363,
-    "ast_hash": "c8a895266886500d00bc22c4dbf56f92",
+    "mtime": 1797025200.9000297,
+    "seen": 1797025731.0551014,
+    "ast_hash": "86a6da5037b1ee0ba0c0b2c016b22747",
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/config/AccountSecurityProperties.java": {
@@ -1716,9 +1716,9 @@
     "semantic_hash": ""
   },
   "services/account-service/src/test/java/com/banking/platform/account/application/AccountAuthorizationServiceTests.java": {
-    "mtime": 1796019674.6450796,
-    "seen": 1796022809.8664086,
-    "ast_hash": "e726313052d98a344cb2d0704e49f6ce",
+    "mtime": 1796849984.2877722,
+    "seen": 1796850334.0217247,
+    "ast_hash": "7513a81fe5b1dc86d2c245dc7fc51f68",
     "semantic_hash": ""
   },
   "services/audit-service/src/test/java/com/banking/platform/audit/persistence/AuditRepositoryIntegrationTests.java": {
@@ -1728,33 +1728,33 @@
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/application/ChannelAuthorizationService.java": {
-    "mtime": 1796019674.6621149,
-    "seen": 1796022809.873094,
-    "ast_hash": "b8d3054272800f46d1fc219cf3d4b57b",
+    "mtime": 1797368746.1107233,
+    "seen": 1797368791.7875614,
+    "ast_hash": "a399b3c82ef93c31a78191ed2bf57b22",
     "semantic_hash": ""
   },
   "services/transfer-service/src/test/java/com/banking/platform/transfer/application/ChannelAuthorizationServiceTests.java": {
-    "mtime": 1796019674.6638296,
-    "seen": 1796022809.873183,
-    "ast_hash": "6fac818b8464f75ae862951f83e5931e",
+    "mtime": 1797368692.7706754,
+    "seen": 1797368791.789155,
+    "ast_hash": "162f505dcd8dbfd88b67a651fe2f8fee",
     "semantic_hash": ""
   },
   "services/notification-service/pom.xml": {
-    "mtime": 1796057293.1490245,
-    "seen": 1796057320.2496612,
-    "ast_hash": "8541b7b7b022942cfa85158b2c6a471d",
+    "mtime": 1797372445.6738298,
+    "seen": 1797372637.5105577,
+    "ast_hash": "ee1004de576198ea6ec10a0c5b461a88",
     "semantic_hash": ""
   },
   "services/notification-service/src/main/java/com/banking/platform/notification/NotificationServiceApplication.java": {
-    "mtime": 1796099400.233538,
-    "seen": 1796099972.849768,
-    "ast_hash": "7b3f13718a152e258a6cc7648de0cd50",
+    "mtime": 1797371775.4831035,
+    "seen": 1797372637.5105593,
+    "ast_hash": "37b2f1277a3ef7daec44756e55395f17",
     "semantic_hash": ""
   },
   "services/notification-service/src/main/java/com/banking/platform/notification/application/NotificationService.java": {
-    "mtime": 1796099363.152699,
-    "seen": 1796099972.8497717,
-    "ast_hash": "007913b2331c7264be064a40ceabc31a",
+    "mtime": 1797371763.9990737,
+    "seen": 1797372637.5106523,
+    "ast_hash": "b8c27bddc38d82d3829fd110c773093f",
     "semantic_hash": ""
   },
   "services/notification-service/src/main/java/com/banking/platform/notification/domain/NotificationAttempt.java": {
@@ -1788,9 +1788,9 @@
     "semantic_hash": ""
   },
   "services/notification-service/src/main/java/com/banking/platform/notification/persistence/JdbcNotificationRepository.java": {
-    "mtime": 1796100689.6682754,
-    "seen": 1796100914.9642403,
-    "ast_hash": "b57ec127135d2bd603fdc9fc5bd19287",
+    "mtime": 1797371729.3589842,
+    "seen": 1797372637.51104,
+    "ast_hash": "819241af482f4cbfe7eeb3c9e2176a03",
     "semantic_hash": ""
   },
   "services/notification-service/src/main/java/com/banking/platform/notification/web/NotificationController.java": {
@@ -1800,9 +1800,9 @@
     "semantic_hash": ""
   },
   "services/notification-service/src/main/resources/application.yml": {
-    "mtime": 1796099400.252538,
-    "seen": 1796099972.8500235,
-    "ast_hash": "649acd84a6576a7e15527eea4dab0fb2",
+    "mtime": 1797372504.0059793,
+    "seen": 1797372637.5111363,
+    "ast_hash": "2eaf12045acd88d1c703d64f125d1091",
     "semantic_hash": ""
   },
   "services/notification-service/src/test/java/com/banking/platform/notification/application/NotificationServiceTests.java": {
@@ -1812,9 +1812,9 @@
     "semantic_hash": ""
   },
   "services/notification-service/src/test/java/com/banking/platform/notification/persistence/NotificationRepositoryIntegrationTests.java": {
-    "mtime": 1796100705.3672795,
-    "seen": 1796100914.9645278,
-    "ast_hash": "d58347e7e7e74187bb8c89f9f134f7df",
+    "mtime": 1797372504.0689795,
+    "seen": 1797372637.5113213,
+    "ast_hash": "305724f71e0d56fc06b2757f77217e30",
     "semantic_hash": ""
   },
   "services/reporting-service/pom.xml": {
@@ -2016,9 +2016,9 @@
     "semantic_hash": ""
   },
   "deploy/kubernetes/local/notification-service.yaml": {
-    "mtime": 1796019674.4104807,
-    "seen": 1796022809.86609,
-    "ast_hash": "1549b2f7084d8bde46786885eeb2c6d0",
+    "mtime": 1797371830.3872454,
+    "seen": 1797372637.4890447,
+    "ast_hash": "43956edd3c19f431eab6e75f461cbfa5",
     "semantic_hash": ""
   },
   "deploy/kubernetes/local/party-service.yaml": {
@@ -2040,9 +2040,9 @@
     "semantic_hash": ""
   },
   "deploy/kubernetes/local/runtime-config.yaml": {
-    "mtime": 1796019674.4104807,
-    "seen": 1796022809.866101,
-    "ast_hash": "855c7cb99e9c5586ccc8f0be3df96baf",
+    "mtime": 1797371825.3612325,
+    "seen": 1797372637.489157,
+    "ast_hash": "7eda76b0d4280a349df2a7376dfb474e",
     "semantic_hash": ""
   },
   "deploy/kubernetes/local/transfer-service.yaml": {
@@ -2106,9 +2106,9 @@
     "semantic_hash": ""
   },
   "docs/operations/OUTBOX_OPERATIONS.md": {
-    "mtime": 1796099663.3084111,
-    "seen": 1796099972.8597796,
-    "ast_hash": "12df48a67675aaf1aa3ec51cf62fcb90",
+    "mtime": 1797372614.7202632,
+    "seen": 1797372637.5228796,
+    "ast_hash": "0f92cb6e8c92ef894e83d190cb7c20f8",
     "semantic_hash": ""
   },
   "docs/operations/ROLLBACK_REHEARSAL.md": {
@@ -2136,26 +2136,26 @@
     "semantic_hash": ""
   },
   "deploy/kubernetes/local/external-infrastructure.yaml": {
-    "mtime": 1796019674.410062,
-    "seen": 1796022809.8660796,
-    "ast_hash": "c342e282424456574681c295e17cb172",
+    "mtime": 1797371825.3432324,
+    "seen": 1797372637.4889321,
+    "ast_hash": "a3990a4f20c40addeb5a97a8cb60886e",
     "semantic_hash": ""
   },
   "deploy/local/docker-compose.yml": {
-    "mtime": 1796331969.3972275,
-    "seen": 1796337212.0758588,
-    "ast_hash": "0942577edde4b4941dc8e722a0c5c7fc",
+    "mtime": 1797407976.932727,
+    "seen": 1797409436.6114006,
+    "ast_hash": "a3083bd86a3d79659011da12fc85a3b9",
     "semantic_hash": ""
   },
   "deploy/local/keycloak/realm-core-banking.json": {
-    "mtime": 1796022789.294824,
-    "seen": 1796022809.8661094,
-    "ast_hash": "e9b2fbaf2e8d41baa18f6dc235763bcf",
+    "mtime": 1797371830.3742454,
+    "seen": 1797372637.489197,
+    "ast_hash": "b0b349bb617cff6cd7e9ecc7d771ebac",
     "semantic_hash": ""
   },
   "deploy/local/postgres/init/10-create-service-roles.sh": {
-    "mtime": 1796019674.4127867,
-    "seen": 1796022809.8661149,
+    "mtime": 1797369822.2110398,
+    "seen": 1797372637.4892445,
     "ast_hash": "b02e64c59c0b736829c2bc17098bb7e5",
     "semantic_hash": ""
   },
@@ -2166,8 +2166,8 @@
     "semantic_hash": ""
   },
   "services/account-service/src/main/resources/application-local.yml": {
-    "mtime": 1796019674.6446369,
-    "seen": 1796022809.866402,
+    "mtime": 1796851928.9751582,
+    "seen": 1796854399.469896,
     "ast_hash": "201ad7bf1d7d1abd2acfa8c120ac5ac4",
     "semantic_hash": ""
   },
@@ -2262,9 +2262,9 @@
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/resources/application-local.yml": {
-    "mtime": 1796019674.663274,
-    "seen": 1796022809.8731694,
-    "ast_hash": "dd1663b91efd103dc65ee0f705ad5dc4",
+    "mtime": 1797372503.9859793,
+    "seen": 1797372637.5193021,
+    "ast_hash": "829aa2172164702ff3ffaa80843b4416",
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/resources/application-production.yml": {
@@ -2322,21 +2322,21 @@
     "semantic_hash": ""
   },
   "frontend/src/app/layout.tsx": {
-    "mtime": 1796019674.4447985,
-    "seen": 1796022809.8661928,
-    "ast_hash": "feb63abfcd30a64302a23b4072d9ad23",
+    "mtime": 1797269251.6485767,
+    "seen": 1797269337.7253277,
+    "ast_hash": "ba0cdfc402db0388125187c1bc2a0a41",
     "semantic_hash": ""
   },
   "frontend/src/app/page.tsx": {
-    "mtime": 1796019674.4457984,
-    "seen": 1796022809.8661983,
-    "ast_hash": "628889e7aad420e0875e684bae192e9c",
+    "mtime": 1797277831.2440867,
+    "seen": 1797277972.986033,
+    "ast_hash": "d7b45f4e47667aaf3130162ba2bdffb0",
     "semantic_hash": ""
   },
   "frontend/src/components/icon.tsx": {
-    "mtime": 1796019674.4457984,
-    "seen": 1796022809.8662035,
-    "ast_hash": "fc865abc72291e1dd817fa5de3d81b2e",
+    "mtime": 1797371896.3774161,
+    "seen": 1797372637.491784,
+    "ast_hash": "201d606759b0f6665494433ce5923e6a",
     "semantic_hash": ""
   },
   "frontend/src/lib/navigation.d.mts": {
@@ -2346,15 +2346,15 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/navigation.mjs": {
-    "mtime": 1796019674.4487984,
-    "seen": 1796022809.8662393,
-    "ast_hash": "2e514bf055573931b03787f150bf97bf",
+    "mtime": 1797371896.355416,
+    "seen": 1797372637.4924982,
+    "ast_hash": "0176b0885ae20bc576532385dbf95683",
     "semantic_hash": ""
   },
   "frontend/test/navigation.test.mjs": {
-    "mtime": 1796019674.4507985,
-    "seen": 1796022809.8662567,
-    "ast_hash": "2715845a9a27961533ba8d259d17e90e",
+    "mtime": 1797371896.402416,
+    "seen": 1797372637.4935703,
+    "ast_hash": "b9aa2ebd39dabfb5aa28ac4c9e064fc7",
     "semantic_hash": ""
   },
   "frontend/tsconfig.json": {
@@ -2370,9 +2370,9 @@
     "semantic_hash": ""
   },
   "frontend/README.md": {
-    "mtime": 1796019674.4373405,
-    "seen": 1796022809.8743849,
-    "ast_hash": "df78020f9a470b7a231bf7c5967f9203",
+    "mtime": 1797277863.9201787,
+    "seen": 1797277973.013575,
+    "ast_hash": "0264ae0e85144879aa4e57377026cf7e",
     "semantic_hash": ""
   },
   "frontend/public/file.svg": {
@@ -2412,15 +2412,15 @@
     "semantic_hash": ""
   },
   "frontend/src/app/login/page.tsx": {
-    "mtime": 1796019674.4447985,
-    "seen": 1796022809.866196,
+    "mtime": 1797022955.2286406,
+    "seen": 1797025731.0536408,
     "ast_hash": "3c69d28ddae862f1bd13a0f756befb56",
     "semantic_hash": ""
   },
   "frontend/src/auth.ts": {
-    "mtime": 1796019674.4457984,
-    "seen": 1796022809.866201,
-    "ast_hash": "378d34deb46b6cec4894f9bd8db830c1",
+    "mtime": 1797371896.336416,
+    "seen": 1797372637.4917824,
+    "ast_hash": "19807ac6248777d8b5a8f127822a39c2",
     "semantic_hash": ""
   },
   "frontend/src/lib/identity-api-core.d.mts": {
@@ -2472,9 +2472,9 @@
     "semantic_hash": ""
   },
   "frontend/test/keycloak-client.test.mjs": {
-    "mtime": 1796022789.308824,
-    "seen": 1796022809.8662543,
-    "ast_hash": "17f11962a9f4394c53e52a7049c1393c",
+    "mtime": 1797372283.1674132,
+    "seen": 1797372637.4935284,
+    "ast_hash": "71d07876bd281409278ce8258db5ff83",
     "semantic_hash": ""
   },
   "frontend/test/secure-url.test.mjs": {
@@ -2532,9 +2532,9 @@
     "semantic_hash": ""
   },
   "docs/database/AUTHORIZATION-DATA-DICTIONARY.md": {
-    "mtime": 1796019674.4184663,
-    "seen": 1796022809.8741808,
-    "ast_hash": "311ed61a29ba96aa8ffcc69bd42ab963",
+    "mtime": 1797353194.4158442,
+    "seen": 1797353268.970008,
+    "ast_hash": "80054a8ed59b982014c1d29fb49b2dde",
     "semantic_hash": ""
   },
   "frontend/src/lib/identity-access-presentation.d.mts": {
@@ -2556,9 +2556,9 @@
     "semantic_hash": ""
   },
   "services/identity-service/.vscode/launch.json": {
-    "mtime": 1796019674.6522331,
-    "seen": 1796022809.8691828,
-    "ast_hash": "c2cd6be00a47f4a8e2d0aa72e5cd48a2",
+    "mtime": 1796852859.1581085,
+    "seen": 1796854399.479446,
+    "ast_hash": "fc667dbc97f6fc5cf7aea7e550a7d6c6",
     "semantic_hash": ""
   },
   "docs/plan/USER-MANAGEMENT-UI-PLAN.md": {
@@ -2640,9 +2640,9 @@
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/application/ProvisioningService.java": {
-    "mtime": 1796057038.8973234,
-    "seen": 1796057091.8059874,
-    "ast_hash": "c3f0d60a440a08180396524319799305",
+    "mtime": 1797287535.3685088,
+    "seen": 1797353268.9559522,
+    "ast_hash": "49358117fa89c27fb750fa642d23d9d0",
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/config/ProvisionerSecurityConfiguration.java": {
@@ -2694,15 +2694,15 @@
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/test/java/com/banking/platform/identityprovisioner/web/ProvisioningEndpointIntegrationTests.java": {
-    "mtime": 1796209161.1801553,
-    "seen": 1796212217.0441585,
-    "ast_hash": "5b659cee4d9bf81725606a4e3cfe2c70",
+    "mtime": 1797287699.597881,
+    "seen": 1797353268.9576705,
+    "ast_hash": "07de452107f00e6a06f057b85d8de1ac",
     "semantic_hash": ""
   },
   "services/identity-provisioner/README.md": {
-    "mtime": 1796420750.5176415,
-    "seen": 1796420766.7405508,
-    "ast_hash": "697f4ee04ff2b654be136998ed4fda21",
+    "mtime": 1797287578.0004952,
+    "seen": 1797353268.9719045,
+    "ast_hash": "ea2aa0333e40d4cc2822f10cf0c5569e",
     "semantic_hash": ""
   },
   "tools/identity-provisioner-cli/pom.xml": {
@@ -2724,9 +2724,9 @@
     "semantic_hash": ""
   },
   "tools/identity-provisioner-cli/src/main/java/com/banking/platform/identityprovisioner/cli/IdentityProvisionerCli.java": {
-    "mtime": 1796102770.9276845,
-    "seen": 1796103308.3115764,
-    "ast_hash": "5002eb230e74e3c6828dc8cd40509259",
+    "mtime": 1797270907.7585897,
+    "seen": 1797271139.1333132,
+    "ast_hash": "ff582e80d1085c52773168489c7d1e8b",
     "semantic_hash": ""
   },
   "tools/identity-provisioner-cli/src/main/java/com/banking/platform/identityprovisioner/cli/ProvisionerCliException.java": {
@@ -2736,9 +2736,9 @@
     "semantic_hash": ""
   },
   "tools/identity-provisioner-cli/src/main/java/com/banking/platform/identityprovisioner/cli/ProvisioningApiClient.java": {
-    "mtime": 1796335025.7678485,
-    "seen": 1796337212.0991201,
-    "ast_hash": "dfd8adcfaafd009262f8e14168d41430",
+    "mtime": 1797270562.8885894,
+    "seen": 1797271139.1333718,
+    "ast_hash": "174ee0e687687e07949490e6644cad8c",
     "semantic_hash": ""
   },
   "tools/identity-provisioner-cli/src/main/java/com/banking/platform/identityprovisioner/cli/ProvisioningRequestFile.java": {
@@ -2760,27 +2760,27 @@
     "semantic_hash": ""
   },
   "tools/identity-provisioner-cli/src/test/java/com/banking/platform/identityprovisioner/cli/IdentityProvisionerCliTests.java": {
-    "mtime": 1796103125.6546192,
-    "seen": 1796103308.3117878,
-    "ast_hash": "92c239d3686a9cf052a4a7615602a44a",
+    "mtime": 1797270907.7815897,
+    "seen": 1797271139.1335616,
+    "ast_hash": "0b5d40d49ecdc6abc41312c1e122fb7d",
     "semantic_hash": ""
   },
   "tools/identity-provisioner-cli/src/test/java/com/banking/platform/identityprovisioner/cli/ProvisioningApiClientTests.java": {
-    "mtime": 1796102776.4956837,
-    "seen": 1796103308.3117895,
-    "ast_hash": "d56677d138490f5fcbbe8328a0602aab",
+    "mtime": 1797270643.191018,
+    "seen": 1797271139.1335638,
+    "ast_hash": "2480d6f64388a33dc92351533f478f29",
     "semantic_hash": ""
   },
   "tools/identity-provisioner-cli/README.md": {
-    "mtime": 1796102971.475647,
-    "seen": 1796103308.3148174,
-    "ast_hash": "34d2e5ec4ca91ef99feb3d611d1fec8b",
+    "mtime": 1797287578.0164952,
+    "seen": 1797353268.9721892,
+    "ast_hash": "d22021116e5b412777a160b72b3d37eb",
     "semantic_hash": ""
   },
   "frontend/src/app/admin/users/page.tsx": {
-    "mtime": 1796019674.4432683,
-    "seen": 1796022809.8661873,
-    "ast_hash": "b9251a55331c1b8b2f0ba2c40ee54f77",
+    "mtime": 1797277831.3160868,
+    "seen": 1797277972.9855134,
+    "ast_hash": "834f41e9cba3db9f80071cc3b3770e4b",
     "semantic_hash": ""
   },
   "frontend/src/lib/identity-directory-api-core.d.mts": {
@@ -2940,9 +2940,9 @@
     "semantic_hash": ""
   },
   "docs/plans/01-IDENTITY-ACCOUNT-SEEDING.md": {
-    "mtime": 1796102999.939642,
-    "seen": 1796103308.3140206,
-    "ast_hash": "5a48560f3f6e21fc7e9ffcfbfd7a2b4a",
+    "mtime": 1797270822.1422644,
+    "seen": 1797271139.1362073,
+    "ast_hash": "9b1c677df93a09bbbf4c84bc76170151",
     "semantic_hash": ""
   },
   "docs/plans/02-CODEBASE-CLEAN-ARCHITECTURE.md": {
@@ -2952,9 +2952,9 @@
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/application/port/out/AccountRepository.java": {
-    "mtime": 1796102112.6869848,
-    "seen": 1796103308.2884307,
-    "ast_hash": "2ff0fc07bddef97eb7a8bab19e5ab65a",
+    "mtime": 1796850043.2307887,
+    "seen": 1796850334.0194108,
+    "ast_hash": "559e7573f189dde23779dc2057976ea3",
     "semantic_hash": ""
   },
   "services/account-service/src/test/java/com/banking/platform/account/application/AccountArchitectureTests.java": {
@@ -2982,9 +2982,9 @@
     "semantic_hash": ""
   },
   "services/ledger-service/src/main/java/com/banking/platform/ledger/application/port/out/LedgerRepository.java": {
-    "mtime": 1796056642.0272322,
-    "seen": 1796056725.474956,
-    "ast_hash": "5b914e116476c264300c292d2afb01c1",
+    "mtime": 1797025434.8276927,
+    "seen": 1797025731.0663762,
+    "ast_hash": "554d1ff946d502a59ee62eb2a4f320c8",
     "semantic_hash": ""
   },
   "services/ledger-service/src/test/java/com/banking/platform/ledger/application/LedgerArchitectureTests.java": {
@@ -3000,9 +3000,9 @@
     "semantic_hash": ""
   },
   "services/notification-service/src/main/java/com/banking/platform/notification/application/port/out/NotificationRepository.java": {
-    "mtime": 1796100689.6272752,
-    "seen": 1796100914.9639714,
-    "ast_hash": "36eb2d91e179f292651e998b8cef4e71",
+    "mtime": 1797371721.0399628,
+    "seen": 1797372637.5107195,
+    "ast_hash": "34480b2fee0324e403413425c7efd511",
     "semantic_hash": ""
   },
   "services/reporting-service/src/main/java/com/banking/platform/reporting/application/port/out/ReportingRepository.java": {
@@ -3030,9 +3030,9 @@
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/application/port/out/RetailTransferRepository.java": {
-    "mtime": 1796056891.8259177,
-    "seen": 1796056994.2616796,
-    "ast_hash": "80da07816c9dd33ab4fbb18de168b8be",
+    "mtime": 1797371573.1355803,
+    "seen": 1797372637.5177846,
+    "ast_hash": "97a9b2bcdb997c0d20cbfcd19905b494",
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/application/port/out/TransferRepository.java": {
@@ -3042,9 +3042,9 @@
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/persistence/JdbcRetailTransferRepository.java": {
-    "mtime": 1796056891.8049178,
-    "seen": 1796056994.262577,
-    "ast_hash": "39614414b08dc36f47f6faefb3c550a9",
+    "mtime": 1797372184.5651605,
+    "seen": 1797372637.5190485,
+    "ast_hash": "a243f6f18b6c697a251456501bad955f",
     "semantic_hash": ""
   },
   "services/transfer-service/src/main/java/com/banking/platform/transfer/persistence/JdbcTransferRepository.java": {
@@ -3066,9 +3066,9 @@
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/persistence/JdbcProvisioningRepository.java": {
-    "mtime": 1796057076.6504276,
-    "seen": 1796057091.806336,
-    "ast_hash": "33edd576dee9cad5017138046539dd6d",
+    "mtime": 1797287538.4705076,
+    "seen": 1797353268.9571304,
+    "ast_hash": "359b3dbc30512d382d1a9570c4ca7f72",
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/test/java/com/banking/platform/identityprovisioner/application/ProvisionerArchitectureTests.java": {
@@ -3216,9 +3216,9 @@
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/integration/OidcPartyReferenceClient.java": {
-    "mtime": 1796102093.8935497,
-    "seen": 1796103308.2889383,
-    "ast_hash": "150c89c7f2c863accd649bc1d7a851f5",
+    "mtime": 1796592092.9685073,
+    "seen": 1796592106.3451378,
+    "ast_hash": "25d071fbd4a9b85ce7963e1fd53f2003",
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/integration/PartyReference.java": {
@@ -3228,9 +3228,9 @@
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/integration/PartyReferenceClient.java": {
-    "mtime": 1796102093.85455,
-    "seen": 1796103308.2889416,
-    "ast_hash": "4f7bf9d5f909fee3268cb14187d0ae5c",
+    "mtime": 1796592070.252443,
+    "seen": 1796592106.3451955,
+    "ast_hash": "00ea6791cd68e47d1ea9bafc445d7926",
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/persistence/JdbcAccountIdempotencyStore.java": {
@@ -3240,9 +3240,9 @@
     "semantic_hash": ""
   },
   "services/account-service/src/main/java/com/banking/platform/account/web/RetailSeedAccountController.java": {
-    "mtime": 1796102130.5785732,
-    "seen": 1796103308.2890067,
-    "ast_hash": "dbe8ebbd7596a7fe13578b9450c39fc0",
+    "mtime": 1796593494.8196356,
+    "seen": 1796593514.1045706,
+    "ast_hash": "488f439172b4f94f447e94581e3462ea",
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/application/RetailSeedAuditService.java": {
@@ -3252,9 +3252,9 @@
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/application/RetailSeedService.java": {
-    "mtime": 1796103269.9635932,
-    "seen": 1796103308.2973206,
-    "ast_hash": "570778f119f4fced38ed077e7873007f",
+    "mtime": 1797276368.9768364,
+    "seen": 1797276465.5111017,
+    "ast_hash": "9fe938f6de9e1841188e3381d9cfd8ac",
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/application/RetailSeedStateConflictException.java": {
@@ -3264,9 +3264,9 @@
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/application/port/out/AccountSeedClient.java": {
-    "mtime": 1796102639.5867095,
-    "seen": 1796103308.297324,
-    "ast_hash": "fec2e4a8049f80f9298671e7ba5db192",
+    "mtime": 1797270535.0557873,
+    "seen": 1797271139.1203747,
+    "ast_hash": "c2d2fa5163b06e2ed00083e46f1fa3f0",
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/application/port/out/KeycloakAdminClient.java": {
@@ -3276,9 +3276,9 @@
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/application/port/out/PartySeedClient.java": {
-    "mtime": 1796102639.5717096,
-    "seen": 1796103308.2973268,
-    "ast_hash": "af674fb66fee60b516d2175801f922f9",
+    "mtime": 1797275043.1124434,
+    "seen": 1797275150.1544683,
+    "ast_hash": "7bb46fb5827e37a37829272614fb644a",
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/application/port/out/RetailSeedStore.java": {
@@ -3312,9 +3312,9 @@
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/integration/OidcAccountSeedClient.java": {
-    "mtime": 1796102680.026702,
-    "seen": 1796103308.2975702,
-    "ast_hash": "d0d4c6094287a37d4e581b3ea2f9b34b",
+    "mtime": 1797270535.0657873,
+    "seen": 1797271139.121147,
+    "ast_hash": "f06a3b1137fc7fa063c484fae7f3bfe8",
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/integration/OidcKeycloakAdminClient.java": {
@@ -3324,9 +3324,9 @@
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/integration/OidcPartySeedClient.java": {
-    "mtime": 1796420678.4004402,
-    "seen": 1796420706.5266042,
-    "ast_hash": "3353b1794a5628cdae3ccf22338559f1",
+    "mtime": 1797275043.1234436,
+    "seen": 1797275150.1552043,
+    "ast_hash": "2910ce3ea62212832b3b382ea642ce09",
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/integration/SeedIntegrationException.java": {
@@ -3342,9 +3342,9 @@
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/main/java/com/banking/platform/identityprovisioner/web/RetailSeedController.java": {
-    "mtime": 1796102741.1616902,
-    "seen": 1796103308.2977865,
-    "ast_hash": "a8af1d035a6c3e35c785998cd0c77caf",
+    "mtime": 1797270550.849675,
+    "seen": 1797271139.121551,
+    "ast_hash": "426e8b297a05eae54e080885d62843ef",
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/test/java/com/banking/platform/identityprovisioner/config/ProvisionerRetailSeedPropertiesTests.java": {
@@ -3366,9 +3366,9 @@
     "semantic_hash": ""
   },
   ".vscode/tasks.json": {
-    "mtime": 1796414171.0434515,
-    "seen": 1796420665.43363,
-    "ast_hash": "cdd78484db7573dd09bc3563553b1e66",
+    "mtime": 1797408681.4302518,
+    "seen": 1797409436.6106384,
+    "ast_hash": "a89051aa27d4c8da7405d5a3adcd4fcf",
     "semantic_hash": ""
   },
   "banking/pom.xml": {
@@ -3420,9 +3420,531 @@
     "semantic_hash": ""
   },
   "services/identity-provisioner/src/test/java/com/banking/platform/identityprovisioner/integration/OidcPartySeedClientTests.java": {
-    "mtime": 1796420629.516522,
-    "seen": 1796420665.4480445,
-    "ast_hash": "a3b69de171576d2d92136747b5967edc",
+    "mtime": 1797275043.1464436,
+    "seen": 1797275150.155818,
+    "ast_hash": "732820dcc4756182896a79f4c799e2f1",
+    "semantic_hash": ""
+  },
+  "services/identity-provisioner/src/test/java/com/banking/platform/identityprovisioner/integration/OidcAccountSeedClientTests.java": {
+    "mtime": 1797270580.928461,
+    "seen": 1797271139.1217198,
+    "ast_hash": "3069d3751dd6d0f15af7ad72f3834c21",
+    "semantic_hash": ""
+  },
+  "docs/plan/retail-account-list/checkpoints/plan-to-tasks.yaml": {
+    "mtime": 1796849779.3087137,
+    "seen": 1796850334.0162458,
+    "ast_hash": "3b868bce8b268e5f63b8445726dc71ba",
+    "semantic_hash": ""
+  },
+  "docs/plan/retail-account-list/checkpoints/spec-to-plan.yaml": {
+    "mtime": 1796849760.4566946,
+    "seen": 1796850334.0162501,
+    "ast_hash": "64ffd736ad56e7932f25f2577cc0b0bb",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/accounts/page.tsx": {
+    "mtime": 1797277831.2729776,
+    "seen": 1797277972.9855068,
+    "ast_hash": "9b7d0404f4b2fdba91ad2213ed7b8920",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/account-api-core.d.mts": {
+    "mtime": 1797021704.3682723,
+    "seen": 1797025731.0536842,
+    "ast_hash": "446b18a6321a39de31a1424d1360e842",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/account-api-core.mjs": {
+    "mtime": 1796855239.98512,
+    "seen": 1797025731.0536854,
+    "ast_hash": "6256c517ca64a591ce11d34a1f28c12d",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/account-api.ts": {
+    "mtime": 1796850077.5297985,
+    "seen": 1796850334.017067,
+    "ast_hash": "fb62c97d4c06ad56834b4597d44e4b06",
+    "semantic_hash": ""
+  },
+  "frontend/test/account-api.test.mjs": {
+    "mtime": 1796854522.2108757,
+    "seen": 1796854576.3932889,
+    "ast_hash": "b52b06f639e086dad15fb1a92cb1a794",
+    "semantic_hash": ""
+  },
+  "services/account-service/src/main/java/com/banking/platform/account/domain/AccountListResponse.java": {
+    "mtime": 1796850043.2817888,
+    "seen": 1796850334.0199966,
+    "ast_hash": "3c346fdcbe0884b0e780ef8f238b408a",
+    "semantic_hash": ""
+  },
+  "services/account-service/src/main/java/com/banking/platform/account/domain/AccountSummaryResponse.java": {
+    "mtime": 1796850043.2647889,
+    "seen": 1796850334.0202348,
+    "ast_hash": "c9a3b21e4b13a77de2d0f2eb852926d6",
+    "semantic_hash": ""
+  },
+  "docs/architecture/CURRENT_SYSTEM_GUIDE.vi.md": {
+    "mtime": 1797268950.2400913,
+    "seen": 1797269337.748971,
+    "ast_hash": "4704f950d6686403d36f584e35d1f73c",
+    "semantic_hash": ""
+  },
+  "docs/plan/retail-account-list/plan.md": {
+    "mtime": 1796850515.9669185,
+    "seen": 1796850547.805656,
+    "ast_hash": "f16b3a50332c8aff9757a04825420016",
+    "semantic_hash": ""
+  },
+  "docs/specs/retail-account-list/api-contract.md": {
+    "mtime": 1796854531.768878,
+    "seen": 1796854576.4262576,
+    "ast_hash": "6c3c4bb3aef27f2412af1e09e918715a",
+    "semantic_hash": ""
+  },
+  "docs/specs/retail-account-list/feature-spec.md": {
+    "mtime": 1796850165.1018236,
+    "seen": 1796850334.074557,
+    "ast_hash": "ac93b2177fdbb860eb09d7687170f8ca",
+    "semantic_hash": ""
+  },
+  "docs/specs/retail-account-list/requirements-checklist.md": {
+    "mtime": 1796849575.959655,
+    "seen": 1796850334.074561,
+    "ast_hash": "4deeab0fe8a78daae8809fdd7c17ccd4",
+    "semantic_hash": ""
+  },
+  "docs/plan/retail-account-list/batch-report.yaml": {
+    "mtime": 1796850568.0919318,
+    "seen": 1796850704.6261597,
+    "ast_hash": "a12b2cea3ac53ba4410b2868fb6981ae",
+    "semantic_hash": ""
+  },
+  "docs/plan/retail-account-list/checkpoints/tasks-to-impl.yaml": {
+    "mtime": 1796850834.5870006,
+    "seen": 1796854399.4669473,
+    "ast_hash": "f0d57d6fcd2050b03bbf213bb8c0135a",
+    "semantic_hash": ""
+  },
+  "services/account-service/.vscode/launch.json": {
+    "mtime": 1796851972.8931985,
+    "seen": 1796854399.4683352,
+    "ast_hash": "7cbc488869ed4fe7490f9c2e18869c31",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/accounts/account-list-client.tsx": {
+    "mtime": 1796854550.6438825,
+    "seen": 1796854576.3919516,
+    "ast_hash": "c82266adc8fde453fbc2cc08dc8af0bd",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/api/accounts/route.ts": {
+    "mtime": 1797023165.8446848,
+    "seen": 1797025731.0535567,
+    "ast_hash": "1e0640c8ed160cedc7f4ab60fa861e0f",
+    "semantic_hash": ""
+  },
+  "docs/plan/retail-transfer-authorization/batch-report.yaml": {
+    "mtime": 1797026221.7298408,
+    "seen": 1797026252.0616927,
+    "ast_hash": "87670850a034a7b8df59609393b40876",
+    "semantic_hash": ""
+  },
+  "docs/plan/retail-transfer-authorization/checkpoints/plan-to-tasks.yaml": {
+    "mtime": 1797026215.634824,
+    "seen": 1797026252.0616946,
+    "ast_hash": "0643983b82966556b47bd156bedb7fea",
+    "semantic_hash": ""
+  },
+  "docs/plan/retail-transfer-authorization/checkpoints/spec-to-plan.yaml": {
+    "mtime": 1797026215.625824,
+    "seen": 1797026252.0616963,
+    "ast_hash": "63be09cc61af630c48169ab4580d52fc",
+    "semantic_hash": ""
+  },
+  "docs/plan/retail-transfer-authorization/checkpoints/tasks-to-impl.yaml": {
+    "mtime": 1797026198.2377765,
+    "seen": 1797026252.0616977,
+    "ast_hash": "d64e4b258a9cd9c3362c53265be8be88",
+    "semantic_hash": ""
+  },
+  "services/account-service/src/main/java/com/banking/platform/account/domain/AccountEligibilityResponse.java": {
+    "mtime": 1797025192.7970037,
+    "seen": 1797025731.0552287,
+    "ast_hash": "3ad32a6f56ecdd623094c5fe12fb813f",
+    "semantic_hash": ""
+  },
+  "services/account-service/src/main/java/com/banking/platform/account/web/AccountEligibilityController.java": {
+    "mtime": 1797026038.7683413,
+    "seen": 1797026252.0647688,
+    "ast_hash": "466e72c67e2362c64ae25d7eeec82001",
+    "semantic_hash": ""
+  },
+  "services/transfer-service/src/main/java/com/banking/platform/transfer/integration/AccountEligibilityClient.java": {
+    "mtime": 1797025263.4672248,
+    "seen": 1797025731.0732472,
+    "ast_hash": "9c62e3854cf09254303034e86ff8541f",
+    "semantic_hash": ""
+  },
+  "services/transfer-service/src/main/java/com/banking/platform/transfer/integration/HttpAccountEligibilityClient.java": {
+    "mtime": 1797026021.3682938,
+    "seen": 1797026252.0847535,
+    "ast_hash": "e03436064b18e324a538759300c88717",
+    "semantic_hash": ""
+  },
+  "services/transfer-service/src/main/java/com/banking/platform/transfer/integration/IdentityPrincipalClient.java": {
+    "mtime": 1797287085.6496518,
+    "seen": 1797287100.3455818,
+    "ast_hash": "73609292af979d1e626cf55a574cc8f7",
+    "semantic_hash": ""
+  },
+  "docs/plan/retail-transfer-authorization/plan.md": {
+    "mtime": 1797026183.8267372,
+    "seen": 1797026252.0887477,
+    "ast_hash": "f97075fe2dae1cddfef90baa57b3d771",
+    "semantic_hash": ""
+  },
+  "docs/plan/retail-transfer-authorization/research.md": {
+    "mtime": 1797024956.3182483,
+    "seen": 1797025731.0769453,
+    "ast_hash": "72ba284f73b292aee560724cf5ceede9",
+    "semantic_hash": ""
+  },
+  "docs/plan/frontend-retail-transfer-ui/checkpoints/plan-to-tasks.yaml": {
+    "mtime": 1797268545.6039429,
+    "seen": 1797268569.0161562,
+    "ast_hash": "66650810da5a03ebf4b8f2ecc87b5473",
+    "semantic_hash": ""
+  },
+  "docs/plan/frontend-retail-transfer-ui/checkpoints/spec-to-plan.yaml": {
+    "mtime": 1797268545.5926063,
+    "seen": 1797268569.0161579,
+    "ast_hash": "94630a87fd6ea2cc2cb2ff91942b6bea",
+    "semantic_hash": ""
+  },
+  "docs/plan/frontend-retail-transfer-ui/plan.md": {
+    "mtime": 1797269426.9245384,
+    "seen": 1797269726.948504,
+    "ast_hash": "5b3a9241fe0a16d25429b3cc8e466351",
+    "semantic_hash": ""
+  },
+  "docs/plan/frontend-retail-transfer-ui/research.md": {
+    "mtime": 1797268950.2640915,
+    "seen": 1797269337.7495346,
+    "ast_hash": "a8ab5425839c003f58c8c4c2745c8d4c",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/api/transfers/internal/[transferId]/reconcile/route.ts": {
+    "mtime": 1797268990.8222244,
+    "seen": 1797269337.7253218,
+    "ast_hash": "fc2a011500f0314b5274d32f3c3abedf",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/api/transfers/internal/[transferId]/route.ts": {
+    "mtime": 1797268990.8116598,
+    "seen": 1797269337.7253237,
+    "ast_hash": "8742785d3b528358f1441daeb44b886d",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/api/transfers/internal/route.ts": {
+    "mtime": 1797283441.115187,
+    "seen": 1797283555.960892,
+    "ast_hash": "33cba5c6115ae74163c81c3d0807954f",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/transfers/internal/page.tsx": {
+    "mtime": 1797277831.3030868,
+    "seen": 1797277972.986036,
+    "ast_hash": "e3d1ae1895568317603b901d2413b6d9",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/transfers/internal/transfer-form-client.tsx": {
+    "mtime": 1797269384.7513137,
+    "seen": 1797269401.3032446,
+    "ast_hash": "2d65dcec8d26b550d9077e41c240ba73",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/transfer-api-core.d.mts": {
+    "mtime": 1797268846.9966037,
+    "seen": 1797269337.7261245,
+    "ast_hash": "29d82ca311d660c605808ea50185b687",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/transfer-api-core.mjs": {
+    "mtime": 1797268846.9536035,
+    "seen": 1797269337.7261264,
+    "ast_hash": "120abcc0e8933f1eda6629b8e10de976",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/transfer-api.ts": {
+    "mtime": 1797268814.2934492,
+    "seen": 1797269337.7261283,
+    "ast_hash": "bfa5ef9c67767fc668b7bbe40676a88f",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/transfer-presentation.d.mts": {
+    "mtime": 1797268846.9756036,
+    "seen": 1797269337.7261305,
+    "ast_hash": "b2518c38564d237b00d870ea4736356e",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/transfer-presentation.mjs": {
+    "mtime": 1797278904.6259212,
+    "seen": 1797281533.013293,
+    "ast_hash": "8ae9a96dd26173737aa28864d3afa1a5",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/transfer-route-core.d.mts": {
+    "mtime": 1797281505.8710556,
+    "seen": 1797281533.0132952,
+    "ast_hash": "fd338a637199c3c8cd0b257e6c52ad87",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/transfer-route-core.mjs": {
+    "mtime": 1797281505.8590555,
+    "seen": 1797281533.0132966,
+    "ast_hash": "88d6a4cebcbb11ac0b1369c52dff3d7e",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/transfer-route.ts": {
+    "mtime": 1797268814.3164494,
+    "seen": 1797269337.726136,
+    "ast_hash": "e983d00d54275b31f6ceb215341b0466",
+    "semantic_hash": ""
+  },
+  "frontend/test/transfer-api.test.mjs": {
+    "mtime": 1797268744.3586576,
+    "seen": 1797269337.7263246,
+    "ast_hash": "f70a1973e3287a383acdf24ac2e559cc",
+    "semantic_hash": ""
+  },
+  "frontend/test/transfer-presentation.test.mjs": {
+    "mtime": 1797268846.9856038,
+    "seen": 1797269337.726326,
+    "ast_hash": "1a32d2e392ffb287321cbf146dd54be9",
+    "semantic_hash": ""
+  },
+  "frontend/test/transfer-route.test.mjs": {
+    "mtime": 1797281570.8371027,
+    "seen": 1797282384.4633896,
+    "ast_hash": "10e7fad881fbe6fa32e9f32da6b551f2",
+    "semantic_hash": ""
+  },
+  "docs/plan/frontend-retail-transfer-ui/batch-report.yaml": {
+    "mtime": 1797269494.2478268,
+    "seen": 1797269726.9201927,
+    "ast_hash": "04eb452d8bddfae10f9fe157c911c719",
+    "semantic_hash": ""
+  },
+  "docs/plan/frontend-retail-transfer-ui/checkpoints/tasks-to-impl.yaml": {
+    "mtime": 1797269472.5507443,
+    "seen": 1797269726.9202807,
+    "ast_hash": "e7d81a9f8730a6eafe24142dfc9198ad",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/workspace-sidebar.tsx": {
+    "mtime": 1797269673.60551,
+    "seen": 1797269726.921963,
+    "ast_hash": "3be021b0ed648ba84c45ecc64ac2bd35",
+    "semantic_hash": ""
+  },
+  "deploy/local/seed-retail-transfer-test.sh": {
+    "mtime": 1797270822.1062663,
+    "seen": 1797271139.1076736,
+    "ast_hash": "e301bdab5a5535c3a3298e8abdf9e90c",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/actions.ts": {
+    "mtime": 1797277831.1510863,
+    "seen": 1797277972.9855103,
+    "ast_hash": "ba1d321385686e6e72ea7a4b76f6e8b4",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/keycloak-logout.d.mts": {
+    "mtime": 1797277831.1830864,
+    "seen": 1797277972.986929,
+    "ast_hash": "9a4fee258748f45b1770b15e1507f047",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/keycloak-logout.mjs": {
+    "mtime": 1797277831.1640863,
+    "seen": 1797277972.9869316,
+    "ast_hash": "d2db1a2bf548dd81506f0b22bc21a94c",
+    "semantic_hash": ""
+  },
+  "frontend/test/keycloak-logout.test.mjs": {
+    "mtime": 1797277831.2060866,
+    "seen": 1797277972.9876828,
+    "ast_hash": "08e8c89188372271c0020de217ce4bd6",
+    "semantic_hash": ""
+  },
+  "services/transfer-service/src/test/java/com/banking/platform/transfer/integration/IdentityPrincipalClientTests.java": {
+    "mtime": 1797287561.5045004,
+    "seen": 1797353268.968252,
+    "ast_hash": "9513071481c7d32784d9670e589957fa",
+    "semantic_hash": ""
+  },
+  "tmp/provisioner-requests/01-retail-self.json": {
+    "mtime": 1797354662.6035154,
+    "seen": 1797361062.9004471,
+    "ast_hash": "e2f2423e5ca7c7ba8ab25e8ea4a9725d",
+    "semantic_hash": ""
+  },
+  "tmp/provisioner-requests/02-retail-source-account.json": {
+    "mtime": 1797354669.1845565,
+    "seen": 1797361062.9004512,
+    "ast_hash": "3c59fbbe6fb9d4b9e976e3dcac034e73",
+    "semantic_hash": ""
+  },
+  "tmp/provisioner-requests/03-retail-destination-account.json": {
+    "mtime": 1797354674.8765922,
+    "seen": 1797361062.9004543,
+    "ast_hash": "7b106284a61afc6403c5d903a9b45870",
+    "semantic_hash": ""
+  },
+  "tmp/provisioner-requests/04-retail-branch.json": {
+    "mtime": 1797361339.3431046,
+    "seen": 1797367956.650683,
+    "ast_hash": "0be387a8036d8849be9de09389d47353",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/api/notifications/[notificationId]/read/route.ts": {
+    "mtime": 1797371889.0593972,
+    "seen": 1797372637.4913049,
+    "ast_hash": "8cd3cfc15923d560c4c37f6e91043ccf",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/api/notifications/route.ts": {
+    "mtime": 1797372351.2575877,
+    "seen": 1797372637.4913075,
+    "ast_hash": "8681ac62854f931e8b6f965b7323c554",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/notifications/notification-inbox.tsx": {
+    "mtime": 1797372402.85072,
+    "seen": 1797372637.4916544,
+    "ast_hash": "5f4a49f86cd846237a5e99b5c598dada",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/notifications/page.tsx": {
+    "mtime": 1797371932.1835086,
+    "seen": 1797372637.4916565,
+    "ast_hash": "c21664dbb2f22067823545072c54e127",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/notification-api-core.d.mts": {
+    "mtime": 1797372351.2385876,
+    "seen": 1797372637.4924998,
+    "ast_hash": "ddfb8ba5c0b249488438a608e8b02723",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/notification-api-core.mjs": {
+    "mtime": 1797372351.2225876,
+    "seen": 1797372637.4925013,
+    "ast_hash": "ebd9ee49f9d2c5246dae8ec27e54b3e8",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/notification-api.ts": {
+    "mtime": 1797371889.022397,
+    "seen": 1797372637.4925027,
+    "ast_hash": "bc9e2e99b2e0af8e1cd00c18db690772",
+    "semantic_hash": ""
+  },
+  "frontend/test/notification-api.test.mjs": {
+    "mtime": 1797371942.0995343,
+    "seen": 1797372637.493572,
+    "ast_hash": "094980e1b6f035c4eb6d5423b93cffae",
+    "semantic_hash": ""
+  },
+  "services/notification-service/src/main/java/com/banking/platform/notification/config/NotificationKafkaConfiguration.java": {
+    "mtime": 1797372456.305857,
+    "seen": 1797372637.5107212,
+    "ast_hash": "c7fb9a0c091673ee5d86adff50989499",
+    "semantic_hash": ""
+  },
+  "services/notification-service/src/main/java/com/banking/platform/notification/config/NotificationSecurityConfiguration.java": {
+    "mtime": 1797371775.4711034,
+    "seen": 1797372637.510723,
+    "ast_hash": "27330c97733b6753891ad6babc682f0d",
+    "semantic_hash": ""
+  },
+  "services/notification-service/src/main/java/com/banking/platform/notification/config/NotificationSecurityProperties.java": {
+    "mtime": 1797371775.4561033,
+    "seen": 1797372637.5107243,
+    "ast_hash": "c29269708e644f71018dad22ad862e52",
+    "semantic_hash": ""
+  },
+  "services/notification-service/src/main/java/com/banking/platform/notification/domain/NotificationInboxItem.java": {
+    "mtime": 1797371721.0069625,
+    "seen": 1797372637.5107827,
+    "ast_hash": "62942cf0ddfeea783da0d7a3b6f030d6",
+    "semantic_hash": ""
+  },
+  "services/notification-service/src/main/java/com/banking/platform/notification/domain/TransferFailedEvent.java": {
+    "mtime": 1797371721.0209627,
+    "seen": 1797372637.510949,
+    "ast_hash": "dce90b61445d8d7efc07a4173245c4e1",
+    "semantic_hash": ""
+  },
+  "services/notification-service/src/main/java/com/banking/platform/notification/integration/IdentityPrincipalClient.java": {
+    "mtime": 1797371775.4191034,
+    "seen": 1797372637.5109503,
+    "ast_hash": "0c07796543991bee252ef7921f6a5a1c",
+    "semantic_hash": ""
+  },
+  "services/notification-service/src/main/java/com/banking/platform/notification/integration/TransferFailedEventListener.java": {
+    "mtime": 1797371786.515132,
+    "seen": 1797372637.511037,
+    "ast_hash": "ef9a2f0a0e622486df7477e4279fa457",
+    "semantic_hash": ""
+  },
+  "services/notification-service/src/main/java/com/banking/platform/notification/web/NotificationInboxController.java": {
+    "mtime": 1797371775.4351034,
+    "seen": 1797372637.5111322,
+    "ast_hash": "0a624f6266e0f48a31c1e4dede11692b",
+    "semantic_hash": ""
+  },
+  "services/notification-service/src/main/resources/application-local.yml": {
+    "mtime": 1797372504.0199795,
+    "seen": 1797372637.5111341,
+    "ast_hash": "884261c3b747838818d91c9b11a013ca",
+    "semantic_hash": ""
+  },
+  "services/notification-service/src/test/java/com/banking/platform/notification/integration/TransferFailedKafkaIntegrationTests.java": {
+    "mtime": 1797372283.2014134,
+    "seen": 1797372637.5113196,
+    "ast_hash": "6a4462bb42f1474a804adafc7624944c",
+    "semantic_hash": ""
+  },
+  "services/transfer-service/src/main/java/com/banking/platform/transfer/application/TransferFailedEventPublisher.java": {
+    "mtime": 1797372283.2374134,
+    "seen": 1797372637.517782,
+    "ast_hash": "d9e77ed2e8403bff8fd9f44fe5e8d904",
+    "semantic_hash": ""
+  },
+  "services/transfer-service/src/main/java/com/banking/platform/transfer/application/port/out/TransferEventOutboxRepository.java": {
+    "mtime": 1797372812.737707,
+    "seen": 1797409436.6437979,
+    "ast_hash": "143a133c54731a6aee863a4195b5d2bc",
+    "semantic_hash": ""
+  },
+  "services/transfer-service/src/main/java/com/banking/platform/transfer/persistence/JdbcTransferEventOutboxRepository.java": {
+    "mtime": 1797371638.72475,
+    "seen": 1797372637.5190513,
+    "ast_hash": "19b4d19da426aa476a645ba8201e0040",
+    "semantic_hash": ""
+  },
+  "services/transfer-service/src/test/java/com/banking/platform/transfer/application/TransferFailedEventPublisherTests.java": {
+    "mtime": 1797372466.5708833,
+    "seen": 1797372637.5195186,
+    "ast_hash": "c2d18a5a5fc5e6ef3d2bb4b719d04028",
+    "semantic_hash": ""
+  },
+  ".github/modernize/assessment/engines/facts/business-workflows.md": {
+    "mtime": 1797405707.5877535,
+    "seen": 1797409436.6491272,
+    "ast_hash": "fe66f41d0dc30a5f2b837ecf5fd5cd93",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

@@ -30,7 +30,8 @@ public class LedgerService {
         }
         return repository.post(UUID.randomUUID(), request.transactionId(),
                 request.operationKey(), request.entries(), request.currency(),
-                actor, correlationId);
+                actor, correlationId,
+                Boolean.TRUE.equals(request.enforceSufficientFunds()));
     }
 
     public JournalResponse reverse(UUID journalId, ReversalRequest request,
@@ -70,6 +71,14 @@ public class LedgerService {
         return repository.getBalance(accountId);
     }
 
+    public JournalResponse getByOperationKey(String operationKey) {
+        if (operationKey == null || operationKey.isBlank()) {
+            throw new InvalidJournalException("operationKey is required");
+        }
+        return repository.findByOperationKey(operationKey)
+                .orElseThrow(() -> new JournalNotFoundException(operationKey));
+    }
+
     private void validate(JournalRequest request) {
         if (request == null || request.transactionId() == null
                 || request.operationKey() == null || request.operationKey().isBlank()
@@ -102,8 +111,23 @@ public class LedgerService {
     public static class UnbalancedJournalException extends RuntimeException {}
     public static class JournalNotFoundException extends RuntimeException {
         public JournalNotFoundException(UUID id) { super("Journal not found: " + id); }
+        public JournalNotFoundException(String operationKey) {
+            super("Journal not found for operation key");
+        }
     }
     public static class JournalAlreadyReversedException extends RuntimeException {
         public JournalAlreadyReversedException(UUID id) { super("Journal already reversed: " + id); }
+    }
+    public static class InsufficientFundsException extends RuntimeException {
+        private final UUID accountId;
+
+        public InsufficientFundsException(UUID accountId) {
+            super("Insufficient funds for account " + accountId);
+            this.accountId = accountId;
+        }
+
+        public UUID accountId() {
+            return accountId;
+        }
     }
 }

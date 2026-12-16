@@ -11,6 +11,18 @@ spring:
     password: ${TRANSFER_DATASOURCE_PASSWORD}
   flyway:
     enabled: false
+    schemas: transfer_schema
+    default-schema: transfer_schema
+    user: transfer_service_migrator
+    password: ${TRANSFER_SERVICE_MIGRATOR_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        max.block.ms: 5000
 
 transfer:
   security:
@@ -26,6 +38,12 @@ transfer:
     base-url: ${PAYMENT_BASE_URL:http://localhost:8086}
   ledger:
     base-url: ${LEDGER_BASE_URL:http://localhost:8086}
+  events:
+    topic: ${TRANSFER_EVENTS_TOPIC:banking.transfer.events.v1}
+    outbox:
+      enabled: ${TRANSFER_EVENT_OUTBOX_ENABLED:true}
+      poll-delay-ms: ${TRANSFER_EVENT_OUTBOX_POLL_DELAY_MS:1000}
+      send-timeout-ms: ${TRANSFER_EVENT_OUTBOX_SEND_TIMEOUT_MS:10000}
 
 server:
   port: ${SERVER_PORT:8085}

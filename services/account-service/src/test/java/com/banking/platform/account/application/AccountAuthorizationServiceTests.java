@@ -1,6 +1,7 @@
 package com.banking.platform.account.application;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.banking.platform.account.domain.AccountResponse;
@@ -58,6 +59,26 @@ class AccountAuthorizationServiceTests {
 
         assertThrows(AccessDeniedException.class,
                 () -> service.requireRead(jwt(), account(UUID.randomUUID())));
+    }
+
+    @Test
+    void listAuthorizationReturnsPartyForMatchingSelfReadGrant() {
+        UUID partyId = UUID.randomUUID();
+        when(identityClient.currentPrincipal("test")).thenReturn(principal(
+                partyId, new IdentityGrant("account:read", "SELF", partyId.toString())));
+
+        assertEquals(partyId, service.requireList(jwt()));
+    }
+
+    @Test
+    void listAuthorizationRejectsMissingPartyOrMismatchedGrant() {
+        UUID partyId = UUID.randomUUID();
+        when(identityClient.currentPrincipal("test")).thenReturn(principal(
+                partyId, new IdentityGrant("account:read", "SELF", UUID.randomUUID().toString())));
+        assertThrows(AccessDeniedException.class, () -> service.requireList(jwt()));
+
+        when(identityClient.currentPrincipal("test")).thenReturn(principal(null));
+        assertThrows(AccessDeniedException.class, () -> service.requireList(jwt()));
     }
 
     private AccountResponse account(UUID partyId) {

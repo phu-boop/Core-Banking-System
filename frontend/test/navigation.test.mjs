@@ -10,6 +10,9 @@ test("only implemented application sections have routes", () => {
     [
       { label: "Tổng quan", href: "/" },
       { label: "Quản lý người dùng", href: "/admin/users" },
+      { label: "Tài khoản", href: "/accounts" },
+      { label: "Giao dịch", href: "/transfers/internal" },
+      { label: "Thông báo", href: "/notifications" },
     ],
   );
 });
@@ -17,6 +20,6 @@ test("only implemented application sections have routes", () => {
 test("future banking sections are explicitly unavailable", () => {
   const futureItems = navigation.filter((item) => !item.href);
 
-  assert.equal(futureItems.length, 5);
+  assert.equal(futureItems.length, 3);
   assert.ok(futureItems.every((item) => item.available === false));
 });

@@ -50,4 +50,9 @@ public class LedgerController {
     public BalanceResponse balance(@PathVariable UUID accountId) {
         return service.balance(accountId);
     }
+
+    @GetMapping("/operations/{operationKey}")
+    public JournalResponse getByOperationKey(@PathVariable String operationKey) {
+        return service.getByOperationKey(operationKey);
+    }
 }
