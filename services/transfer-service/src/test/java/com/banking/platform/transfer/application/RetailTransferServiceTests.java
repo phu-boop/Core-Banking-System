@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -28,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
 @ExtendWith(MockitoExtension.class)
@@ -68,7 +70,7 @@ class RetailTransferServiceTests {
         assertThat(result.status()).isEqualTo(TransferStatus.SETTLED);
         assertThat(result.ledgerJournalId()).isEqualTo(journalId);
         verify(repository).saveIdempotency(anyString(), anyString(), anyString(),
-                anyString(), anyString(), any());
+                anyString(), anyString(), any(), any());
     }
 
     @Test
@@ -200,6 +202,7 @@ class RetailTransferServiceTests {
                 java.time.Instant.now());
         when(repository.find(transferId))
                 .thenReturn(Optional.of(processing), Optional.of(failed));
+        when(repository.markFailed(transferId, "INSUFFICIENT_FUNDS")).thenReturn(true);
         when(repository.findIdempotencyKey(transferId)).thenReturn(Optional.of("idem-1"));
         when(ledger.getByOperationKey("idem-1")).thenThrow(notFound());
         when(ledger.postInternalJournal(any(), any(), any(), any(), anyString(), anyString()))
@@ -211,9 +214,11 @@ class RetailTransferServiceTests {
         RetailTransferRecord result = service.reconcile(transferId, "maker", "corr");
 
         assertThat(result.status()).isEqualTo(TransferStatus.FAILED);
-        verify(repository).updateStatus(transferId, TransferStatus.FAILED, null);
+        verify(repository).markFailed(transferId, "INSUFFICIENT_FUNDS");
         verify(repository).audit(
                 transferId, "maker", "LEDGER_RECONCILE", "FAILED", "corr");
+        verify(repository, never()).insertTransferFailedEvent(
+                any(), any(), any(), any(), anyString(), anyString(), any());
     }
 
     @Test
@@ -252,6 +257,70 @@ class RetailTransferServiceTests {
                 .isEqualTo(TransferStatus.PROCESSING);
     }
 
+    @Test
+    void definiteInsufficientFundsFailureQueuesTransferFailedEvent() {
+        RetailTransferRequest request = validRequest();
+        UUID userId = UUID.randomUUID();
+        UUID partyId = UUID.randomUUID();
+        when(repository.findReplay(anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        when(identity.get("access-token")).thenReturn(
+                new IdentityPrincipalClient.IdentityPrincipal(userId, partyId, java.util.List.of()));
+        when(accounts.get(request.sourceAccountId(), "access-token")).thenReturn(
+                new AccountEligibilityClient.AccountEligibilityResponse(
+                        request.sourceAccountId(), partyId, "PAYMENT", "VND", "ACTIVE"));
+        when(accounts.get(request.destinationAccountId(), "access-token")).thenReturn(
+                new AccountEligibilityClient.AccountEligibilityResponse(
+                        request.destinationAccountId(), partyId, "PAYMENT", "VND", "ACTIVE"));
+        when(ledger.postInternalJournal(any(), any(), any(), any(), anyString(), anyString()))
+                .thenThrow(insufficientFunds());
+        when(repository.markFailed(any(), eq("INSUFFICIENT_FUNDS"))).thenReturn(true);
+        when(repository.find(any())).thenAnswer(invocation -> Optional.of(
+                new RetailTransferRecord(
+                        invocation.getArgument(0), UUID.randomUUID(), RetailTransferType.INTERNAL,
+                        request.sourceAccountId(), request.destinationAccountId(),
+                        request.processingBranchId(), request.amount(), "VND",
+                        TransferStatus.FAILED, null, "corr", java.time.Instant.now(),
+                        java.time.Instant.now(), "INSUFFICIENT_FUNDS")));
+
+        RetailTransferService service =
+                new RetailTransferService(repository, ledger, accounts, identity);
+        RetailTransferRecord result = service.submit(
+                request, "idem-1", "maker", "corr", "access-token");
+
+        assertThat(result.status()).isEqualTo(TransferStatus.FAILED);
+        verify(repository).insertTransferFailedEvent(
+                any(), any(), any(), eq(userId), eq("INSUFFICIENT_FUNDS"),
+                eq("corr"), any());
+    }
+
+    @Test
+    void ledgerServerErrorRemainsProcessingWithoutFailureNotification() {
+        UUID transactionId = UUID.randomUUID();
+        RetailTransferRequest request = validRequest();
+        when(repository.findReplay(anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        when(ledger.postInternalJournal(any(), any(), any(), any(), anyString(), anyString()))
+                .thenThrow(HttpServerErrorException.create(
+                        HttpStatus.BAD_GATEWAY, "Ledger unavailable",
+                        HttpHeaders.EMPTY, new byte[0], StandardCharsets.UTF_8));
+        when(repository.find(any())).thenAnswer(invocation -> Optional.of(
+                new RetailTransferRecord(
+                        invocation.getArgument(0), transactionId, RetailTransferType.INTERNAL,
+                        request.sourceAccountId(), request.destinationAccountId(),
+                        request.processingBranchId(), request.amount(), "VND",
+                        TransferStatus.PROCESSING, null, "corr", java.time.Instant.now(),
+                        java.time.Instant.now())));
+
+        RetailTransferService service = new RetailTransferService(repository, ledger);
+        RetailTransferRecord result = service.submit(request, "idem-1", "maker", "corr");
+
+        assertThat(result.status()).isEqualTo(TransferStatus.PROCESSING);
+        verify(repository, never()).markFailed(any(), anyString());
+        verify(repository, never()).insertTransferFailedEvent(
+                any(), any(), any(), any(), anyString(), anyString(), any());
+    }
+
     private RetailTransferRequest validRequest() {
         return new RetailTransferRequest(
                 RetailTransferType.INTERNAL,
@@ -273,6 +342,12 @@ class RetailTransferServiceTests {
     private HttpClientErrorException notFound() {
         return HttpClientErrorException.create(
                 HttpStatus.NOT_FOUND, "Not Found", HttpHeaders.EMPTY,
+                new byte[0], StandardCharsets.UTF_8);
+    }
+
+    private HttpClientErrorException.UnprocessableEntity insufficientFunds() {
+        return (HttpClientErrorException.UnprocessableEntity) HttpClientErrorException.create(
+                HttpStatus.UNPROCESSABLE_ENTITY, "Insufficient funds", HttpHeaders.EMPTY,
                 new byte[0], StandardCharsets.UTF_8);
     }
 }

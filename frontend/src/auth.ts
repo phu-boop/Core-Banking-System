@@ -65,7 +65,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
     },
     async jwt({ token, account }) {
-      console.log(token);
       if (account) {
         if (!account.access_token) {
           throw new TypeError("Keycloak did not return an access token.");

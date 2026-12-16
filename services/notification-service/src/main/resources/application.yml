@@ -9,12 +9,41 @@ spring:
     url: ${NOTIFICATION_DATASOURCE_URL}
     username: ${NOTIFICATION_DATASOURCE_USERNAME}
     password: ${NOTIFICATION_DATASOURCE_PASSWORD}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    consumer:
+      group-id: ${NOTIFICATION_KAFKA_GROUP_ID:notification-transfer-failure-v1}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      ack-mode: record
   flyway:
     enabled: true
     schemas: notification_schema
     default-schema: notification_schema
+    user: notification_service_migrator
+    password: ${NOTIFICATION_SERVICE_MIGRATOR_PASSWORD:}
 
 notification:
+  security:
+    issuer-uri: ${KEYCLOAK_ISSUER_URI:}
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+    audience: ${NOTIFICATION_TOKEN_AUDIENCE:notification-service}
+    allow-http: false
+  identity:
+    base-url: ${NOTIFICATION_IDENTITY_BASE_URL:http://localhost:8080}
+  kafka:
+    enabled: ${NOTIFICATION_KAFKA_ENABLED:true}
+    topic: ${TRANSFER_EVENTS_TOPIC:banking.transfer.events.v1}
+    dead-letter-topic: ${NOTIFICATION_KAFKA_DLT_TOPIC:banking.transfer.events.v1.DLT}
+    retry-attempts: ${NOTIFICATION_KAFKA_RETRY_ATTEMPTS:9}
+    initial-backoff-ms: ${NOTIFICATION_KAFKA_INITIAL_BACKOFF_MS:1000}
+    max-backoff-ms: ${NOTIFICATION_KAFKA_MAX_BACKOFF_MS:60000}
   outbox:
     enabled: ${NOTIFICATION_OUTBOX_ENABLED:true}
     poll-delay-ms: ${NOTIFICATION_OUTBOX_POLL_DELAY_MS:1000}

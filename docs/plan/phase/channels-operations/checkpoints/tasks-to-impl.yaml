@@ -1,5 +1,5 @@
 metadata:
-  generated: "2026-11-22"
+  generated: "2026-12-16"
   source_plan: "docs/plan/phase/channels-operations/plan.md"
 
 completed_tasks:
@@ -23,10 +23,17 @@ completed_tasks:
   - "T018"
   - "T019"
   - "T020"
+  - "T021"
+  - "T022"
+  - "T023"
+  - "T024"
+  - "T025"
+  - "T026"
+  - "T027"
 
 blocked_tasks: []
 
 validation:
   passed: true
-  workspace_verify: "passed"
+  workspace_verify: "Transfer and Notification service tests, frontend tests/lint/build, Compose and Keycloak JSON validation passed; full workspace verify not rerun."
   blocking_issues: []

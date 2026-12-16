@@ -21,3 +21,15 @@ spec:
     - name: http
       port: 8180
       protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+spec:
+  type: ExternalName
+  externalName: host.minikube.internal
+  ports:
+    - name: kafka
+      port: 9094
+      protocol: TCP
