@@ -36,12 +36,14 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
     }
 
     public void saveIdempotency(String key, String actor, String businessScope,
-                                String operation, String payloadHash, UUID transferId) {
+                                String operation, String payloadHash, UUID actorUserId,
+                                UUID transferId) {
         jdbc.update("""
                 INSERT INTO transfer_schema.retail_transfer_idempotency
-                    (idempotency_key, actor_subject, business_scope, operation, payload_hash, transfer_id)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """, key, actor, businessScope, operation, payloadHash, transferId);
+                    (idempotency_key, actor_subject, business_scope, operation, payload_hash,
+                     actor_user_id, transfer_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, key, actor, businessScope, operation, payloadHash, actorUserId, transferId);
     }
 
     public void insert(RetailTransferRecord transfer) {
@@ -63,7 +65,8 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
         return jdbc.query("""
                 SELECT transfer_id, transaction_id, operation_type, source_account_id,
                        destination_account_id, processing_branch_id, amount, currency,
-                       status, ledger_journal_id, correlation_id, created_at, updated_at
+                       status, ledger_journal_id, correlation_id, created_at, updated_at,
+                       failure_code
                 FROM transfer_schema.retail_transfer WHERE transfer_id = ?
                 """, rs -> rs.next() ? Optional.of(map(rs)) : Optional.empty(), transferId);
     }
@@ -82,9 +85,60 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
     public void updateStatus(UUID transferId, TransferStatus status, UUID ledgerJournalId) {
         jdbc.update("""
                 UPDATE transfer_schema.retail_transfer
-                SET status = ?, ledger_journal_id = ?, updated_at = ?
+                SET status = ?, ledger_journal_id = ?, failure_code = NULL, updated_at = ?
                 WHERE transfer_id = ?
                 """, status.name(), ledgerJournalId, Timestamp.from(Instant.now()), transferId);
+    }
+
+    @Override
+    public boolean markFailed(UUID transferId, String failureCode) {
+        return jdbc.update("""
+                UPDATE transfer_schema.retail_transfer
+                SET status = 'FAILED', ledger_journal_id = NULL, failure_code = ?, updated_at = ?
+                WHERE transfer_id = ? AND status IN ('ACCEPTED', 'PROCESSING')
+                """, failureCode, Timestamp.from(Instant.now()), transferId) == 1;
+    }
+
+    @Override
+    public Optional<UUID> findActorUserId(UUID transferId) {
+        return jdbc.query("""
+                SELECT actor_user_id
+                FROM transfer_schema.retail_transfer_idempotency
+                WHERE transfer_id = ? AND actor_user_id IS NOT NULL
+                ORDER BY created_at DESC
+                LIMIT 1
+                """, rs -> rs.next()
+                        ? Optional.of(rs.getObject("actor_user_id", UUID.class))
+                        : Optional.empty(),
+                transferId);
+    }
+
+    @Override
+    public void insertTransferFailedEvent(UUID eventId, UUID transferId, UUID transactionId,
+                                          UUID recipientUserId, String failureCode,
+                                          String correlationId, Instant occurredAt) {
+        jdbc.update("""
+                INSERT INTO transfer_schema.transfer_event_outbox
+                    (event_id, aggregate_id, event_type, schema_version, payload,
+                     occurred_at, status, attempt_count, next_attempt_at, created_at, updated_at)
+                VALUES (?, ?, 'TransferFailed', 1,
+                        jsonb_build_object(
+                            'eventId', ?,
+                            'eventType', 'TransferFailed',
+                            'schemaVersion', 1,
+                            'occurredAt', ?::text,
+                            'transferId', ?,
+                            'transactionId', ?,
+                            'recipientUserId', ?,
+                            'failureCode', ?,
+                            'correlationId', ?
+                        ),
+                        ?, 'PENDING', 0, ?, ?, ?)
+                ON CONFLICT (aggregate_id, event_type) DO NOTHING
+                """, eventId, transferId, eventId, occurredAt.toString(), transferId,
+                transactionId, recipientUserId, failureCode, correlationId,
+                Timestamp.from(occurredAt), Timestamp.from(occurredAt),
+                Timestamp.from(occurredAt), Timestamp.from(occurredAt));
     }
 
     public void audit(UUID transferId, String actor, String action, String result,
@@ -124,6 +178,7 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
                 rs.getObject("ledger_journal_id", UUID.class),
                 rs.getString("correlation_id"),
                 rs.getTimestamp("created_at").toInstant(),
-                rs.getTimestamp("updated_at").toInstant());
+                rs.getTimestamp("updated_at").toInstant(),
+                rs.getString("failure_code"));
     }
 }

@@ -23,4 +23,7 @@
 - [x] Schema ownership and read boundaries are explicit.
 - [x] Notifications and reports cannot alter financial state.
 - [x] Idempotency and auditability are explicit.
-- [x] Broker, provider and API Gateway selections remain unresolved.
+- [x] Kafka is approved only for TransferFailed notifications; external provider, production topology and API Gateway remain unresolved.
+- [x] Transfer failure notification requires authoritative terminal outcome and event-id deduplication.
+- [x] In-app inbox ownership and read authorization are explicit.
+- [x] Development retry/DLQ settings are bounded; production values remain open.

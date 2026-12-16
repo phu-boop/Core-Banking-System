@@ -16,6 +16,9 @@ spec:
         - name: notification-service
           image: core-banking/notification-service:ci
           imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: core-banking-runtime
           env:
             - name: SERVER_PORT
               value: "8088"
@@ -31,6 +34,15 @@ spec:
                 secretKeyRef:
                   name: notification-service-db-credentials
                   key: password
+            - name: NOTIFICATION_SERVICE_MIGRATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: notification-service-migrator-credentials
+                  key: password
+            - name: NOTIFICATION_SECURITY_ALLOW_HTTP
+              value: "true"
+            - name: NOTIFICATION_KAFKA_ENABLED
+              value: "true"
           ports:
             - name: http
               containerPort: 8088

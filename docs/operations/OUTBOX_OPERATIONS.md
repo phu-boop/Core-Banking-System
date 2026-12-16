@@ -1,13 +1,16 @@
 # Outbox Backlog, Retry, and Replay Runbook
 
-**Status:** Design/operations guidance for event publishing. The repository does not currently provide a production event-outbox publisher, broker, backlog metric, or dead-letter workflow. Payment and Notification also have separate database-backed provider-dispatch queues; they are not broker event outboxes and do not implement this runbook's replay or dead-letter procedures.
+**Status:** Local/dev TransferFailed publishing and Notification consumption are implemented. Production broker topology, monitoring, retention, and replay workflow are still open. Payment and Notification also have separate database-backed provider-dispatch queues; they are not broker event outboxes and do not implement this runbook's replay or dead-letter procedures.
 
 ## Scope and guardrails
 
 - The producer owns its outbox and domain data in the same service-owned database transaction. Consumers own their processed-event/idempotency records.
-- Broker choice, retry limits/backoff, ordering, retention, dead-letter policy, and replay authorization remain open; use only values approved for the deployed implementation.
+- Kafka is approved only for the local/dev `TransferFailed` → Notification flow. Do not extend it to other event types without a separate decision.
+- Transfer outbox polling retries publish failures with exponential backoff capped at 60 seconds until Kafka acknowledges the event. Notification retries consumer failures for at most 10 total attempts, starting at 1 second and capped at 60 seconds, then routes them to `banking.transfer.events.v1.DLT`.
+- The Transfer outbox claims events with a two-minute lease and processes up to 50 records per poll. Delivery is at-least-once; Notification deduplicates by event ID and a unique transfer notification key.
+- The local Keycloak realm config adds the `notification-service` audience to `core-banking-web` tokens. Keycloak realm import does not overwrite an existing realm; for an already-initialized local realm, add the same access-token audience mapper to the web client before testing the inbox.
 - Never update/delete outbox rows or broker messages directly, bypass consumer idempotency, or replay financial events to reduce a backlog.
-- `PaymentSettled`, `TransferCompleted`, `TransferFailed`, `JournalPosted`, and `JournalReversed` require a verified authoritative outcome. A timeout is not evidence that an operation failed.
+- For the implemented retail path, only a definite Ledger `INSUFFICIENT_FUNDS` rejection produces `TransferFailed`. Timeouts and 5xx responses remain `PROCESSING`; they are not evidence that an operation failed. Other event types remain governed by their own contracts.
 - Payment and Notification dispatch workers do not automatically retry an ambiguous provider result or expired worker lease. Payment exposes provider reconciliation; Notification currently exposes `UNRESOLVED` status/attempt history only and has no operator resolution endpoint. Do not manually reset either dispatch queue or mark a Notification delivered through direct database writes.
 
 ## Assess a backlog
@@ -17,6 +20,13 @@
 3. Compare the signals with the approved service-specific thresholds. Do not invent a threshold or infer that a growing queue is safe.
 4. Inspect sanitized error categories and correlation/event IDs. Do not copy payloads containing credentials or protected PII into incident notes.
 5. Check producer database health, publisher health, broker availability, consumer readiness, schema compatibility, and recent deployments/configuration changes.
+
+## Local/dev startup
+
+1. Start the local broker with `docker compose --env-file deploy/local/.env -f deploy/local/docker-compose.yml up -d kafka`.
+2. Run Transfer Service and Notification Service with the `local` profile; both use `KAFKA_BOOTSTRAP_SERVERS=localhost:9092` by default.
+3. Configure the frontend server with `NOTIFICATION_API_BASE_URL=http://localhost:8088`.
+4. The local Keycloak realm import includes the Notification audience mapper. If the realm already existed, add the same access-token audience mapper to the `core-banking-web` client and sign in again to get a new token.
 
 ## Restore normal delivery
 
@@ -38,7 +48,7 @@ Replay is a separate approved operation, not a generic backlog-clearing action.
 
 ## Implementation prerequisites
 
-- Deployed outbox publisher and broker-specific dashboards/tools.
+- Production outbox publisher and broker-specific dashboards/tools; current Kafka broker and retry/DLT defaults are for local/dev only.
 - Approved retry/backoff, quarantine/dead-letter, retention, replay authorization, and alert thresholds.
 - Per-event idempotency and reconciliation evidence, plus a documented owner and stop condition.
 - For Notification provider outcomes held as `UNRESOLVED`, a separately approved authenticated operator-resolution workflow is still required before safe recovery can be automated.

@@ -13,12 +13,13 @@
   - Organization, account, branch and resource scope enforcement in owning services.
   - Audit record creation and audit record retrieval with explicit read authorization.
   - Notification requests, durable delivery attempts and delivery status.
+  - An approved Transfer-to-Notification Kafka flow for confirmed retail internal-transfer failures.
+  - An authenticated in-app inbox scoped to the initiating Identity user.
   - Reporting projections and bounded exports that do not become authoritative financial records.
 - **Items deferred**:
   - API Gateway product selection.
-  - Event broker selection and broker-specific delivery, partitioning and dead-letter behavior.
-  - Frontend implementation and channel-specific UI design.
-  - Notification provider and PII/retention policy selection.
+  - Production Kafka topology, broker credentials/ACL provisioning, and broker decisions for other domains.
+  - External email/SMS provider, verified contact/consent policy, and production notification retention.
   - Production reporting data volume and retention targets.
 
 ## User Scenarios & Testing
@@ -93,6 +94,22 @@ The system converts approved domain events into notification requests and tracks
 2. **Given** a notification delivery attempt, **When** it succeeds or fails, **Then** attempt status is recorded once and remains queryable.
 3. **Given** a notification failure, **When** retry eligibility applies, **Then** retry does not change financial state or create a duplicate side effect.
 
+### User Story 7 - Customer Receives a Confirmed Transfer Failure Notification (Priority: P2)
+
+An authenticated retail customer can see an in-app notification when a transfer reaches a confirmed terminal failure, without treating an unresolved Ledger result as a failure.
+
+**Why this priority**: Customers need a durable outcome notice, while Ledger remains authoritative and ambiguous outcomes must not produce false failure messages.
+
+**Independent Test**: A confirmed Ledger rejection produces one inbox item for the initiating user; a timeout, duplicate event, or another user's request produces no duplicate or unauthorized inbox item.
+
+**Acceptance Scenarios**:
+
+1. **Given** a transfer becomes `FAILED` after a definite Ledger business rejection, **When** its outbox event is consumed, **Then** one in-app notification is stored for the initiating Identity user.
+2. **Given** a transfer remains `PROCESSING` because Ledger outcome is ambiguous, **When** reconciliation is pending, **Then** no failure event or notification is created.
+3. **Given** Kafka redelivers the same event, **When** the consumer processes it again, **Then** the processed-event marker and stable notification key prevent duplicate inbox items.
+4. **Given** an authenticated user requests the inbox or marks an item read, **When** the item belongs to another user, **Then** the request is denied or returns not found without revealing that item.
+5. **Given** notification persistence or delivery fails, **When** the event is retried, **Then** Transfer and Ledger state remain unchanged.
+
 ### User Story 6 - Reporting Provides Scoped Projections (Priority: P2)
 
 Authorized users generate account, transaction, audit or operational reports from projections and receive a clear source watermark.
@@ -115,6 +132,9 @@ Authorized users generate account, transaction, audit or operational reports fro
 - A stale or out-of-order reporting projection must not return Ledger balances as authoritative values.
 - Deleted or disabled users must lose channel access without transfer or Ledger bypasses.
 - A cross-channel request must require all applicable channel, organization, account and branch scopes.
+- A Ledger timeout or ambiguous server response must remain unresolved and must not emit `TransferFailed`.
+- Duplicate Kafka delivery must not create another inbox row or provider-delivery workflow.
+- Inbox reads and read-state changes must be restricted to the authenticated recipient.
 
 ## Requirements
 
@@ -134,7 +154,13 @@ Authorized users generate account, transaction, audit or operational reports fro
 - **REQ-012**: Reporting filters MUST enforce allowlists, date boundaries, pagination limits and caller scope.
 - **REQ-013**: Export jobs MUST reject unsupported formats or ranges and MUST protect duplicate export submissions.
 - **REQ-014**: All cross-service event consumers MUST tolerate at-least-once delivery and deduplicate events before side effects.
-- **REQ-015**: Channel, notification, audit and reporting implementations MUST remain provider-neutral until OPEN decisions are approved.
+- **REQ-015**: Channel, audit and reporting implementations MUST remain provider-neutral until their OPEN decisions are approved; the approved TransferFailed notification slice uses Kafka and in-app delivery only.
+- **REQ-016**: Transfer MUST write a `TransferFailed` outbox event in the same database transaction as a confirmed terminal failure and MUST NOT emit it for `PROCESSING` or an ambiguous Ledger outcome.
+- **REQ-017**: The TransferFailed consumer MUST atomically record the processed event and create at most one notification for the initiating Identity user.
+- **REQ-018**: Notification inbox reads and read-state changes MUST be authenticated and limited to the caller's own recipient identity.
+- **REQ-019**: Notification handling MUST NOT modify Transfer, Account, Payment or Ledger state.
+- **REQ-020**: Local Kafka consumer retry MUST be bounded at 10 attempts with exponential backoff from 1 second to 60 seconds, then route the poison event to a dead-letter topic; production policy remains an explicit deployment decision.
+- **REQ-021**: The MVP MUST NOT automatically delete notification records; production retention requires an approved policy.
 
 ## Key Entities
 
@@ -155,20 +181,27 @@ Authorized users generate account, transaction, audit or operational reports fro
 - **SC-004**: 100% of tested report responses expose only caller-permitted rows and include a generation time and source watermark.
 - **SC-005**: 100% of notification events or failures remain unable to alter account balance, Transfer status or Ledger state.
 - **SC-006**: 100% of invalid report ranges and unsupported export formats are rejected before producing a report or export.
+- **SC-007**: 100% of tested confirmed terminal transfer failures create exactly one recipient-scoped inbox item, while ambiguous outcomes create none.
+- **SC-008**: 100% of tested duplicate events and cross-recipient inbox requests produce no duplicate side effect or data disclosure.
 
 ## Assumptions
 
 - REST remains the first-slice synchronous API convention.
 - Keycloak remains the Identity Provider and service authorization remains in owning services.
 - Internet Banking, Admin and Teller are channel contexts, not a replacement for resource-level authorization.
-- No frontend application is required in this implementation slice.
-- Event broker selection remains OPEN; notification and audit contracts describe domain behavior rather than broker-specific transport.
+- Kafka is approved only for the TransferFailed-to-Notification flow; broker selection for other event domains and production topology remain OPEN.
+- In-app inbox delivery is approved for the TransferFailed MVP; external email/SMS and contact/consent handling remain OPEN.
+- Local Kafka uses a single-node KRaft broker in Docker Compose. Local consumer retry is 10 attempts with exponential backoff from 1 second to 60 seconds before dead-lettering.
+- Notification retention is not automated in the MVP; production retention remains OPEN.
+- Frontend scope is limited to the authenticated in-app notification inbox and same-origin API proxy.
+- The TransferFailed contract uses the versioned JSON envelope; production schema registry remains OPEN.
 - Reporting data is derived from authoritative services and is never used to post or reverse financial state.
 
 ## NEEDS CLARIFICATION
 
-- [NEEDS CLARIFICATION: Which notification channel or provider is approved for the first executable delivery?]
-- [NEEDS CLARIFICATION: Which event broker is approved for Notification, Audit and Reporting delivery?]
+- [NEEDS CLARIFICATION: Which external email/SMS provider, verified contact source and consent policy are approved?]
+- [NEEDS CLARIFICATION: Which production Kafka provider/topology, credentials and ACL provisioning are approved?]
+- [NEEDS CLARIFICATION: What production notification retention and broker/topic retention policy is required?]
 - [NEEDS CLARIFICATION: Which API Gateway technology is approved for external routing and TLS?]
 
 ## Requirements Quality Checklist

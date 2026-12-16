@@ -9,7 +9,7 @@ Các mục có trạng thái **OPEN** dưới đây chưa được chủ dự á
 | 3 | Approval policy snapshot và policy change trong khi giao dịch chờ duyệt | RESOLVED — ADR-007 (2026-11-20) |
 | 4 | API Gateway technology | OPEN |
 | 5 | Identity Provider | RESOLVED — ADR-012 |
-| 6 | Kafka hay RabbitMQ | OPEN |
+| 6 | Kafka hay RabbitMQ | PARTIALLY RESOLVED — Kafka cho TransferFailed → Notification; các domain khác OPEN |
 | 7 | REST hay gRPC cho synchronous internal API | RESOLVED — ADR-012 (first slice) |
 | 8 | Production Kubernetes provider, cluster topology and rollout details | OPEN |
 | 9 | Transaction limits và business-day rules | OPEN |
@@ -57,11 +57,11 @@ Các mục có trạng thái **OPEN** dưới đây chưa được chủ dự á
 
 ### 6. Event broker
 
-- **Mô tả:** Event contracts được thiết kế độc lập với broker; Kafka vs RabbitMQ chưa chốt.
+- **Status:** PARTIALLY RESOLVED.
+- **Đã chấp thuận:** Kafka chỉ cho luồng TransferFailed → Notification; local dùng một broker KRaft trong Docker Compose, consumer JSON v1 và at-least-once deduplication.
+- **Còn OPEN:** Production provider/topology, authentication/ACL provisioning, topic retention, production retry/DLQ/replay, schema registry và lựa chọn broker cho các domain khác.
 - **Ảnh hưởng:** Delivery semantics, ordering, replay, operations và consumer topology.
-- **Lựa chọn:** Kafka hoặc RabbitMQ; so sánh theo event retention, replay, routing và vận hành.
-- **Recommendation (PROPOSED):** Chọn dựa trên yêu cầu đã xác nhận; không xem danh sách event là quyết định Kafka.
-- **Status:** OPEN.
+- **Recommendation (PROPOSED):** Giữ contract versioned và provider boundaries cho các domain chưa được duyệt; không suy rộng quyết định scoped này thành quyết định toàn nền tảng.
 
 ### 7. Internal communication
 

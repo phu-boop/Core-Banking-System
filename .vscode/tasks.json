@@ -79,17 +79,17 @@
 			"problemMatcher": [],
 			"detail": "Run Branch Service on port 8082"
 		},
-		{
-			"label": "Dev: Identity Provisioner",
-			"type": "shell",
-			"command": "set -a; source services/identity-provisioner/.env; set +a; exec ./mvnw -f services/identity-provisioner/pom.xml spring-boot:run",
-			"options": {
-				"cwd": "${workspaceFolder}"
-			},
-			"isBackground": true,
-			"problemMatcher": [],
-			"detail": "Run Identity Provisioner on Spring Boot"
-		},
+		// {
+		// 	"label": "Dev: Identity Provisioner",
+		// 	"type": "shell",
+		// 	"command": "set -a; source services/identity-provisioner/.env; set +a; exec ./mvnw -f services/identity-provisioner/pom.xml spring-boot:run",
+		// 	"options": {
+		// 		"cwd": "${workspaceFolder}"
+		// 	},
+		// 	"isBackground": true,
+		// 	"problemMatcher": [],
+		// 	"detail": "Run Identity Provisioner on Spring Boot"
+		// },
 		{
 			"label": "Dev: Transfer Service",
 			"type": "shell",

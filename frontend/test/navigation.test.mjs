@@ -12,6 +12,7 @@ test("only implemented application sections have routes", () => {
       { label: "Quản lý người dùng", href: "/admin/users" },
       { label: "Tài khoản", href: "/accounts" },
       { label: "Giao dịch", href: "/transfers/internal" },
+      { label: "Thông báo", href: "/notifications" },
     ],
   );
 });

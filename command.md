@@ -79,11 +79,12 @@ set -a
 set +a
 
 export TRANSFER_DATASOURCE_USERNAME=transfer_service_app
-export TRANSFER_DATASOURCE_PASSWORD="$TRANSFER_SERVICE_APP_PASSWORD"
+export TRANSFER_DATASOURCE_PASSWORD=replace-with-transfer-app-password
 export SPRING_FLYWAY_ENABLED=true
 export SPRING_FLYWAY_USER=transfer_service_migrator
-export SPRING_FLYWAY_PASSWORD="$TRANSFER_SERVICE_MIGRATOR_PASSWORD"
+export SPRING_FLYWAY_PASSWORD=replace-with-transfer-migrator-password
 export SPRING_FLYWAY_DEFAULT_SCHEMA=transfer_schema
+export KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/core-banking
 export SERVER_PORT=0
 
 ./mvnw -pl services/transfer-service \

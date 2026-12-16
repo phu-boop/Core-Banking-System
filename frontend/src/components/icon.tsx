@@ -5,6 +5,7 @@ export type IconName =
   | "customers"
   | "accounts"
   | "transfers"
+  | "notifications"
   | "approvals"
   | "reports"
   | "chevron"
@@ -39,6 +40,12 @@ const icons: Record<IconName, ReactNode> = {
     <>
       <path d="M7 7h12l-3-3M17 17H5l3 3" />
       <path d="M19 7v4M5 17v-4" />
+    </>
+  ),
+  notifications: (
+    <>
+      <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+      <path d="M10 21h4" />
     </>
   ),
   approvals: (

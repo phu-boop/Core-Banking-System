@@ -10,7 +10,8 @@ public interface RetailTransferRepository {
             String key, String actor, String businessScope, String operation);
 
     void saveIdempotency(String key, String actor, String businessScope,
-                         String operation, String payloadHash, UUID transferId);
+                         String operation, String payloadHash, UUID actorUserId,
+                         UUID transferId);
 
     void insert(RetailTransferRecord transfer);
 
@@ -19,6 +20,14 @@ public interface RetailTransferRepository {
     boolean isSubmittedBy(UUID transferId, String actorSubject);
 
     void updateStatus(UUID transferId, TransferStatus status, UUID ledgerJournalId);
+
+    boolean markFailed(UUID transferId, String failureCode);
+
+    Optional<UUID> findActorUserId(UUID transferId);
+
+    void insertTransferFailedEvent(UUID eventId, UUID transferId, UUID transactionId,
+                                   UUID recipientUserId, String failureCode,
+                                   String correlationId, java.time.Instant occurredAt);
 
     void audit(UUID transferId, String actor, String action, String result,
                String correlationId);
