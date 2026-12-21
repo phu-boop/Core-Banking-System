@@ -1,5 +1,3 @@
-CREATE SCHEMA IF NOT EXISTS payment_schema;
-
 CREATE TABLE payment_schema.payments (
     payment_id UUID PRIMARY KEY,
     transfer_id UUID NOT NULL,

@@ -1,5 +1,3 @@
-CREATE SCHEMA IF NOT EXISTS reporting_schema;
-
 CREATE TABLE reporting_schema.report_projections (
     projection_id UUID PRIMARY KEY,
     report_type VARCHAR(64) NOT NULL,
