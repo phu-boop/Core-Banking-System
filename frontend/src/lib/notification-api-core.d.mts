@@ -26,6 +26,12 @@ export type NotificationReadResult =
   | { status: "ok"; notification: NotificationInboxItem }
   | NotificationApiError;
 
+export function buildNotificationEndpoint(
+  baseUrl: URL,
+  path: string,
+  query?: Record<string, string | number>,
+): string;
+
 export function requestNotificationApi(
   url: string,
   accessToken: string,

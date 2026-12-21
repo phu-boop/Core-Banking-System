@@ -11,7 +11,8 @@
 				"Dev: Branch Service",
 				"Dev: Identity Provisioner",
 				"Dev: Transfer Service",
-				"Dev: Ledger Service"
+				"Dev: Ledger Service",
+				"Dev: Notification Service"
 			],
 			"dependsOrder": "parallel",
 			"group": {
@@ -111,6 +112,17 @@
 			"isBackground": true,
 			"problemMatcher": [],
 			"detail": "Run Ledger Service on port 8086"
+		},
+		{
+			"label": "Dev: Notification Service",
+			"type": "shell",
+			"command": "set -a; source deploy/local/.env; source services/notification-service/.env; export NOTIFICATION_DATASOURCE_USERNAME=notification_service_app NOTIFICATION_DATASOURCE_PASSWORD=\"$NOTIFICATION_SERVICE_APP_PASSWORD\" SERVER_PORT=8088; set +a; exec ./mvnw -f services/notification-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Notification Service on port 8088"
 		}
 	]
 }

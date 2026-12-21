@@ -4,6 +4,15 @@ function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export function buildNotificationEndpoint(baseUrl, path, query = {}) {
+  const endpoint = new URL(baseUrl);
+  endpoint.pathname = `${endpoint.pathname.replace(/\/+$/, "")}${path}`;
+  for (const [key, value] of Object.entries(query)) {
+    endpoint.searchParams.set(key, String(value));
+  }
+  return endpoint.toString();
+}
+
 function parseInboxItem(value) {
   if (
     !isRecord(value) ||

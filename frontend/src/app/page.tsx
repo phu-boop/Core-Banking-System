@@ -103,6 +103,7 @@ export default async function Home() {
     req: { headers: await headers() },
     secret,
   });
+  console.log("Token in Home:", token);
   const identity: IdentityLookup = token?.accessToken
     ? await loadCurrentPrincipal(token.accessToken)
     : { status: "unauthorized" };
