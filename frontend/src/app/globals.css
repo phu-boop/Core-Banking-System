@@ -226,6 +226,23 @@ button:disabled {
   color: #b7cbd9;
 }
 
+.notification-unread-badge {
+  display: inline-flex;
+  min-width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--color-warning);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .nav-item-active {
   color: #fff;
   background: rgba(255, 255, 255, 0.14);

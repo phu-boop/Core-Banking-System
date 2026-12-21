@@ -1,0 +1,213 @@
+metadata:
+  generated: "2026-12-21"
+  source_tasks: "docs/plan/notification-unread-badge/plan.md"
+  last_updated: "2026-12-21"
+
+summary:
+  total_tasks: 6
+  completed_tasks: 6
+  in_progress_tasks: 0
+  pending_tasks: 0
+  completion_percentage: 100
+
+tasks:
+  - task_id: "T001"
+    description: "Add unread-count and label helpers with focused tests."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/lib/notification-api-core.mjs"
+          changes:
+            - line_start: 3
+              line_end: 16
+              change_type: "added"
+              description: "Added notification update event and unread count/label helpers."
+        - file: "frontend/src/lib/notification-api-core.d.mts"
+          changes:
+            - line_start: 29
+              line_end: 35
+              change_type: "added"
+              description: "Added TypeScript declarations for the helper API."
+        - file: "frontend/test/notification-api.test.mjs"
+          changes:
+            - line_start: 23
+              line_end: 35
+              change_type: "added"
+              description: "Tested unread selection, zero handling, and 99+ formatting."
+    verification:
+      build_passed: true
+      test_results:
+        command: "cd frontend && npm test"
+        passed: 46
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "The complete frontend test suite passed."
+    upstream_trace:
+      plan_item: "1.1"
+      requirements: ["REQ-022", "REQ-018"]
+      full_trace: "REQ-022,REQ-018 → Phase-1.1 → T001 → notification-api-core.mjs and notification-api.test.mjs"
+  - task_id: "T002"
+    description: "Create a client badge that fetches the caller-scoped inbox."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/components/notification-unread-badge.tsx"
+          changes:
+            - line_start: 1
+              line_end: 72
+              change_type: "added"
+              description: "Fetches up to 100 inbox records via the same-origin proxy and hides the badge for zero or failed responses."
+    verification:
+      build_passed: true
+      test_results:
+        command: "cd frontend && npx tsc --noEmit"
+        passed: 1
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "TypeScript check passed; no bearer token is exposed to the client."
+    upstream_trace:
+      plan_item: "1.2"
+      requirements: ["REQ-022", "REQ-018"]
+      full_trace: "REQ-022,REQ-018 → Phase-1.2 → T002 → notification-unread-badge.tsx"
+  - task_id: "T003"
+    description: "Integrate the badge into the shared sidebar and style it."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/components/workspace-sidebar.tsx"
+          changes:
+            - line_start: 3
+              line_end: 3
+              change_type: "modified"
+              description: "Imported the client badge."
+            - line_start: 42
+              line_end: 42
+              change_type: "modified"
+              description: "Rendered the badge only on the Notifications link."
+        - file: "frontend/src/app/globals.css"
+          changes:
+            - line_start: 229
+              line_end: 241
+              change_type: "added"
+              description: "Added compact, accessible unread badge styling using the warning color token."
+    verification:
+      build_passed: true
+      test_results:
+        command: "cd frontend && npx eslint src/components/workspace-sidebar.tsx"
+        passed: 1
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "ESLint passed for the changed component; stylesheet changes were covered by diff checks."
+    upstream_trace:
+      plan_item: "1.3"
+      requirements: ["REQ-022"]
+      full_trace: "REQ-022 → Phase-1.3 → T003 → workspace-sidebar.tsx and globals.css"
+  - task_id: "T004"
+    description: "Refresh the badge after successful read-state updates."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/app/notifications/notification-inbox.tsx"
+          changes:
+            - line_start: 5
+              line_end: 6
+              change_type: "modified"
+              description: "Imported the shared inbox-update event."
+            - line_start: 99
+              line_end: 99
+              change_type: "added"
+              description: "Dispatched the event only after mark-read succeeds."
+    verification:
+      build_passed: true
+      test_results:
+        command: "cd frontend && npx tsc --noEmit"
+        passed: 1
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Badge listens for successful inbox updates and refreshes when the document becomes visible."
+    upstream_trace:
+      plan_item: "1.4"
+      requirements: ["REQ-022", "REQ-018", "REQ-019"]
+      full_trace: "REQ-022,REQ-018,REQ-019 → Phase-1.4 → T004 → notification-inbox.tsx"
+  - task_id: "T005"
+    description: "Run frontend tests, lint, and TypeScript checks."
+    status: "completed"
+    implementation:
+      files_changed: []
+    verification:
+      build_passed: true
+      test_results:
+        command: "cd frontend && npm test"
+        passed: 46
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "ESLint passed on changed TypeScript/JavaScript files, npx tsc --noEmit passed, and git diff --check passed."
+    upstream_trace:
+      plan_item: "1.5"
+      requirements: ["REQ-022", "REQ-018"]
+      full_trace: "REQ-022,REQ-018 → Phase-1.5 → T005 → frontend validation"
+  - task_id: "T006"
+    description: "Verify badge behavior in an authenticated browser."
+    status: "completed"
+    implementation:
+      files_changed: []
+    verification:
+      build_passed: true
+      test_results:
+        command: "User-reported authenticated E2E: insufficient-funds transfer → inbox → badge → mark-read"
+        passed: 1
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "User confirmed this acceptance flow was completed on 2026-12-21; it was not independently reproduced by the agent."
+    upstream_trace:
+      plan_item: "1.5"
+      requirements: ["REQ-022", "REQ-018"]
+      full_trace: "REQ-022,REQ-018 → Phase-1.5 → T006 → authenticated browser validation"
+
+pending_tasks: []
+
+untracked_changes: []
+
+traceability_chain:
+  - chain_id: "TRACE-022"
+    requirement: "REQ-022"
+    plan_phase: "Phase-1"
+    plan_item: "1.1–1.5"
+    tasks: ["T001", "T002", "T003", "T004", "T005", "T006"]
+    files:
+      - "frontend/src/lib/notification-api-core.mjs"
+      - "frontend/src/components/notification-unread-badge.tsx"
+      - "frontend/src/components/workspace-sidebar.tsx"
+      - "frontend/src/app/globals.css"
+      - "frontend/src/app/notifications/notification-inbox.tsx"
+      - "frontend/test/notification-api.test.mjs"
+    status: "complete"
+  - chain_id: "TRACE-018"
+    requirement: "REQ-018"
+    plan_phase: "Phase-1"
+    plan_item: "1.1,1.2,1.4,1.5"
+    tasks: ["T001", "T002", "T004", "T005", "T006"]
+    files:
+      - "frontend/src/components/notification-unread-badge.tsx"
+      - "frontend/src/app/notifications/notification-inbox.tsx"
+    status: "complete"
+  - chain_id: "TRACE-019"
+    requirement: "REQ-019"
+    plan_phase: "Phase-1"
+    plan_item: "1.4"
+    tasks: ["T004"]
+    files:
+      - "frontend/src/app/notifications/notification-inbox.tsx"
+    status: "complete"
+
+validation:
+  passed: true
+  errors: []
+  warnings: []
+  blocking_issues: []

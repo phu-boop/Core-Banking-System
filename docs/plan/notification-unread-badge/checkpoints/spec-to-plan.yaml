@@ -1,0 +1,64 @@
+metadata:
+  generated: "2026-12-21"
+  source_spec: "docs/specs/phase-7-channels-operations/feature-spec.md#user-story-8"
+  target_plan: "docs/plan/notification-unread-badge/plan.md"
+  scope: "REQ-018, REQ-019, REQ-022 only"
+
+summary:
+  total_requirements: 3
+  covered_requirements: 3
+  missing_requirements: 0
+  coverage_percentage: 100.0
+
+requirements:
+  - req_id: "REQ-018"
+    req_description: "Inbox reads and read-state changes are authenticated and limited to the caller's own recipient identity."
+    priority: "P2"
+    plan_mapping:
+      phase: "Phase-1"
+      phase_name: "User Story 8"
+      items:
+        - item_id: "1.1"
+          description: "Use the existing caller-scoped inbox contract for unread calculation."
+        - item_id: "1.2"
+          description: "Fetch inbox through the authenticated same-origin proxy."
+        - item_id: "1.4"
+          description: "Refresh count after successful read-state change."
+        - item_id: "1.5"
+          description: "Validate authorization and recipient scope."
+  - req_id: "REQ-019"
+    req_description: "Notification handling does not modify Transfer, Account, Payment, or Ledger state."
+    priority: "P2"
+    plan_mapping:
+      phase: "Phase-1"
+      phase_name: "User Story 8"
+      items:
+        - item_id: "1.4"
+          description: "Refresh UI after the existing read-state operation without financial writes."
+  - req_id: "REQ-022"
+    req_description: "Show inbox-derived unread count on the Notifications navigation link, bounded to 100 returned items."
+    priority: "P2"
+    plan_mapping:
+      phase: "Phase-1"
+      phase_name: "User Story 8"
+      items:
+        - item_id: "1.1"
+          description: "Implement unread counting and capped presentation."
+        - item_id: "1.2"
+          description: "Fetch and render the badge with correct states."
+        - item_id: "1.3"
+          description: "Integrate badge into shared workspace navigation."
+        - item_id: "1.4"
+          description: "Keep count current after read-state changes."
+        - item_id: "1.5"
+          description: "Validate all Story 8 scenarios."
+
+missing_requirements: []
+orphan_plan_items: []
+
+validation:
+  passed: true
+  errors: []
+  warnings:
+    - "The source feature specification also contains unrelated Phase 7 requirements; this plan intentionally scopes traceability to Story 8 and REQ-018/REQ-019."
+    - "No constitution.md was found; existing architecture and Core Banking frontend guidance were applied."

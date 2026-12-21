@@ -1,0 +1,120 @@
+batch_id: "notification-unread-badge-B01"
+completed_tasks: ["T001", "T002", "T003", "T004", "T005", "T006"]
+blocked_tasks: []
+files_changed:
+  T001:
+    - file: "frontend/src/lib/notification-api-core.mjs"
+      change_type: "modified"
+      description: "Added unread count and label helpers plus the shared inbox update event."
+    - file: "frontend/src/lib/notification-api-core.d.mts"
+      change_type: "modified"
+      description: "Declared the new helper and event exports."
+    - file: "frontend/test/notification-api.test.mjs"
+      change_type: "modified"
+      description: "Added unread count, zero, and 99+ tests."
+  T002:
+    - file: "frontend/src/components/notification-unread-badge.tsx"
+      change_type: "created"
+      description: "Fetches the latest 100 inbox records through the same-origin proxy and renders an accessible badge."
+  T003:
+    - file: "frontend/src/components/workspace-sidebar.tsx"
+      change_type: "modified"
+      description: "Shows the badge only beside the Notifications link."
+    - file: "frontend/src/app/globals.css"
+      change_type: "modified"
+      description: "Adds responsive visual badge styling."
+  T004:
+    - file: "frontend/src/app/notifications/notification-inbox.tsx"
+      change_type: "modified"
+      description: "Notifies the sidebar badge after a successful mark-read operation."
+  T005: []
+  T006: []
+upstream_artifacts_consumed:
+  T001:
+    - artifact: "docs/plan/notification-unread-badge/plan.md#Step 1.1"
+      used_for: "Unread count semantics, zero behavior, and 99+ cap."
+    - artifact: "docs/specs/phase-7-channels-operations/feature-spec.md#REQ-022"
+      used_for: "Caller-scoped inbox badge requirement."
+  T002:
+    - artifact: "docs/plan/notification-unread-badge/plan.md#Step 1.2"
+      used_for: "Same-origin inbox proxy and non-zero/error rendering rules."
+  T003:
+    - artifact: "docs/plan/notification-unread-badge/plan.md#Step 1.3"
+      used_for: "Shared sidebar integration and accessible styling."
+  T004:
+    - artifact: "docs/plan/notification-unread-badge/plan.md#Step 1.4"
+      used_for: "Refresh behavior after marking an item read."
+  T005:
+    - artifact: "docs/plan/notification-unread-badge/plan.md#Step 1.5"
+      used_for: "Automated validation commands."
+  T006:
+    - artifact: "docs/plan/notification-unread-badge/plan.md#Step 1.5"
+      used_for: "Authenticated browser acceptance scenarios."
+evidence_mapping:
+  T001:
+    - upstream: "docs/specs/phase-7-channels-operations/feature-spec.md#REQ-022"
+      output: "frontend/src/lib/notification-api-core.mjs"
+      evidence: "notification-api.test.mjs counts null readAt values and formats 0/1/99/100."
+  T002:
+    - upstream: "docs/specs/phase-7-channels-operations/feature-spec.md#REQ-018"
+      output: "frontend/src/components/notification-unread-badge.tsx"
+      evidence: "Uses requestNotificationProxy; no access token is read by the component."
+  T003:
+    - upstream: "docs/specs/phase-7-channels-operations/feature-spec.md#REQ-022"
+      output: "frontend/src/components/workspace-sidebar.tsx"
+      evidence: "Badge is rendered only when item.href is /notifications."
+  T004:
+    - upstream: "docs/specs/phase-7-channels-operations/feature-spec.md#REQ-019"
+      output: "frontend/src/app/notifications/notification-inbox.tsx"
+      evidence: "Dispatches a UI refresh event after successful mark-read only; no financial service writes."
+traceability:
+  - requirement: "REQ-022"
+    plan_item: "1.1–1.5"
+    task: "T001–T006"
+    files:
+      - "frontend/src/lib/notification-api-core.mjs"
+      - "frontend/src/components/notification-unread-badge.tsx"
+      - "frontend/src/components/workspace-sidebar.tsx"
+      - "frontend/src/app/globals.css"
+    status: "completed"
+  - requirement: "REQ-018"
+    plan_item: "1.1,1.2,1.4,1.5"
+    task: "T001,T002,T004,T005,T006"
+    files:
+      - "frontend/src/components/notification-unread-badge.tsx"
+      - "frontend/src/app/notifications/notification-inbox.tsx"
+    status: "completed"
+  - requirement: "REQ-019"
+    plan_item: "1.4"
+    task: "T004"
+    files:
+      - "frontend/src/app/notifications/notification-inbox.tsx"
+    status: "completed"
+protocol_violation: false
+errors: []
+warnings:
+  - severity: INFO
+    message: "Authenticated end-to-end acceptance was reported complete by the user on 2026-12-21; the agent did not independently reproduce the logged-in browser session."
+test_results:
+  T005:
+    command: "cd frontend && npm test"
+    passed: 46
+    failed: 0
+    skipped: 0
+    failures: []
+  T006:
+    command: "User-reported authenticated E2E: insufficient-funds transfer → inbox → badge → mark-read"
+    passed: 1
+    failed: 0
+    skipped: 0
+    failures: []
+validation:
+  lint:
+    command: "cd frontend && npx eslint src/lib/notification-api-core.mjs src/lib/notification-api-core.d.mts src/components/notification-unread-badge.tsx src/components/workspace-sidebar.tsx src/app/notifications/notification-inbox.tsx test/notification-api.test.mjs"
+    passed: true
+  typecheck:
+    command: "cd frontend && npx tsc --noEmit"
+    passed: true
+  diff_check:
+    command: "git diff --check"
+    passed: true

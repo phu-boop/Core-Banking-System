@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icon";
+import { NotificationUnreadBadge } from "@/components/notification-unread-badge";
 import { navigation } from "@/lib/navigation.mjs";
 
 export function WorkspaceSidebar({ activeHref }: { activeHref: string }) {
@@ -38,6 +39,7 @@ export function WorkspaceSidebar({ activeHref }: { activeHref: string }) {
                 >
                   <Icon name={item.icon} />
                   <span>{item.label}</span>
+                  {item.href === "/notifications" ? <NotificationUnreadBadge /> : null}
                 </Link>
               ) : (
                 <span className="nav-item nav-item-disabled" aria-disabled="true">
