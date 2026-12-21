@@ -1560,15 +1560,15 @@
     "semantic_hash": ""
   },
   "docs/specs/phase-7-channels-operations/feature-spec.md": {
-    "mtime": 1797371317.7229202,
-    "seen": 1797372637.524175,
-    "ast_hash": "345e309007c5838124c8c6339913c629",
+    "mtime": 1797828609.7929165,
+    "seen": 1797828842.2139566,
+    "ast_hash": "b6d48e1c09ef3b4c66d6c40bcb2cba9c",
     "semantic_hash": ""
   },
   "docs/specs/phase-7-channels-operations/requirements-checklist.md": {
-    "mtime": 1797371368.2070506,
-    "seen": 1797372637.5241768,
-    "ast_hash": "25a347abf86e3d5cc55a24b8c132e129",
+    "mtime": 1797828609.8109167,
+    "seen": 1797828842.2139585,
+    "ast_hash": "6650c084c47682216b1dc22db258e244",
     "semantic_hash": ""
   },
   "docs/plan/phase/channels-operations/checkpoints/batch-report.yaml": {
@@ -2328,9 +2328,9 @@
     "semantic_hash": ""
   },
   "frontend/src/app/page.tsx": {
-    "mtime": 1797827316.3206983,
-    "seen": 1797827333.6166716,
-    "ast_hash": "d7b45f4e47667aaf3130162ba2bdffb0",
+    "mtime": 1797827667.4996402,
+    "seen": 1797828842.1859586,
+    "ast_hash": "41385929220060fd2c53441c81b36232",
     "semantic_hash": ""
   },
   "frontend/src/components/icon.tsx": {
@@ -3156,8 +3156,8 @@
     "semantic_hash": ""
   },
   "services/notification-service/src/main/java/com/banking/platform/notification/application/NotificationDeliveryDispatcher.java": {
-    "mtime": 1796100689.7002754,
-    "seen": 1796100914.9638524,
+    "mtime": 1797828709.219018,
+    "seen": 1797828842.201485,
     "ast_hash": "70df38a0f9e2534ca1b9f2b47de2f77d",
     "semantic_hash": ""
   },
@@ -3744,9 +3744,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/workspace-sidebar.tsx": {
-    "mtime": 1797269673.60551,
-    "seen": 1797269726.921963,
-    "ast_hash": "3be021b0ed648ba84c45ecc64ac2bd35",
+    "mtime": 1797828816.8769941,
+    "seen": 1797828842.1861696,
+    "ast_hash": "32e02f3d75cc53aaa72ed54bcc99dd9b",
     "semantic_hash": ""
   },
   "deploy/local/seed-retail-transfer-test.sh": {
@@ -3822,9 +3822,9 @@
     "semantic_hash": ""
   },
   "frontend/src/app/notifications/notification-inbox.tsx": {
-    "mtime": 1797372402.85072,
-    "seen": 1797372637.4916544,
-    "ast_hash": "5f4a49f86cd846237a5e99b5c598dada",
+    "mtime": 1797828816.9229944,
+    "seen": 1797828842.18589,
+    "ast_hash": "aaeddd3bd750f5e610c2052714e8d70f",
     "semantic_hash": ""
   },
   "frontend/src/app/notifications/page.tsx": {
@@ -3834,15 +3834,15 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/notification-api-core.d.mts": {
-    "mtime": 1797827552.2244263,
-    "seen": 1797827574.0667036,
-    "ast_hash": "ece847b40f868d61b37d5a2c57e4f3e5",
+    "mtime": 1797828816.8389943,
+    "seen": 1797828842.186875,
+    "ast_hash": "d1592d96f3d75b328a70276be0aa3ed1",
     "semantic_hash": ""
   },
   "frontend/src/lib/notification-api-core.mjs": {
-    "mtime": 1797827552.2104263,
-    "seen": 1797827574.0667078,
-    "ast_hash": "c9b8c251af81d77e2d6a5189d32f29a6",
+    "mtime": 1797828816.8079941,
+    "seen": 1797828842.186878,
+    "ast_hash": "db090c1bb9819abe891678d588f4857d",
     "semantic_hash": ""
   },
   "frontend/src/lib/notification-api.ts": {
@@ -3852,9 +3852,9 @@
     "semantic_hash": ""
   },
   "frontend/test/notification-api.test.mjs": {
-    "mtime": 1797827552.2769637,
-    "seen": 1797827574.0679815,
-    "ast_hash": "39c85a1a4e78c3face39dd1368f98897",
+    "mtime": 1797828796.1449864,
+    "seen": 1797828842.1875303,
+    "ast_hash": "6fedac516397922171fb28fa9d9d2270",
     "semantic_hash": ""
   },
   "services/notification-service/src/main/java/com/banking/platform/notification/config/NotificationKafkaConfiguration.java": {
@@ -3945,6 +3945,30 @@
     "mtime": 1797405707.5877535,
     "seen": 1797409436.6491272,
     "ast_hash": "fe66f41d0dc30a5f2b837ecf5fd5cd93",
+    "semantic_hash": ""
+  },
+  "docs/plan/notification-unread-badge/checkpoints/plan-to-tasks.yaml": {
+    "mtime": 1797828609.8749166,
+    "seen": 1797828842.184025,
+    "ast_hash": "814589a7c53d19c0b28924f5da53c2e3",
+    "semantic_hash": ""
+  },
+  "docs/plan/notification-unread-badge/checkpoints/spec-to-plan.yaml": {
+    "mtime": 1797828609.85488,
+    "seen": 1797828842.1840272,
+    "ast_hash": "0d4324e0b973527c151c01bb025b3b29",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/notification-unread-badge.tsx": {
+    "mtime": 1797828816.8599942,
+    "seen": 1797828842.1861668,
+    "ast_hash": "7f2e62471ce71e33305b39ba30a376da",
+    "semantic_hash": ""
+  },
+  "docs/plan/notification-unread-badge/plan.md": {
+    "mtime": 1797828617.2899194,
+    "seen": 1797828842.2125885,
+    "ast_hash": "b70a390df0bd77ceb5f518e2d5dee80b",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
