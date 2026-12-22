@@ -1,0 +1,87 @@
+metadata:
+  generated: "2026-12-22"
+  source_plan: "docs/plans/THREE-FRONTENDS-IMPLEMENTATION-PLAN.md"
+  target_tasks: "Task IDs and individual plans embedded/linked from the master plan"
+
+summary:
+  total_plan_items: 26
+  covered_plan_items: 26
+  missing_plan_items: 0
+  coverage_percentage: 100.0
+  total_tasks_generated: 26
+  orphan_tasks: 0
+
+phases:
+  - phase_id: Phase-1
+    phase_name: Shared foundations
+    items:
+      - { item_id: "1.1", description: "Baseline verification", tasks: [{ task_id: T001, description: "Verify routes, APIs, and authorization" }] }
+      - { item_id: "1.2", description: "Channel authentication", tasks: [{ task_id: T002, description: "Verify independent Auth.js/Keycloak sessions" }] }
+      - { item_id: "1.3", description: "Design system", tasks: [{ task_id: T003, description: "Verify shared responsive accessible UI" }] }
+      - { item_id: "1.4", description: "API boundaries", tasks: [{ task_id: T004, description: "Verify API contracts and BFF boundaries" }] }
+      - { item_id: "1.5", description: "Validation", tasks: [{ task_id: T005, description: "Establish frontend quality and runtime gates" }] }
+      - { item_id: "1.6", description: "Deployment migration", tasks: [{ task_id: T006, description: "Verify deployment and legacy rollback" }] }
+  - phase_id: Phase-2
+    phase_name: Internet Banking
+    items:
+      - { item_id: "2.1", description: "Dashboard", tasks: [{ task_id: T007, description: "Verify customer dashboard" }] }
+      - { item_id: "2.2", description: "Accounts", tasks: [{ task_id: T008, description: "Verify customer accounts and balance semantics" }] }
+      - { item_id: "2.3", description: "Internal transfers", tasks: [{ task_id: T009, description: "Verify transfer journey and idempotency" }] }
+      - { item_id: "2.4", description: "Corporate", tasks: [{ task_id: T010, description: "Gate Corporate on full backend support" }] }
+      - { item_id: "2.5", description: "Notifications", tasks: [{ task_id: T011, description: "Verify notification inbox" }] }
+      - { item_id: "2.6", description: "History", tasks: [{ task_id: T012, description: "Keep transaction history blocked without API" }] }
+  - phase_id: Phase-3
+    phase_name: Admin Portal
+    items:
+      - { item_id: "3.1", description: "Overview", tasks: [{ task_id: T013, description: "Admin overview" }] }
+      - { item_id: "3.2", description: "Users", tasks: [{ task_id: T014, description: "Scoped user directory and provisioning gate" }] }
+      - { item_id: "3.3", description: "Roles", tasks: [{ task_id: T015, description: "Governed roles and permissions gate" }] }
+      - { item_id: "3.4", description: "Branches", tasks: [{ task_id: T016, description: "Branch management gate" }] }
+      - { item_id: "3.5", description: "Accounts", tasks: [{ task_id: T017, description: "Admin account operations gate" }] }
+      - { item_id: "3.6", description: "Operations", tasks: [{ task_id: T018, description: "Operations API gate" }] }
+      - { item_id: "3.7", description: "Audit", tasks: [{ task_id: T019, description: "Verify audit search policy" }] }
+  - phase_id: Phase-4
+    phase_name: Teller Portal
+    items:
+      - { item_id: "4.1", description: "Overview", tasks: [{ task_id: T020, description: "Verify teller and branch context" }] }
+      - { item_id: "4.2", description: "Customers", tasks: [{ task_id: T021, description: "Branch-scoped customer lookup gate" }] }
+      - { item_id: "4.3", description: "Accounts", tasks: [{ task_id: T022, description: "Teller account lookup gate" }] }
+      - { item_id: "4.4", description: "Cash deposit", tasks: [{ task_id: T023, description: "Cash deposit posting contract gate" }] }
+      - { item_id: "4.5", description: "Cash withdrawal", tasks: [{ task_id: T024, description: "Cash withdrawal contract gate" }] }
+      - { item_id: "4.6", description: "Receipts", tasks: [{ task_id: T025, description: "Authoritative receipt contract gate" }] }
+      - { item_id: "4.7", description: "History", tasks: [{ task_id: T026, description: "Teller history API gate" }] }
+
+missing_plan_items: []
+orphan_tasks: []
+upstream_trace:
+  - { plan_item: "1.1", source_requirements: [REQ-001], tasks: [T001], full_trace: "REQ-001 → Phase-1.1 → T001" }
+  - { plan_item: "1.2", source_requirements: [REQ-002], tasks: [T002], full_trace: "REQ-002 → Phase-1.2 → T002" }
+  - { plan_item: "1.3", source_requirements: [REQ-003], tasks: [T003], full_trace: "REQ-003 → Phase-1.3 → T003" }
+  - { plan_item: "1.4", source_requirements: [REQ-004], tasks: [T004], full_trace: "REQ-004 → Phase-1.4 → T004" }
+  - { plan_item: "1.5", source_requirements: [REQ-005], tasks: [T005], full_trace: "REQ-005 → Phase-1.5 → T005" }
+  - { plan_item: "1.6", source_requirements: [REQ-006], tasks: [T006], full_trace: "REQ-006 → Phase-1.6 → T006" }
+  - { plan_item: "2.1", source_requirements: [REQ-007], tasks: [T007], full_trace: "REQ-007 → Phase-2.1 → T007" }
+  - { plan_item: "2.2", source_requirements: [REQ-008], tasks: [T008], full_trace: "REQ-008 → Phase-2.2 → T008" }
+  - { plan_item: "2.3", source_requirements: [REQ-009], tasks: [T009], full_trace: "REQ-009 → Phase-2.3 → T009" }
+  - { plan_item: "2.4", source_requirements: [REQ-010], tasks: [T010], full_trace: "REQ-010 → Phase-2.4 → T010" }
+  - { plan_item: "2.5", source_requirements: [REQ-011], tasks: [T011], full_trace: "REQ-011 → Phase-2.5 → T011" }
+  - { plan_item: "2.6", source_requirements: [REQ-012], tasks: [T012], full_trace: "REQ-012 → Phase-2.6 → T012" }
+  - { plan_item: "3.1", source_requirements: [REQ-013], tasks: [T013], full_trace: "REQ-013 → Phase-3.1 → T013" }
+  - { plan_item: "3.2", source_requirements: [REQ-014], tasks: [T014], full_trace: "REQ-014 → Phase-3.2 → T014" }
+  - { plan_item: "3.3", source_requirements: [REQ-015], tasks: [T015], full_trace: "REQ-015 → Phase-3.3 → T015" }
+  - { plan_item: "3.4", source_requirements: [REQ-016], tasks: [T016], full_trace: "REQ-016 → Phase-3.4 → T016" }
+  - { plan_item: "3.5", source_requirements: [REQ-017], tasks: [T017], full_trace: "REQ-017 → Phase-3.5 → T017" }
+  - { plan_item: "3.6", source_requirements: [REQ-018], tasks: [T018], full_trace: "REQ-018 → Phase-3.6 → T018" }
+  - { plan_item: "3.7", source_requirements: [REQ-019], tasks: [T019], full_trace: "REQ-019 → Phase-3.7 → T019" }
+  - { plan_item: "4.1", source_requirements: [REQ-020], tasks: [T020], full_trace: "REQ-020 → Phase-4.1 → T020" }
+  - { plan_item: "4.2", source_requirements: [REQ-021], tasks: [T021], full_trace: "REQ-021 → Phase-4.2 → T021" }
+  - { plan_item: "4.3", source_requirements: [REQ-022], tasks: [T022], full_trace: "REQ-022 → Phase-4.3 → T022" }
+  - { plan_item: "4.4", source_requirements: [REQ-023], tasks: [T023], full_trace: "REQ-023 → Phase-4.4 → T023" }
+  - { plan_item: "4.5", source_requirements: [REQ-024], tasks: [T024], full_trace: "REQ-024 → Phase-4.5 → T024" }
+  - { plan_item: "4.6", source_requirements: [REQ-025], tasks: [T025], full_trace: "REQ-025 → Phase-4.6 → T025" }
+  - { plan_item: "4.7", source_requirements: [REQ-026], tasks: [T026], full_trace: "REQ-026 → Phase-4.7 → T026" }
+
+validation:
+  passed: true
+  errors: []
+  warnings: []
