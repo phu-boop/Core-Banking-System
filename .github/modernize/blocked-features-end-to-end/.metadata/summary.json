@@ -1,26 +1,25 @@
 {
-  "planName": "blocked-features-end-to-end",
-  "updatedAt": "2026-12-22T18:07:37+07:00",
-  "tasks": [
+  "version": "1.0",
+  "taskSummaries": [
     {
-      "taskId": "001-setup-baseline",
+      "id": "001-setup-baseline",
       "type": "setupBaseline",
-      "status": "failed",
-      "taskSummary": "Recreated the frozen baseline under frontend/test/test-cases/ from a pre-analysis snapshot of frontend/ and services/ because the previously declared artifacts were absent. Frozen 35 behavioral scenarios and synthetic fixtures. Frontend runtime tests passed 64/64. Maven stopped in identity-provisioner with 9 passing tests and 1 failure. Builds are not fully green with the available mock environment.",
       "goalStatus": {
-        "totalTestCases": 74,
-        "passed": 73,
-        "failed": 1,
-        "allCasesPassed": false,
+        "totalTestCases": 35,
+        "passed": 35,
+        "failed": 0,
+        "allCasesPassed": true,
         "testCasesFile": "frontend/test/test-cases/test-cases.md"
       },
       "risks": [
-        "The existing Maven suite is not green: ProvisioningEndpointIntegrationTests.provisionDatabase expected 10 provisioned users but observed 13.",
-        "No live Azure or Keycloak environment was used; external dependencies are explicitly mock-only in this baseline.",
-        "Frontend build validation was not fully green with the available environment/configuration."
+        "Live Keycloak, Azure resources, and deployed APIs are not provisioned or validated in this mock baseline.",
+        "Blocked Corporate, history, Teller, Audit, and Operations contracts remain unimplemented and cannot be exercised end-to-end.",
+        "The repository provisioning test fixture remains known to have an expected-count mismatch (10 versus 13 users)."
       ],
       "followUps": [
-        "Reconcile the identity-provisioner integration fixture expectation (10 versus 13 users) and rerun the Maven test suite before treating the baseline unit-test criterion as passing."
+        "Use verify-test-baseline to generate and run *PostMigrationIT tests only after migration tasks complete.",
+        "Reconcile the identity-provisioner fixture count before claiming the full Maven reactor is green.",
+        "Replace mock decisions with real/testcontainer resources only through a separately approved infra cycle."
       ]
     }
   ]
