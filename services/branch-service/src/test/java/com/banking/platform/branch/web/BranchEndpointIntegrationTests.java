@@ -6,6 +6,10 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.banking.platform.branch.integration.IdentityGrant;
+import com.banking.platform.branch.integration.IdentityPrincipal;
+import com.banking.platform.branch.integration.IdentityPrincipalClient;
+import com.banking.platform.branch.integration.IdentityServiceUnavailableException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.Instant;
@@ -60,6 +64,8 @@ class BranchEndpointIntegrationTests {
     private ObjectMapper objectMapper;
     @MockBean
     private JwtDecoder jwtDecoder;
+    @MockBean
+    private IdentityPrincipalClient identityPrincipalClient;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -69,6 +75,8 @@ class BranchEndpointIntegrationTests {
         registry.add("branch.security.issuer-uri", () -> ISSUER);
         registry.add("branch.security.jwk-set-uri", () -> "https://idp.example/realms/banking/certs");
         registry.add("branch.security.audience", () -> AUDIENCE);
+        registry.add("branch.identity.base-url", () -> "http://localhost:8080");
+        registry.add("branch.identity.allow-http", () -> true);
     }
 
     @BeforeAll
@@ -101,12 +109,17 @@ class BranchEndpointIntegrationTests {
         } catch (Exception exception) {
             throw new IllegalStateException("Could not reset Branch test data", exception);
         }
-        when(jwtDecoder.decode("admin-token"))
-                .thenReturn(jwt("admin-token", "admin-subject", List.of("branch:admin", "branch:read"), List.of()));
+        when(jwtDecoder.decode("admin-token")).thenReturn(adminJwt());
         when(jwtDecoder.decode("reader-token"))
                 .thenReturn(jwt("reader-token", "reader-subject", List.of("branch:read"), List.of()));
         when(jwtDecoder.decode("no-branch-access"))
                 .thenReturn(jwt("no-branch-access", "no-access", List.of(), List.of()));
+        when(jwtDecoder.decode("legacy-admin-token"))
+                .thenReturn(jwt("legacy-admin-token", "legacy-admin", List.of("branch:admin"), List.of()));
+        when(identityPrincipalClient.currentPrincipal("no-branch-access"))
+                .thenReturn(principal());
+        when(identityPrincipalClient.currentPrincipal("legacy-admin-token"))
+                .thenReturn(principal());
     }
 
     @Test
@@ -117,6 +130,9 @@ class BranchEndpointIntegrationTests {
 
         ResponseEntity<String> forbidden = post("reader-token", "HCM-01", "Ho Chi Minh");
         assertThat(forbidden.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<String> legacyAdmin = post("legacy-admin-token", "HCM-01", "Ho Chi Minh");
+        assertThat(legacyAdmin.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
@@ -127,6 +143,9 @@ class BranchEndpointIntegrationTests {
         assertThat(branch.get("code").asText()).isEqualTo("HCM-01");
         assertThat(branch.get("name").asText()).isEqualTo("Ho Chi Minh");
         assertThat(branch.get("status").asText()).isEqualTo("ACTIVE");
+        UUID branchId = UUID.fromString(branch.get("branchId").asText());
+        when(identityPrincipalClient.currentPrincipal("admin-token")).thenReturn(principal(
+                new IdentityGrant("branch:read", "BRANCH", branchId.toString())));
         assertThat(created.getHeaders().getFirst("X-Correlation-Id")).isNotBlank();
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM branch_schema.branch_audit", Integer.class)).isEqualTo(1);
@@ -181,6 +200,9 @@ class BranchEndpointIntegrationTests {
                         "permission", "branch:read",
                         "scopeType", "BRANCH",
                         "scopeId", branchId.toString()))));
+        when(identityPrincipalClient.currentPrincipal("scoped-token")).thenReturn(principal(
+                new IdentityGrant("branch:read", "BRANCH", branchId.toString())));
+        when(identityPrincipalClient.currentPrincipal("no-branch-access")).thenReturn(principal());
 
         ResponseEntity<String> scopedGet = restTemplate.exchange(
                 "/v1/branches/" + branchId, HttpMethod.GET,
@@ -197,6 +219,20 @@ class BranchEndpointIntegrationTests {
                 new HttpEntity<>(headers("scoped-token")), String.class);
         assertThat(scopedList.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(objectMapper.readTree(scopedList.getBody()).get("totalElements").asLong()).isEqualTo(1);
+    }
+
+    @Test
+    void branchReadFailsClosedWhenIdentityServiceIsUnavailable() throws Exception {
+        ResponseEntity<String> created = post("admin-token", "HCM-03", "Ho Chi Minh");
+        UUID branchId = UUID.fromString(objectMapper.readTree(created.getBody()).get("branchId").asText());
+        when(identityPrincipalClient.currentPrincipal("admin-token"))
+                .thenThrow(new IdentityServiceUnavailableException());
+
+        ResponseEntity<String> response = restTemplate.exchange(
+                "/v1/branches/" + branchId, HttpMethod.GET,
+                new HttpEntity<>(headers("admin-token")), String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     @Test
@@ -242,6 +278,26 @@ class BranchEndpointIntegrationTests {
                 .issuedAt(now.minusSeconds(30))
                 .expiresAt(now.plusSeconds(300))
                 .build();
+    }
+
+    private static Jwt adminJwt() {
+        Instant now = Instant.now();
+        return Jwt.withTokenValue("admin-token")
+                .header("alg", "RS256")
+                .issuer(ISSUER)
+                .subject("admin-subject")
+                .audience(List.of(AUDIENCE))
+                .claim("branch_permissions", List.of("branch:admin", "branch:read"))
+                .claim("resource_access", Map.of(
+                        "branch-service",
+                        Map.of("roles", List.of("branch-catalog-admin"))))
+                .issuedAt(now.minusSeconds(30))
+                .expiresAt(now.plusSeconds(300))
+                .build();
+    }
+
+    private static IdentityPrincipal principal(IdentityGrant... grants) {
+        return new IdentityPrincipal(UUID.randomUUID(), List.of(grants));
     }
 
     private static Connection adminConnection() throws Exception {

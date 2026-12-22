@@ -1,7 +1,7 @@
 # Retail Customer Account List — API Contract
 
 **Status**: Implemented
-**Scope**: Read-only list of the authenticated retail customer's own accounts.
+**Scope**: Read-only list of the authenticated retail customer's own accounts. Posted balances are exposed separately; the list response remains unchanged.
 
 ## Contract
 
@@ -19,6 +19,29 @@ Returns all accounts owned by the Party resolved from the authenticated user's a
 - **Account state**: Include all accounts owned by the Party, including blocked/inactive accounts, with their actual status.
 - **Excluded data**: No balance, transaction history, credentials, or accounts owned by another Party.
 - **Pagination**: Not included in this initial contract. Revisit if product limits or observed account counts require it.
+
+### `GET /v1/accounts/{accountId}/balance`
+
+Returns the Ledger-posted balance for one account after Account Service verifies that the account belongs to the caller's Identity-resolved Party.
+
+- **Authentication**: Bearer access token valid for Account Service and Identity Service.
+- **Authorization**: Same `account:read` `SELF` grant and Party match as the account-by-ID read.
+- **Source**: Account Service calls Ledger Service's internal `GET /internal/ledger/accounts/{accountId}/balance`; Ledger remains the balance authority.
+- **Success**: `200 OK`, with `accountId`, ISO currency, exact decimal string `postedBalance`, and Ledger `asOf` timestamp.
+- **Unavailable dependency or invalid Ledger response**: `503 Service Unavailable`; never substitute zero.
+- **Excluded semantics**: This is not an available balance and does not include pending/unresolved transfer adjustments or holds.
+- **Read-only**: The call does not mutate account, transfer, journal, or notification state.
+
+Example:
+
+```json
+{
+  "accountId": "uuid",
+  "currency": "VND",
+  "postedBalance": "125000.00",
+  "asOf": "2026-12-21T12:00:00Z"
+}
+```
 
 ### Response shape
 
@@ -40,10 +63,11 @@ Returns all accounts owned by the Party resolved from the authenticated user's a
 
 ## Ownership and security rules
 
-- Account Service owns account lookup and decides whether each returned account belongs to the resolved Party.
+- Account Service owns account lookup and decides whether each returned account or balance belongs to the resolved Party.
 - Identity Service owns the authenticated principal and effective scoped grants; the browser is not an authorization authority.
 - Do not query another service's tables directly or add cross-schema foreign keys.
 - The browser calls the same-origin Next.js `GET /api/accounts` route. That route reads the authenticated access token from the server-side session and proxies the request to Account Service. Do not expose the token to browser JavaScript.
+- The browser calls `GET /api/accounts/{accountId}/balance` through the same-origin proxy. Do not expose the Ledger URL or service credentials to browser JavaScript.
 - The existing `GET /v1/accounts/{accountId}` contract remains unchanged.
 
 ## Request sequence

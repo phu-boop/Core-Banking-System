@@ -1,6 +1,8 @@
 package com.banking.platform.transfer;
 
 import com.banking.platform.transfer.config.TransferSecurityProperties;
+import com.banking.platform.transfer.config.TransferIdentityClientProperties;
+import com.banking.platform.transfer.config.TransferLedgerClientProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -16,7 +18,11 @@ import io.swagger.v3.oas.annotations.security.SecurityScheme;
 @SpringBootApplication
 @OpenAPIDefinition(info = @Info(title = "Transfer Service", version = "1.0", description = "Retail, corporate and interbank transfer APIs"))
 @SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
-@EnableConfigurationProperties(TransferSecurityProperties.class)
+@EnableConfigurationProperties({
+        TransferSecurityProperties.class,
+        TransferIdentityClientProperties.class,
+        TransferLedgerClientProperties.class
+})
 @EnableScheduling
 public class TransferServiceApplication {
     @Bean

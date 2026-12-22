@@ -1,3 +1,5 @@
 party:
+  identity:
+    allow-http: false
   security:
     allow-http: false

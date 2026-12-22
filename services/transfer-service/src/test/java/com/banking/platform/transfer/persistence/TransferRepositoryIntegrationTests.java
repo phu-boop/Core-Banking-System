@@ -2,6 +2,7 @@ package com.banking.platform.transfer.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
 
 import com.banking.platform.transfer.application.port.out.RetailTransferRepository;
 import com.banking.platform.transfer.application.port.out.TransferRepository;
@@ -10,17 +11,29 @@ import com.banking.platform.transfer.domain.RetailTransferRecord;
 import com.banking.platform.transfer.domain.RetailTransferType;
 import com.banking.platform.transfer.domain.TransferRecord;
 import com.banking.platform.transfer.domain.TransferStatus;
+import com.banking.platform.transfer.integration.IdentityPrincipalClient;
 import java.math.BigDecimal;
 import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -42,6 +55,8 @@ class TransferRepositoryIntegrationTests {
 
     @MockBean
     JwtDecoder jwtDecoder;
+    @MockBean
+    IdentityPrincipalClient identityPrincipalClient;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -69,6 +84,9 @@ class TransferRepositoryIntegrationTests {
     @Autowired
     DataSource dataSource;
 
+    @Autowired
+    TestRestTemplate restTemplate;
+
     @Test
     void persistsAndReadsTransferWithoutCrossSchemaForeignKey() {
         UUID transferId = UUID.randomUUID();
@@ -86,6 +104,113 @@ class TransferRepositoryIntegrationTests {
                 .get()
                 .extracting(TransferRecord::status)
                 .isEqualTo(TransferStatus.PENDING_APPROVAL);
+    }
+
+    @Test
+    void publicTransferReadRequiresOwnerOrExplicitReadGrant() {
+        UUID transferId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        Instant now = Instant.now();
+        repository.insert(new TransferRecord(
+                transferId, organizationId, "CORPORATE_OUTBOUND",
+                "private-operation-reference", new BigDecimal("125.00"), "USD",
+                UUID.randomUUID(), 1, "PENDING", TransferStatus.PENDING_APPROVAL,
+                "maker-subject", "correlation", now, now));
+        when(jwtDecoder.decode("transfer-owner-token"))
+                .thenReturn(jwt("transfer-owner-token", "maker-subject", Map.of()));
+        when(jwtDecoder.decode("transfer-stranger-token"))
+                .thenReturn(jwt("transfer-stranger-token", "stranger-subject", Map.of()));
+        when(jwtDecoder.decode("transfer-reader-token"))
+                .thenReturn(jwt("transfer-reader-token", "reader-subject",
+                        Map.of("transfer_permissions", List.of("transfer:read"))));
+        when(jwtDecoder.decode("transfer-scoped-reader-token"))
+                .thenReturn(jwt("transfer-scoped-reader-token", "scoped-reader-subject",
+                        Map.of("transfer_grants", List.of(Map.of(
+                                "permission", "transfer:read",
+                                "scopeType", "TRANSFER",
+                                "scopeId", transferId.toString())))));
+        when(identityPrincipalClient.get("transfer-owner-token"))
+                .thenReturn(principal());
+        when(identityPrincipalClient.get("transfer-stranger-token"))
+                .thenReturn(principal());
+        when(identityPrincipalClient.get("transfer-reader-token"))
+                .thenReturn(principal(new IdentityPrincipalClient.IdentityPrincipal.Grant(
+                        "transfer:read", "ORGANIZATION", organizationId.toString())));
+        when(identityPrincipalClient.get("transfer-scoped-reader-token"))
+                .thenReturn(principal());
+
+        ResponseEntity<String> owner = getTransfer(transferId, "transfer-owner-token");
+        ResponseEntity<String> unrelated = getTransfer(transferId, "transfer-stranger-token");
+        ResponseEntity<String> reader = getTransfer(transferId, "transfer-reader-token");
+        ResponseEntity<String> scopedReader =
+                getTransfer(transferId, "transfer-scoped-reader-token");
+
+        assertThat(owner.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(owner.getBody()).contains("private-operation-reference");
+        assertThat(unrelated.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(String.valueOf(unrelated.getBody()))
+                .doesNotContain("private-operation-reference");
+        assertThat(reader.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(scopedReader.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void transferExecutionRequiresRestrictedIdentityGrantBeforeChangingState() {
+        UUID transferId = UUID.randomUUID();
+        Instant now = Instant.now();
+        repository.insert(new TransferRecord(
+                transferId, UUID.randomUUID(), "CORPORATE_OUTBOUND",
+                "execution-probe", new BigDecimal("125.00"), "USD",
+                UUID.randomUUID(), 1, "APPROVED", TransferStatus.APPROVED,
+                "maker-subject", "correlation", now, now));
+        when(jwtDecoder.decode("executor-token"))
+                .thenReturn(jwt("executor-token", "executor", Map.of(
+                        "transfer_permissions", List.of("transfer:execute"))));
+        when(identityPrincipalClient.get("executor-token")).thenReturn(principal());
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth("executor-token");
+
+        ResponseEntity<String> response = restTemplate.exchange(
+                "/v1/transfers/" + transferId + "/execute",
+                HttpMethod.POST, new HttpEntity<>(headers), String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(repository.find(transferId)).isPresent()
+                .get().extracting(TransferRecord::status).isEqualTo(TransferStatus.APPROVED);
+    }
+
+    @Test
+    void transferReadGrantCannotInvokeStateChangingRefreshEndpoints() throws SQLException {
+        UUID transferId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        Instant now = Instant.now();
+        repository.insert(new TransferRecord(
+                transferId, organizationId, "INTERBANK", "refresh-probe",
+                new BigDecimal("125.00"), "USD", UUID.randomUUID(), 1,
+                "PENDING", TransferStatus.PENDING_APPROVAL, "maker-subject",
+                "correlation", now, now, paymentId, "PENDING"));
+        TransferRecord transferBeforeRefresh = repository.find(transferId).orElseThrow();
+        int auditCountBeforeRefresh = transferAuditCount(transferId);
+        when(jwtDecoder.decode("refresh-reader-token"))
+                .thenReturn(jwt("refresh-reader-token", "reader", Map.of()));
+        when(identityPrincipalClient.get("refresh-reader-token")).thenReturn(principal(
+                new IdentityPrincipalClient.IdentityPrincipal.Grant(
+                        "transfer:read", "ORGANIZATION", organizationId.toString())));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth("refresh-reader-token");
+
+        ResponseEntity<String> approvalRefresh = restTemplate.exchange(
+                "/v1/transfers/" + transferId + "/approval/refresh",
+                HttpMethod.POST, new HttpEntity<>(headers), String.class);
+        ResponseEntity<String> paymentRefresh = restTemplate.exchange(
+                "/v1/transfers/" + transferId + "/payment/refresh",
+                HttpMethod.POST, new HttpEntity<>(headers), String.class);
+
+        assertThat(approvalRefresh.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(paymentRefresh.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(repository.find(transferId)).contains(transferBeforeRefresh);
+        assertThat(transferAuditCount(transferId)).isEqualTo(auditCountBeforeRefresh);
     }
 
     @Test
@@ -151,6 +276,33 @@ class TransferRepositoryIntegrationTests {
         assertThat(retailRepository.isSubmittedBy(UUID.randomUUID(), "maker")).isFalse();
     }
 
+    private ResponseEntity<String> getTransfer(UUID transferId, String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return restTemplate.exchange(
+                "/v1/transfers/" + transferId, HttpMethod.GET,
+                new HttpEntity<>(headers), String.class);
+    }
+
+    private Jwt jwt(String token, String subject, Map<String, Object> claims) {
+        Instant now = Instant.now();
+        return Jwt.withTokenValue(token)
+                .header("alg", "RS256")
+                .issuer("http://issuer.test")
+                .subject(subject)
+                .audience(List.of("transfer-service"))
+                .claims(values -> values.putAll(claims))
+                .issuedAt(now.minusSeconds(30))
+                .expiresAt(now.plusSeconds(300))
+                .build();
+    }
+
+    private IdentityPrincipalClient.IdentityPrincipal principal(
+            IdentityPrincipalClient.IdentityPrincipal.Grant... grants) {
+        return new IdentityPrincipalClient.IdentityPrincipal(
+                UUID.randomUUID(), null, List.of(grants));
+    }
+
     @Test
     void applicationRoleCannotCreateDatabaseObjectsOrReadFlywayHistory() throws SQLException {
         assertPermissionDenied("CREATE SCHEMA transfer_app_probe");
@@ -193,6 +345,19 @@ class TransferRepositoryIntegrationTests {
                 Statement statement = connection.createStatement()) {
             SQLException exception = assertThrows(SQLException.class, () -> statement.execute(sql));
             assertThat(exception.getSQLState()).isEqualTo("42501");
+        }
+    }
+
+    private int transferAuditCount(UUID transferId) throws SQLException {
+        try (Connection connection = DriverManager.getConnection(
+                        postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+                PreparedStatement statement = connection.prepareStatement(
+                        "SELECT count(*) FROM transfer_schema.transfer_audit WHERE transfer_id=?")) {
+            statement.setObject(1, transferId);
+            try (var result = statement.executeQuery()) {
+                result.next();
+                return result.getInt(1);
+            }
         }
     }
 }
