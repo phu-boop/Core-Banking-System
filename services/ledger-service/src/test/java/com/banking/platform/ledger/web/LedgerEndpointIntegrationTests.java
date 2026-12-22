@@ -8,8 +8,10 @@ import com.banking.platform.ledger.domain.JournalEntryRequest;
 import com.banking.platform.ledger.domain.JournalRequest;
 import com.banking.platform.ledger.domain.JournalResponse;
 import com.banking.platform.ledger.domain.ReversalRequest;
+import com.banking.platform.ledger.domain.BalanceResponse;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -19,13 +21,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import static org.mockito.Mockito.when;
 
 @Testcontainers
 @SpringBootTest(classes = LedgerServiceApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -39,6 +49,10 @@ class LedgerEndpointIntegrationTests {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("ledger.security.issuer-uri", () -> "http://issuer.test");
+        registry.add("ledger.security.jwk-set-uri", () -> "http://issuer.test/jwks");
+        registry.add("ledger.security.audience", () -> "ledger-service");
+        registry.add("ledger.security.allow-http", () -> true);
     }
 
     @Autowired
@@ -46,6 +60,21 @@ class LedgerEndpointIntegrationTests {
 
     @Autowired
     JdbcTemplate jdbcTemplate;
+
+    @MockitoBean
+    JwtDecoder jwtDecoder;
+
+    @org.junit.jupiter.api.BeforeEach
+    void configureServiceTokens() {
+        when(jwtDecoder.decode("transfer-writer-token"))
+                .thenReturn(jwt("transfer-service", "ledger-journal-writer"));
+        when(jwtDecoder.decode("ledger-reader-token"))
+                .thenReturn(jwt("ledger-reader", "ledger-journal-reader"));
+        when(jwtDecoder.decode("ledger-reverser-token"))
+                .thenReturn(jwt("ledger-reverser", "ledger-journal-reverser"));
+        when(jwtDecoder.decode("account-balance-reader-token"))
+                .thenReturn(jwt("account-service", "ledger-balance-reader"));
+    }
 
     @Test
     void postsReplayAndReversesJournal() {
@@ -56,22 +85,57 @@ class LedgerEndpointIntegrationTests {
                 new JournalEntryRequest(debitAccount, EntrySide.DEBIT, new BigDecimal("100.00")),
                 new JournalEntryRequest(creditAccount, EntrySide.CREDIT, new BigDecimal("100.00"))));
 
-        var posted = rest.postForEntity("/internal/ledger/journals", request, JournalResponse.class);
+        var posted = postAs("/internal/ledger/journals", request, JournalResponse.class,
+                "transfer-writer-token");
         assertThat(posted.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         UUID journalId = posted.getBody().journalId();
 
-        var replay = rest.postForEntity("/internal/ledger/journals", request, JournalResponse.class);
+        var replay = postAs("/internal/ledger/journals", request, JournalResponse.class,
+                "transfer-writer-token");
         assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(replay.getBody().journalId()).isEqualTo(journalId);
 
-        var reversed = rest.postForEntity(
+        var reversed = postAs(
                 "/internal/ledger/journals/" + journalId + "/reversals",
                 new ReversalRequest(UUID.randomUUID(), "CORRECTION", "reverse-" + UUID.randomUUID()),
-                JournalResponse.class);
+                JournalResponse.class, "ledger-reverser-token");
         assertThat(reversed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(getAs("/internal/ledger/journals/" + journalId,
+                JournalResponse.class, "ledger-reader-token").getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(getAs("/internal/ledger/operations/" + request.operationKey(),
+                JournalResponse.class, "ledger-reader-token").getStatusCode())
+                .isEqualTo(HttpStatus.OK);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM ledger_schema.journal_entry WHERE journal_id IN (?, ?)",
                 Integer.class, journalId, reversed.getBody().journalId())).isEqualTo(4);
+    }
+
+    @Test
+    void balanceReadsPostedEntriesAndReturnsZeroWhenThereAreNone() {
+        UUID accountId = UUID.randomUUID();
+        JournalRequest request = new JournalRequest(
+                UUID.randomUUID(), "balance-" + UUID.randomUUID(), "VND", List.of(
+                new JournalEntryRequest(accountId, EntrySide.CREDIT, new BigDecimal("120.25")),
+                new JournalEntryRequest(UUID.randomUUID(), EntrySide.DEBIT, new BigDecimal("120.25"))));
+        var posted = postAs("/internal/ledger/journals", request, JournalResponse.class,
+                "transfer-writer-token");
+        assertThat(posted.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        var balance = getAs(
+                "/internal/ledger/accounts/" + accountId + "/balance",
+                BalanceResponse.class, "account-balance-reader-token");
+        var emptyBalance = getAs(
+                "/internal/ledger/accounts/" + UUID.randomUUID() + "/balance",
+                BalanceResponse.class, "account-balance-reader-token");
+
+        assertThat(balance.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(balance.getBody().accountId()).isEqualTo(accountId);
+        assertThat(balance.getBody().currency()).isEqualTo("VND");
+        assertThat(balance.getBody().balance()).isEqualByComparingTo("120.25");
+        assertThat(balance.getBody().asOf()).isNotNull();
+        assertThat(emptyBalance.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(emptyBalance.getBody().balance()).isEqualByComparingTo(BigDecimal.ZERO);
     }
 
     @Test
@@ -90,7 +154,8 @@ class LedgerEndpointIntegrationTests {
                 if (!start.await(5, TimeUnit.SECONDS)) {
                     throw new IllegalStateException("Concurrent requests did not reach the start barrier");
                 }
-                return rest.postForEntity("/internal/ledger/journals", request, JournalResponse.class);
+                return postAs("/internal/ledger/journals", request, JournalResponse.class,
+                        "transfer-writer-token");
             };
             var first = executor.submit(submit);
             var second = executor.submit(submit);
@@ -127,27 +192,67 @@ class LedgerEndpointIntegrationTests {
         UUID sourceAccount = UUID.randomUUID();
         UUID destinationAccount = UUID.randomUUID();
 
-        var credit = rest.postForEntity("/internal/ledger/journals",
+        var credit = postAs("/internal/ledger/journals",
                 new JournalRequest(UUID.randomUUID(), "fund-" + UUID.randomUUID(), "VND", List.of(
                         new JournalEntryRequest(destinationAccount, EntrySide.CREDIT,
                                 new BigDecimal("100.00")),
                         new JournalEntryRequest(UUID.randomUUID(), EntrySide.DEBIT,
                                 new BigDecimal("100.00")))),
-                JournalResponse.class);
+                JournalResponse.class, "transfer-writer-token");
         assertThat(credit.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 
-        var insufficient = rest.postForEntity("/internal/ledger/journals",
+        var insufficient = postAs("/internal/ledger/journals",
                 new JournalRequest(UUID.randomUUID(), "retail-" + UUID.randomUUID(), "VND", List.of(
                         new JournalEntryRequest(sourceAccount, EntrySide.DEBIT,
                                 new BigDecimal("101.00")),
                         new JournalEntryRequest(destinationAccount, EntrySide.CREDIT,
                                 new BigDecimal("101.00"))),
                         true),
-                JournalResponse.class);
+                JournalResponse.class, "transfer-writer-token");
 
         assertThat(insufficient.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM ledger_schema.journal WHERE operation_key LIKE 'retail-%'",
                 Integer.class)).isZero();
+    }
+
+    @Test
+    void deniesUnauthenticatedAndWrongRoleCallers() {
+        UUID accountId = UUID.randomUUID();
+
+        assertThat(rest.getForEntity(
+                "/internal/ledger/accounts/" + accountId + "/balance", BalanceResponse.class)
+                .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(getAs("/internal/ledger/accounts/" + accountId + "/balance",
+                BalanceResponse.class, "transfer-writer-token").getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    private <T> ResponseEntity<T> postAs(
+            String path, Object body, Class<T> responseType, String token) {
+        return rest.exchange(path, HttpMethod.POST,
+                new HttpEntity<>(body, authorizedHeaders(token)), responseType);
+    }
+
+    private <T> ResponseEntity<T> getAs(String path, Class<T> responseType, String token) {
+        return rest.exchange(path, HttpMethod.GET,
+                new HttpEntity<>(authorizedHeaders(token)), responseType);
+    }
+
+    private HttpHeaders authorizedHeaders(String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return headers;
+    }
+
+    private Jwt jwt(String subject, String... roles) {
+        return Jwt.withTokenValue(subject + "-token")
+                .header("alg", "none")
+                .claim("sub", subject)
+                .claim("iss", "http://issuer.test")
+                .audience(List.of("ledger-service"))
+                .claim("resource_access", Map.of(
+                        "ledger-service", Map.of("roles", List.of(roles))))
+                .build();
     }
 }

@@ -63,8 +63,7 @@ public class BranchService {
             throw new InvalidPageRequestException();
         }
         List<UUID> visibleBranchIds = authorization.requireListVisibility(jwt);
-        return repository.findPage(status, page, size,
-                visibleBranchIds == null, visibleBranchIds == null ? List.of() : visibleBranchIds);
+        return repository.findPage(status, page, size, false, visibleBranchIds);
     }
 
     private String actor(Jwt jwt) {

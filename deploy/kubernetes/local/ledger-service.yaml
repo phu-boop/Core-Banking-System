@@ -16,6 +16,9 @@ spec:
         - name: ledger-service
           image: core-banking/ledger-service:ci
           imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: core-banking-runtime
           env:
             - name: SERVER_PORT
               value: "8086"

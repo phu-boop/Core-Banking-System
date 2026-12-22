@@ -21,6 +21,11 @@ spring:
             client-id: ${ACCOUNT_PARTY_CLIENT_ID:account-service-party-reader}
             client-secret: ${ACCOUNT_PARTY_CLIENT_SECRET:}
             authorization-grant-type: client_credentials
+          ledger-service:
+            provider: keycloak
+            client-id: ${ACCOUNT_LEDGER_CLIENT_ID:account-service-ledger-reader}
+            client-secret: ${ACCOUNT_LEDGER_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
         provider:
           keycloak:
             token-uri: ${KEYCLOAK_ISSUER_URI:}/protocol/openid-connect/token
@@ -36,6 +41,9 @@ account:
     allow-http: false
   party:
     base-url: ${PARTY_SERVICE_BASE_URL:}
+    allow-http: ${LOCAL_DEV_ALLOW_HTTP:false}
+  ledger:
+    base-url: ${LEDGER_BASE_URL:}
     allow-http: ${LOCAL_DEV_ALLOW_HTTP:false}
 management:
   endpoints:

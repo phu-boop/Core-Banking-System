@@ -6,11 +6,16 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.banking.platform.party.integration.IdentityGrant;
+import com.banking.platform.party.integration.IdentityPrincipal;
+import com.banking.platform.party.integration.IdentityPrincipalClient;
+import com.banking.platform.party.integration.IdentityServiceUnavailableException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
@@ -61,6 +66,8 @@ class PartyEndpointIntegrationTests {
     private ObjectMapper objectMapper;
     @MockBean
     private JwtDecoder jwtDecoder;
+    @MockBean
+    private IdentityPrincipalClient identityPrincipalClient;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -73,6 +80,8 @@ class PartyEndpointIntegrationTests {
         registry.add("party.security.issuer-uri", () -> ISSUER);
         registry.add("party.security.jwk-set-uri", () -> "https://idp.example/realms/banking/certs");
         registry.add("party.security.audience", () -> AUDIENCE);
+        registry.add("party.identity.base-url", () -> "http://localhost:8080");
+        registry.add("party.identity.allow-http", () -> true);
     }
 
     @BeforeAll
@@ -165,7 +174,14 @@ class PartyEndpointIntegrationTests {
         assertThat(conflict.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
         UUID partyId = UUID.fromString(objectMapper.readTree(first.getBody()).get("partyId").asText());
-        HttpHeaders patchHeaders = bearerHeaders("staff-token", null);
+        String updateToken = "party-update-" + partyId;
+        when(jwtDecoder.decode(updateToken)).thenReturn(jwtWithPartyGrant(
+                updateToken, "staff-subject", List.of("update"),
+                "party:update", partyId));
+        when(identityPrincipalClient.currentPrincipal(updateToken)).thenReturn(
+                identityPrincipal(partyId,
+                        new IdentityGrant("party:update", "SELF", partyId.toString())));
+        HttpHeaders patchHeaders = bearerHeaders(updateToken, null);
         patchHeaders.setContentType(MediaType.APPLICATION_JSON);
         String patch = """
                 {"displayName":"Organization A Updated","managingBranchId":null,"version":0}
@@ -179,6 +195,128 @@ class PartyEndpointIntegrationTests {
                 "/v1/customers/" + partyId, HttpMethod.PATCH,
                 new HttpEntity<>(patch, patchHeaders), String.class);
         assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void customerReadRequiresMatchingPartyScope() {
+        UUID partyId = UUID.randomUUID();
+        UUID otherPartyId = UUID.randomUUID();
+        insertParty(partyId, "Scoped Customer");
+        String scopedToken = "party-read-" + partyId;
+        String wrongScopeToken = "party-read-wrong-" + partyId;
+        String unsupportedScopeToken = "party-read-party-scope-" + partyId;
+        when(jwtDecoder.decode(scopedToken)).thenReturn(jwtWithPartyGrant(
+                scopedToken, "customer-subject", List.of("read"),
+                "party:read", partyId));
+        when(identityPrincipalClient.currentPrincipal(scopedToken)).thenReturn(
+                identityPrincipal(partyId,
+                        new IdentityGrant("party:read", "SELF", partyId.toString())));
+        when(jwtDecoder.decode(wrongScopeToken)).thenReturn(jwtWithPartyGrant(
+                wrongScopeToken, "other-subject", List.of("read"),
+                "party:read", otherPartyId));
+        when(identityPrincipalClient.currentPrincipal("staff-token"))
+                .thenReturn(identityPrincipal(partyId));
+        when(identityPrincipalClient.currentPrincipal(wrongScopeToken)).thenReturn(
+                identityPrincipal(otherPartyId,
+                        new IdentityGrant("party:read", "SELF", otherPartyId.toString())));
+        when(jwtDecoder.decode(unsupportedScopeToken)).thenReturn(jwtWithPartyGrant(
+                unsupportedScopeToken, "customer-subject", List.of("read"),
+                "party:read", partyId));
+        when(identityPrincipalClient.currentPrincipal(unsupportedScopeToken)).thenReturn(
+                identityPrincipal(partyId,
+                        new IdentityGrant("party:read", "PARTY", partyId.toString())));
+
+        ResponseEntity<String> allowed = restTemplate.exchange(
+                "/v1/customers/" + partyId, HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(scopedToken)), String.class);
+        ResponseEntity<String> missingScope = restTemplate.exchange(
+                "/v1/customers/" + partyId, HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders("staff-token")), String.class);
+        ResponseEntity<String> wrongScope = restTemplate.exchange(
+                "/v1/customers/" + partyId, HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(wrongScopeToken)), String.class);
+        ResponseEntity<String> unsupportedScope = restTemplate.exchange(
+                "/v1/customers/" + partyId, HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(unsupportedScopeToken)), String.class);
+
+        assertThat(allowed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(allowed.getBody()).contains("Scoped Customer");
+        assertThat(missingScope.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(missingScope.getBody()).isNull();
+        assertThat(wrongScope.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(wrongScope.getBody()).isNull();
+        assertThat(unsupportedScope.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(unsupportedScope.getBody()).isNull();
+    }
+
+    @Test
+    void customerUpdateRejectsAGrantForAnotherParty() {
+        UUID partyId = UUID.randomUUID();
+        UUID otherPartyId = UUID.randomUUID();
+        insertParty(partyId, "Original Name");
+        String token = "party-update-wrong-" + partyId;
+        when(jwtDecoder.decode(token)).thenReturn(jwtWithPartyGrant(
+                token, "other-subject", List.of("update"),
+                "party:update", otherPartyId));
+        when(identityPrincipalClient.currentPrincipal(token)).thenReturn(
+                identityPrincipal(otherPartyId,
+                        new IdentityGrant("party:update", "SELF", otherPartyId.toString())));
+        HttpHeaders headers = bearerHeaders(token, null);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        String body = """
+                {"displayName":"Unauthorized Change","managingBranchId":null,"version":0}
+                """;
+
+        ResponseEntity<String> denied = restTemplate.exchange(
+                "/v1/customers/" + partyId, HttpMethod.PATCH,
+                new HttpEntity<>(body, headers), String.class);
+
+        assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT display_name FROM party_schema.party WHERE party_id = ?",
+                String.class, partyId)).isEqualTo("Original Name");
+    }
+
+    @Test
+    void revokedIdentityGrantIsNotRestoredByAStaleJwtPartyGrant() {
+        UUID partyId = UUID.randomUUID();
+        insertParty(partyId, "Original Name");
+        String token = "party-update-stale-" + partyId;
+        when(jwtDecoder.decode(token)).thenReturn(jwtWithPartyGrant(
+                token, "customer-subject", List.of("update"),
+                "party:update", partyId));
+        when(identityPrincipalClient.currentPrincipal(token)).thenReturn(identityPrincipal(partyId));
+        HttpHeaders headers = bearerHeaders(token, null);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        String body = """
+                {"displayName":"Unauthorized Change","managingBranchId":null,"version":0}
+                """;
+
+        ResponseEntity<String> denied = restTemplate.exchange(
+                "/v1/customers/" + partyId, HttpMethod.PATCH,
+                new HttpEntity<>(body, headers), String.class);
+
+        assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT display_name FROM party_schema.party WHERE party_id = ?",
+                String.class, partyId)).isEqualTo("Original Name");
+    }
+
+    @Test
+    void identityAuthorizationOutageFailsClosed() {
+        UUID partyId = UUID.randomUUID();
+        String token = "identity-unavailable";
+        when(jwtDecoder.decode(token)).thenReturn(jwtWithPartyGrant(
+                token, "customer-subject", List.of("read"),
+                "party:read", partyId));
+        when(identityPrincipalClient.currentPrincipal(token))
+                .thenThrow(new IdentityServiceUnavailableException());
+
+        ResponseEntity<String> unavailable = restTemplate.exchange(
+                "/v1/customers/" + partyId, HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(token)), String.class);
+
+        assertThat(unavailable.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     @Test
@@ -291,6 +429,37 @@ class PartyEndpointIntegrationTests {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         return headers;
+    }
+
+    private void insertParty(UUID partyId, String displayName) {
+        jdbcTemplate.update("""
+                INSERT INTO party_schema.party
+                    (party_id, party_type, status, display_name, managing_branch_id, version)
+                VALUES (?, 'INDIVIDUAL', 'ACTIVE', ?, NULL, 0)
+                """, partyId, displayName);
+    }
+
+    private IdentityPrincipal identityPrincipal(UUID partyId, IdentityGrant... grants) {
+        return new IdentityPrincipal(UUID.randomUUID(), partyId, List.of(grants));
+    }
+
+    private static Jwt jwtWithPartyGrant(
+            String token, String subject, List<String> permissions,
+            String grantPermission, UUID partyId) {
+        Instant now = Instant.now();
+        return Jwt.withTokenValue(token)
+                .header("alg", "RS256")
+                .issuer(ISSUER)
+                .subject(subject)
+                .audience(List.of(AUDIENCE))
+                .claim("party_permissions", permissions)
+                .claim("party_grants", List.of(Map.of(
+                        "permission", grantPermission,
+                        "scopeType", "PARTY",
+                        "scopeId", partyId.toString())))
+                .issuedAt(now.minusSeconds(30))
+                .expiresAt(now.plusSeconds(300))
+                .build();
     }
 
     private static Jwt jwtWithRole(String token, String subject, String role) {

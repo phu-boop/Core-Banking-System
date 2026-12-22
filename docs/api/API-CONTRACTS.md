@@ -47,9 +47,9 @@ Keycloak owns login and token issuance. Use Authorization Code + PKCE for intera
 | Method / endpoint | Request → response | Validation | Authorization | Error cases | Idempotency |
 |---|---|---|---|---|---|
 | `POST /v1/customers` | `partyType`, approved type-specific profile → `partyId`, status | Required fields depend on approved customer rules; duplicate candidates use soft matching and human review; no default National ID/phone/email uniqueness | Customer-creation permission for channel/actor; staff scope where relevant | invalid profile, duplicate candidate requiring review, forbidden scope, unavailable verification | If enabled, actor + operation + customer business scope; 24-hour default; exact scope and key storage are per-operation decisions |
-| `GET /v1/customers/{partyId}` | none → customer profile and status | Valid ID | Customer data permission plus organization/branch scope as applicable | not found/not visible, forbidden | Not applicable |
+| `GET /v1/customers/{partyId}` | none → customer profile and status | Valid ID | Current Identity principal must map to `partyId` and have `party:read SELF` for that ID | not found/not visible, forbidden, Identity unavailable | Not applicable |
 | `GET /internal/v1/parties/{partyId}/reference` | none → `partyId`, `partyType`, `status` | Valid Party ID | Service audience `party-service` plus client role `party-reference-reader`; no broad customer profile permission | not found, forbidden, unavailable Party owner | Not applicable |
-| `PATCH /v1/customers/{partyId}` | allowed profile fields + version → updated profile/version | Only mutable fields; concurrency/version check; one primary managing branch at a time, reassignment is audited | Same resource-scoped permission as read plus update grant | invalid field, stale version, forbidden, not found | Optimistic version prevents lost update; if command idempotency is used, apply the ADR-012 scope/retention rule |
+| `PATCH /v1/customers/{partyId}` | allowed profile fields + version → updated profile/version | Only mutable fields; concurrency/version check; one primary managing branch at a time, reassignment is audited | Current Identity principal must map to `partyId` and have `party:update SELF` for that ID | invalid field, stale version, forbidden, not found, Identity unavailable | Optimistic version prevents lost update; if command idempotency is used, apply the ADR-012 scope/retention rule |
 
 ## Corporate
 
@@ -62,6 +62,8 @@ Keycloak owns login and token issuance. Use Authorization Code + PKCE for intera
 | `GET /v1/organizations/{organizationId}` | none → organization profile and status | Valid ID | Organization-level authorization | not found/not visible, forbidden | Not applicable |
 
 The Corporate Organization first slice implements `partyId` and `ACTIVE` status. Corporate also implements policy, Membership, Mandate, approval request/decision and history persistence. Corporate validates the logical Party reference by calling Party's owner API with a Keycloak Client Credentials token. The service client must be configured for the Party API audience and `party:read`; exact Keycloak client/claim mapping remains OPEN.
+
+Party profile read/update tokens must also be accepted by Identity's `/v1/identity/me` endpoint. Party evaluates current Identity grants on each request; JWT Party grant claims alone do not authorize either operation. The implemented policy is self-only (`SELF` mapped to the Identity principal's Party ID); staff cross-Party access is not enabled.
 
 ## Branch
 
@@ -102,14 +104,16 @@ The customer frontend uses same-origin Next.js proxy routes for retail internal 
 
 | Method / endpoint | Request → response | Validation | Authorization | Error cases | Idempotency |
 |---|---|---|---|---|---|
-| `POST /internal/ledger/journals` | `transactionId`, `currency`, `entries[{accountId, side, amount}]` → `journalId`, `POSTED`, `postedAt` | Positive amounts; supported VND; at least required entries; total Debit = total Credit; references validated; balanced posting | Service identity allowed to post this operation; Ledger enforces posting policy | unbalanced journal, invalid entry, account/reference failure, duplicate request, concurrency conflict | Required; unique operation key, replay returns same result |
+| `POST /internal/ledger/journals` | `transactionId`, `currency`, `entries[{accountId, side, amount}]` → `journalId`, `POSTED`, `postedAt` | Positive amounts; supported VND; at least required entries; total Debit = total Credit; references validated; balanced posting | `ledger-journal-writer` service role; Ledger enforces posting policy | unbalanced journal, invalid entry, account/reference failure, duplicate request, concurrency conflict | Required; unique operation key, replay returns same result |
 | `POST /internal/ledger/journals` with `enforceSufficientFunds=true` | Retail journal request → posted journal or insufficient-funds 422 | Atomic debit balance check under account lock; no overdraft in the MVP | Internal Ledger posting operation | insufficient funds returns 422 and rolls back journal header/entries/audit | Required operation key replay |
-| `GET /internal/ledger/operations/{operationKey}` | operation key → journal ID/status | Exact operation-key lookup | Internal reconcile caller | 404 for no journal | Not applicable |
-| `POST /internal/ledger/journals/{journalId}/reversals` | `reasonCode`, `transactionId` → reversal journal reference/status | Original journal posted and not already reversed per policy; balanced reverse entries | Authorized service role; reason/actor audited | not found, already reversed, invalid state, forbidden | Required; one effective reversal per authorized reversal command |
-| `GET /internal/ledger/journals/{journalId}` | none → journal header and entries | Valid ID | Ledger service-to-service identity; data scope enforced | not found, forbidden | Not applicable |
-| `GET /internal/ledger/accounts/{accountId}/balance` | optional `asOf` → `accountId`, `currency`, `balance`, `asOf` | Valid account reference; VND only; consistency/as-of semantics must be defined | Authorized internal caller or explicitly authorized channel path; Ledger checks account scope | account unknown, forbidden, projection lag/unavailable | Not applicable; read only |
+| `GET /internal/ledger/operations/{operationKey}` | operation key → journal ID/status | Exact operation-key lookup | `ledger-journal-reader` service role | 404 for no journal | Not applicable |
+| `POST /internal/ledger/journals/{journalId}/reversals` | `reasonCode`, `transactionId` → reversal journal reference/status | Original journal posted and not already reversed per policy; balanced reverse entries | `ledger-journal-reverser` service role; reason/actor audited | not found, already reversed, invalid state, forbidden | Required; one effective reversal per authorized reversal command |
+| `GET /internal/ledger/journals/{journalId}` | none → journal header and entries | Valid ID | `ledger-journal-reader` service role | not found, forbidden | Not applicable |
+| `GET /internal/ledger/accounts/{accountId}/balance` | optional `asOf` → `accountId`, `currency`, `balance`, `asOf` | Valid account reference; VND only; consistency/as-of semantics must be defined | `ledger-balance-reader` service role; Account enforces customer/account scope before forwarding the result | account unknown, forbidden, projection lag/unavailable | Not applicable; read only |
 
 Posting must be atomic inside Ledger. Posted entries are immutable; no update/delete API is proposed.
+
+All Ledger endpoints require a signed bearer token with the configured Keycloak issuer and `ledger-service` audience. Client roles are enforced per operation: `ledger-journal-writer` for journal posting, `ledger-journal-reverser` for reversal, `ledger-journal-reader` for journal and operation lookup, and `ledger-balance-reader` for balance reads. Account obtains a Client Credentials token for balance reads; Transfer obtains one for journal posting and reconciliation lookup. The `/internal` path and private service networking are not authorization controls.
 
 ## Payment
 
@@ -184,11 +188,14 @@ The Transfer first slice exposes:
 |---|---|
 | `POST /v1/transfers` | Create a transfer and synchronously submit it to Corporate Approval |
 | `GET /v1/transfers/{transferId}` | Read the Transfer-owned approval state |
-| `POST /v1/transfers/{transferId}/approval/refresh` | Refresh the stored state from the authoritative Corporate result |
+| `POST /v1/transfers/{transferId}/approval/refresh` | Refresh stored state from Corporate; requires `transfer:approval:refresh ORGANIZATION` |
+| `POST /v1/transfers/{transferId}/payment/refresh` | Refresh stored payment state; requires `payment:reconcile ORGANIZATION` |
 | `POST /v1/transfers/{transferId}/execute` | Reach the future execution adapter only when approval is `APPROVED` |
 | `POST /v1/transfers/{transferId}/cancel` | Explicitly reject cancellation in this slice |
 
 `POST /v1/transfers` requires organization-scoped authorization and an `Idempotency-Key`. The key is replayed only for the same actor, organization and operation payload. Corporate is called through `/v1/organizations/{organizationId}/approval-requests`; caller-supplied approval status is never trusted. Pending/rejected transfers cannot execute, and rejected approval is terminal.
+
+Read access alone does not authorize either refresh route. Both refresh permissions are restricted until a separately controlled workflow is implemented; the generic Identity grant resolver does not issue them.
 
 Ledger posting, Payment submission, provider callbacks, settlement and reversal are not implemented.
 

@@ -1,26 +1,39 @@
 package com.banking.platform.transfer.integration;
 
 import java.math.BigDecimal;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
+import com.banking.platform.transfer.config.TransferLedgerClientProperties;
 
 @Component
 public class HttpLedgerExecutionClient implements LedgerExecutionClient {
     private final RestTemplate restTemplate;
     private final String ledgerBaseUrl;
+    private final OAuth2AuthorizedClientManager authorizedClientManager;
 
     public HttpLedgerExecutionClient(
             RestTemplate restTemplate,
-            @Value("${transfer.ledger.base-url:http://localhost:8086}") String ledgerBaseUrl) {
+            TransferLedgerClientProperties properties,
+            @Qualifier("ledgerAuthorizedClientManager")
+                    OAuth2AuthorizedClientManager authorizedClientManager) {
         this.restTemplate = restTemplate;
-        this.ledgerBaseUrl = ledgerBaseUrl;
+        this.ledgerBaseUrl = properties.baseUrl();
+        this.authorizedClientManager = authorizedClientManager;
     }
 
     @Override
@@ -37,11 +50,19 @@ public class HttpLedgerExecutionClient implements LedgerExecutionClient {
                         Map.of("accountId", destinationAccountId, "side", "CREDIT", "amount", amount)));
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(accessToken());
         headers.set("X-Correlation-Id", correlationId);
-        LedgerJournalResponse response = restTemplate.postForObject(
-                ledgerBaseUrl + "/internal/ledger/journals",
-                new HttpEntity<>(request, headers),
-                LedgerJournalResponse.class);
+        LedgerJournalResponse response;
+        try {
+            response = restTemplate.postForObject(
+                    ledgerBaseUrl + "/internal/ledger/journals",
+                    new HttpEntity<>(request, headers),
+                    LedgerJournalResponse.class);
+        } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden exception) {
+            throw new ResourceAccessException(
+                    "Ledger service rejected the configured service identity",
+                    new IOException(exception));
+        }
         if (response == null || response.journalId() == null) {
             throw new IllegalStateException("Ledger returned no journal");
         }
@@ -50,9 +71,35 @@ public class HttpLedgerExecutionClient implements LedgerExecutionClient {
 
     @Override
     public LedgerOperationResponse getByOperationKey(String operationKey) {
-        return restTemplate.getForObject(
-                ledgerBaseUrl + "/internal/ledger/operations/" + operationKey,
-                LedgerOperationResponse.class);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(accessToken());
+        try {
+            return restTemplate.exchange(
+                    ledgerBaseUrl + "/internal/ledger/operations/" + operationKey,
+                    HttpMethod.GET, new HttpEntity<>(headers), LedgerOperationResponse.class)
+                    .getBody();
+        } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden exception) {
+            throw new ResourceAccessException(
+                    "Ledger service rejected the configured service identity",
+                    new IOException(exception));
+        }
+    }
+
+    private String accessToken() {
+        try {
+            OAuth2AuthorizedClient authorizedClient = authorizedClientManager.authorize(
+                    OAuth2AuthorizeRequest.withClientRegistrationId("ledger-service")
+                            .principal("transfer-service")
+                            .build());
+            if (authorizedClient == null || authorizedClient.getAccessToken() == null) {
+                throw new ResourceAccessException(
+                        "Could not obtain a Ledger service access token");
+            }
+            return authorizedClient.getAccessToken().getTokenValue();
+        } catch (OAuth2AuthorizationException exception) {
+            throw new ResourceAccessException(
+                    "Could not obtain a Ledger service access token", new IOException(exception));
+        }
     }
 
     public record LedgerJournalResponse(UUID journalId, String status) {}
