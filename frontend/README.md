@@ -27,7 +27,7 @@ The form only offers ACTIVE VND accounts returned by the authenticated customer'
 
 Open <http://localhost:3000> and sign in through Keycloak. OAuth tokens remain in Auth.js's encrypted, HTTP-only server session; the access token is used only for server-to-server Identity, Account and Transfer API requests, while the ID token is used as the Keycloak logout hint. The logout action clears the local Auth.js session and ends the Keycloak SSO session before returning to `/login`. `AUTH_KEYCLOAK_ISSUER`, `IDENTITY_API_BASE_URL`, `ACCOUNT_API_BASE_URL`, and `TRANSFER_API_BASE_URL` must use HTTPS in production; HTTP is accepted only for local loopback development.
 
-The overview's account summary, transaction and approval widgets remain placeholders; the detailed account list and retail internal transfer form are available from “Tài khoản” and “Giao dịch”. Corporate and interbank transfers, transaction history, customer onboarding and approvals remain unavailable.
+The overview links only to verified legacy routes: account list, retail internal transfer, and notifications. It does not fabricate account summaries or transaction history. Corporate and interbank transfers, transaction history, customer onboarding and approvals remain unavailable.
 
 ## Validate
 

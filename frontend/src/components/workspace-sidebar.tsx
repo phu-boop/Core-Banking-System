@@ -31,23 +31,15 @@ export function WorkspaceSidebar({ activeHref }: { activeHref: string }) {
         <ul className="nav-list">
           {navigation.map((item) => (
             <li key={item.label}>
-              {item.href ? (
-                <Link
-                  className={item.href === activeHref ? "nav-item nav-item-active" : "nav-item"}
-                  href={item.href}
-                  aria-current={item.href === activeHref ? "page" : undefined}
-                >
-                  <Icon name={item.icon} />
-                  <span>{item.label}</span>
-                  {item.href === "/notifications" ? <NotificationUnreadBadge /> : null}
-                </Link>
-              ) : (
-                <span className="nav-item nav-item-disabled" aria-disabled="true">
-                  <Icon name={item.icon} />
-                  <span>{item.label}</span>
-                  <span className="nav-coming-soon">Sắp có</span>
-                </span>
-              )}
+              <Link
+                className={item.href === activeHref ? "nav-item nav-item-active" : "nav-item"}
+                href={item.href as string}
+                aria-current={item.href === activeHref ? "page" : undefined}
+              >
+                <Icon name={item.icon} />
+                <span>{item.label}</span>
+                {item.href === "/notifications" ? <NotificationUnreadBadge /> : null}
+              </Link>
             </li>
           ))}
         </ul>
