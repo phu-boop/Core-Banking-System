@@ -1,0 +1,9 @@
+.theme-teller { --bank-navy: #183b35; --bank-navy-soft: #24564b; --bank-teal: #b06b22; --bank-teal-light: #fbeddc; }
+.branch-context { display: flex; align-items: flex-start; gap: 14px; padding: 18px; border: 1px solid var(--bank-line); border-radius: 12px; background: white; }
+.branch-context strong { color: var(--bank-navy); }
+.branch-context p { margin: 6px 0 0; color: var(--bank-muted); font-size: 13px; line-height: 1.5; }
+.workflow-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.workflow-card { display: grid; gap: 12px; align-content: start; padding: 18px; border: 1px solid var(--bank-line); border-radius: 12px; background: white; text-decoration: none; }
+.workflow-card strong { color: var(--bank-navy); }
+.workflow-card span { color: var(--bank-muted); font-size: 13px; line-height: 1.5; }
+@media (max-width: 640px) { .workflow-list { grid-template-columns: 1fr; } }

@@ -1,0 +1,43 @@
+import { ChannelShell, type ChannelNavigationItem } from "@corebank/ui/channel-shell";
+import { signOutAction } from "@/app/actions";
+import { UnreadNotificationBadge } from "./unread-notification-badge";
+
+const navigation: ChannelNavigationItem[] = [
+  { href: "/", label: "Tổng quan", description: "Tài chính cá nhân" },
+  { href: "/accounts", label: "Tài khoản", description: "Số dư đã ghi sổ" },
+  { href: "/transfers/internal", label: "Chuyển tiền", description: "Chuyển khoản nội bộ" },
+  {
+    href: "/notifications",
+    label: "Thông báo",
+    description: "Hộp thư của bạn",
+    badge: <UnreadNotificationBadge />,
+  },
+  { href: "/transactions", label: "Lịch sử", description: "Chưa có API lịch sử" },
+];
+
+export function InternetBankingShell({
+  activeHref,
+  userName,
+  children,
+}: {
+  activeHref: string;
+  userName: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <ChannelShell
+      appName="INTERNET BANKING"
+      appDescription="Dịch vụ ngân hàng số cá nhân"
+      navigation={navigation}
+      activeHref={activeHref}
+      userName={userName}
+      logout={
+        <form action={signOutAction}>
+          <button className="bank-button secondary" type="submit">Đăng xuất</button>
+        </form>
+      }
+    >
+      {children}
+    </ChannelShell>
+  );
+}
