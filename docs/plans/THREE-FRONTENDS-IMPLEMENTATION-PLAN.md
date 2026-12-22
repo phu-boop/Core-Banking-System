@@ -1,186 +1,180 @@
-# Three Frontends Implementation Plan
+# Three Frontends: End-to-End Implementation Plan
 
-**Status:** Implementation and local validation completed; production identity provisioning and authenticated integration remain NOT VERIFIED. See [implementation report](../reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md).
-**Scope:** Independent Internet Banking, Admin Portal, and Teller Portal applications in the existing frontend workspace. Backend behavior and API contracts remain unchanged.
+**Updated:** 2026-12-22
+**Scope:** Internet Banking, Admin Portal, and Teller Portal sidebar journeys
+**Status:** Planning baseline; re-validate all backend/API classifications before implementation.
 
-## 1. Current architecture
+## 1. Goal and operating rules
 
-- `frontend/` is one Next.js 16 App Router application with Auth.js v5, a Keycloak OIDC provider, server-side API handlers, and customer/operations UI mixed in the same navigation.
-- `frontend/src/auth.ts` stores Keycloak access and ID tokens in the Auth.js encrypted JWT cookie; server handlers retrieve the access token using `getToken`. Browser calls use same-origin `/api/...` handlers. The existing session is JWT-based with a one-hour Auth.js max age; an upstream `401` is presented as a re-login action. There is no token-refresh implementation.
-- Existing routes include `/`, `/accounts`, `/transfers/internal`, `/notifications`, `/admin/users`, and `/login`. Retail Account balance, internal Transfer, and Notification BFF routes are already present.
-- The legacy application remains at `frontend/src/` until the replacement applications are independently verified. Nothing is deleted or redirected as part of this plan.
-- There is no frontend monorepo workspace or shared UI package yet. The `frontend/package.json` owns the installed Next.js/React/Auth.js toolchain and Node test scripts.
-- Security issue found during inspection: `frontend/src/app/page.tsx` logs the whole Auth.js JWT object. That object may include the access and ID tokens; the log is unnecessary and must be removed before reusing this route pattern.
+Complete the three independent frontend applications from shared foundations through every current sidebar destination. This is a master roadmap; each task has a standalone plan under [`three-frontends/tasks/`](./three-frontends/tasks/).
 
-## 2. Target architecture
+The current applications and route implementations are the starting point, not proof that a capability is production-ready. Each task must verify current backend contracts, authorization, error semantics, and tests before connecting or enabling a workflow.
 
-```text
-frontend/
-  src/                         # legacy application; retained during migration
-  apps/
-    internet-banking/           # independent Next.js app, retail customer session/BFF
-    admin-portal/               # independent Next.js app, staff session and blocked-capability UX
-    teller-portal/              # independent Next.js app, teller session and blocked-workflow UX
-  packages/
-    ui/                         # channel shell, accessible primitives, shared design tokens
-    api-contracts/              # validated public response/command types; no auth decisions
-    auth-utils/                 # URL validation and exact Keycloak logout redirect helpers
-```
+Non-negotiable rules:
 
-Applications have independent App Router trees, layouts, navigation, Auth.js configurations, environment variables, build/test scripts, and deployment units. Shared packages are presentation/type utilities only. They do not authorize actions or replace owner-service checks. There is no new gateway. Internet Banking is a same-origin BFF; its browser never receives an upstream access token or internal service URL.
+- Backend services remain authoritative for authentication, permissions, ownership, branch/resource scope, and financial state.
+- Reuse existing APIs and same-origin server-side BFF patterns. Do not invent endpoints or expose private provisioning APIs to browsers.
+- Keep unsupported capabilities explicitly `BLOCKED`; document the missing backend contract and do not add fake operations, financial data, or transaction history.
+- Do not equate Ledger posted balance with available balance.
+- Treat timeouts and unknown outcomes as pending/unknown unless an authoritative backend result establishes the final state.
+- Do not remove legacy routes or behavior until replacement and regression evidence are complete.
+- Keep access/refresh tokens out of browser JavaScript and browser storage.
 
-## 3. App boundaries and route map
+## 2. Current baseline
+
+The repo currently contains three Next.js apps under `frontend/apps/`, shared UI/API/auth packages under `frontend/packages/`, and a retained legacy frontend under `frontend/src/`.
+
+T001 has completed a static source review of the current route inventory, BFF contracts, endpoint scopes, and backend blockers. See the [source-verified baseline](./three-frontends/BASELINE-VERIFICATION.md) for controller/security/test evidence. Live Keycloak provisioning, production role mappings, deployed API reachability, and authenticated end-to-end behavior remain unverified.
 
 ### Internet Banking
 
-| Route | Responsibility | Capability |
+| Route | Capability | Source-verified status |
 |---|---|---|
-| `/login` | Start existing Keycloak Authorization Code + PKCE flow | Implemented |
-| `/unauthorized`, `/forbidden` | Explicit session-expired and denied-access guidance | Implemented |
-| `/` | Customer welcome, account count/posted-balance summary, unread-notification summary, links to supported journeys | Implement from Account and Notification APIs; no fake activity feed |
-| `/accounts` | Customer-scoped accounts, status, posted Ledger balance, retry/error/empty states | Implemented from existing APIs |
-| `/transfers/internal` | VND internal transfer form, review, submit with one idempotency key per unchanged payload, backend status and reconciliation | Implement from existing APIs |
-| `/transfers/[transferId]` | Owner-only status lookup for a known retail transfer | Implement from existing API |
-| `/notifications` | Inbox, unread count, mark-read action | Implement from existing API |
-| `/notifications/[notificationId]` | Detail view for a notification returned by the inbox | Implement using inbox item data; no invented detail endpoint |
-| `/transactions` | Transaction history | Explicitly unavailable until an authorized history API exists |
-| `/corporate` | Corporate Banking | Not exposed as an actionable customer workflow until organization discovery/membership and a complete approved transfer journey are available |
-| `/api/*` | Same-origin, no-store BFF routes for supported backend APIs | Server-only bearer forwarding; same-origin check on mutations |
+| `/` | Customer dashboard | Existing customer account/notification summary; no recent history contract |
+| `/accounts` | Customer account list and posted balance | Existing self-scoped Account integration; no available-balance contract |
+| `/transfers/internal` | Retail internal transfer | Existing BFF and service contract; idempotency and ambiguous PROCESSING state are enforced |
+| `/corporate` | Organization, corporate transfer, approval | Partial domain APIs; no current-user organization discovery; remain BLOCKED |
+| `/notifications` | Notification inbox and unread summary | Existing user-scoped list/read APIs; no standalone customer detail GET |
+| `/transactions` | Customer transaction history | No verified customer history list; remain BLOCKED |
 
 ### Admin Portal
 
-| Route | Responsibility | State |
+| Route | Capability | Source-verified status |
 |---|---|---|
-| `/` | Admin shell and capability status | Implement shell |
-| `/users` | User directory/provisioning | Blocked: Identity directory is read-only, requires a `core-banking-web:user-directory-reader` client role and explicit Party allowlist; no Admin client permission model is implemented. Provisioning is private and must not be exposed to a browser. |
-| `/roles` | Role/permission catalog and assignments | Blocked: no public administration API; assignments are controlled through private operator processes. |
-| `/branches` | Branch operations | Blocked for mutations: Branch create requires a `branch-service:branch-catalog-admin` client role; no Admin-facing provisioning/audit workflow exists. Read visibility is grant-scoped and does not imply administration. |
-| `/accounts` | Account operations | Blocked: customer account list is `SELF` scoped; account block/manage requires exact `account:manage ACCOUNT` grants and controlled operational procedures. |
-| `/operations` | Monitoring | Blocked: no operator dashboard/health aggregation contract. |
-| `/audit` | Audit search | Blocked for portal implementation: Audit has a search endpoint, but authorization still consumes legacy `audit_permissions`/`audit_grants`, with no verified Admin client/scope/audit UX policy. |
+| `/` | Admin overview | Shell exists; no aggregate admin dashboard API |
+| `/users` | User directory and provisioning | Directory API is bound to `core-banking-web` role plus Party scope; provisioning is private |
+| `/roles` | Roles and permissions | No public Admin role API; private operator/approver flow only |
+| `/branches` | Branch directory and lifecycle | Scoped read/create APIs exist; Admin mapping unverified; no update/delete controller |
+| `/accounts` | Staff account lookup and operations | Account APIs are customer-self or exact ACCOUNT-grant scoped; no Admin workflow |
+| `/operations` | Operational monitoring | Reports API exists but no health/incident aggregation contract |
+| `/audit` | Audit search/detail | Search API exists with `audit:read`; Admin mapping/redaction/pagination require verification |
 
 ### Teller Portal
 
-| Route | Responsibility | State |
+| Route | Capability | Source-verified status |
 |---|---|---|
-| `/` | Teller shell and branch/workflow capability status | Implement shell |
-| `/customers` | Customer lookup | Blocked: Party GET is self-only (`party:read SELF`); no staff/customer-search permission or scope contract. |
-| `/accounts` | Branch-scoped account lookup | Blocked: account query is customer `SELF` scoped; no teller account-search API. |
-| `/cash/deposit` | Cash deposit | Blocked: no teller command endpoint, employee identity/branch assignment contract, cash ledger contract, receipt, or teller audit flow. |
-| `/cash/withdrawal` | Cash withdrawal | Blocked for the same missing controls; no financial form will be built. |
-| `/receipts` | Teller receipt | Blocked: no receipt API or format contract. |
-| `/history` | Teller operational history | Blocked: no teller transaction/history API. |
+| `/` | Teller overview and branch context | Identity principal exposes user/Party/grants; employee-to-branch assignment not verified |
+| `/customers` | Branch-scoped customer lookup | Party lookup by known ID exists; no staff-scoped search/list |
+| `/accounts` | Teller account lookup | Account APIs are customer-self/resource scoped; Teller scope absent |
+| `/cash/deposit` | Cash deposit | No cash-drawer deposit API; retail account transfer is not cash |
+| `/cash/withdrawal` | Cash withdrawal | No cash-drawer withdrawal/funds contract |
+| `/receipts` | Receipt retrieval/reprint | No receipt controller/API verified |
+| `/history` | Teller transaction history | No Teller history API; do not use Ledger internal endpoints |
 
-## 4. Backend capability inventory
+## 3. Target architecture and boundaries
 
-Status definitions: **IMPLEMENTED IN BACKEND** means a real owner-service endpoint and relevant authorization exist; **PARTIALLY IMPLEMENTED** means only a subset exists; **NOT IMPLEMENTED** means no supporting API/workflow was found; **NEEDS VERIFICATION** means source does not establish deployed permission/configuration or runtime behavior.
+- **Internet Banking:** customer OIDC session, customer-owned account access, retail transfer, notification inbox, and only verified customer-authorized APIs.
+- **Admin Portal:** independent staff OIDC client/session and admin-specific navigation. Administrative writes require server/backend authorization, scope, audit, and maker-checker where policy requires it.
+- **Teller Portal:** independent staff OIDC client/session with backend-verified employee and branch context. Financial actions must go through an authorized teller business API, never direct browser-to-Ledger posting.
+- **Shared packages:** visual primitives, design tokens, non-sensitive form/formatting helpers, runtime API contracts, and configuration. Do not share authorization decisions as a security boundary.
+- **BFF/API boundary:** same-origin Next.js handlers where needed; server-side tokens only; bounded timeouts, response validation, no-store for sensitive data, explicit errors, and no broad success-shaped fallback.
+- **Deployment:** independently deployable apps with channel-specific OIDC callback/logout URLs, secrets, origins, and runtime configuration. No new API Gateway solely for frontend convenience.
 
-| Feature | Classification | Evidence and frontend treatment |
-|---|---|---|
-| Customer account list | IMPLEMENTED IN BACKEND | Account `GET /v1/accounts`; Identity-backed `account:read SELF`, account owner is checked. |
-| Account detail/status | IMPLEMENTED IN BACKEND | Account `GET /v1/accounts/{accountId}`; owner service checks current access. Show only where returned by real API. |
-| Posted balance | IMPLEMENTED IN BACKEND | Account `GET /v1/accounts/{accountId}/balance`, authorized before Ledger call; render exactly as posted Ledger balance, never available balance. |
-| Available balance/holds | NOT IMPLEMENTED | No available-balance contract. Never derive it from Ledger posted balance. |
-| Retail internal transfer | IMPLEMENTED IN BACKEND | Transfer `POST /v1/transfers/internal`; requires Identity transfer submit, account scopes, processing branch scope, VND, Idempotency-Key. The branch ID is server configuration, never browser input. |
-| Retail status/reconciliation | IMPLEMENTED IN BACKEND | Transfer `GET /v1/transfers/internal/{id}` and `POST .../{id}/reconcile`, submitter-only. Keep uncertain outcomes pending; do not convert timeout to failure. |
-| Transaction history | NOT IMPLEMENTED | No authorized customer transaction-history endpoint. Ledger routes are internal service operations and are not a substitute. |
-| Notification inbox/unread/mark-read | IMPLEMENTED IN BACKEND | Notification `GET /v1/notifications?limit=...` and `POST /v1/notifications/{id}/read`; service resolves current Identity user. Unread count is computed only over the returned inbox page and labeled accordingly. |
-| Notification detail | PARTIALLY IMPLEMENTED | Inbox item includes resource/failure identifiers and timestamps; no standalone detail endpoint. Use returned inbox data only. |
-| Corporate Organizations/Members/Mandates/Policies/Approvals | PARTIALLY IMPLEMENTED | Corporate controllers exist for these operations; Maker-Checker checks exist. No organization/membership discovery for the signed-in user and no complete Corporate Transfer approval/execution flow is established. Do not expose a workflow until these seams are verified end-to-end. |
-| Admin user directory | PARTIALLY IMPLEMENTED | `GET /v1/identity/users` is read-only, protected by a `core-banking-web:user-directory-reader` client role and Party allowlist. It is not a general Admin directory or provisioning API. |
-| Identity provisioning / role assignment | PARTIALLY IMPLEMENTED | Private `/internal/v1/provisioning/**` operator/approver API exists. It is not a browser API and remains out of the Admin Portal. |
-| Branch catalog | PARTIALLY IMPLEMENTED | Branch GET/list grant visibility; create requires a separately provisioned Branch Service client role. No operator workflow is provisioned for an Admin app. |
-| Account block/unblock | PARTIALLY IMPLEMENTED | Account routes require exact `account:manage ACCOUNT`; no approved staff UI/maker-checker operation contract is present. |
-| Audit records | PARTIALLY IMPLEMENTED | Audit search endpoint exists, but its current legacy claim authorization and Admin role/scope are not verified. Do not call it from portal until an explicit policy is approved. |
-| Teller identity/branch assignment | NOT IMPLEMENTED | ADR-014 says principal type and employee-to-branch data source are not established. Teller UI cannot infer an employee or branch from role labels. |
-| Cash deposit/withdrawal/receipt | NOT IMPLEMENTED | No Teller-owned financial command, receipt, idempotency, or operational history API found. |
-| Production OIDC clients, callbacks, roles, audiences and API reachability | NEEDS VERIFICATION | Local source/manifests cannot confirm Keycloak/runtime provisioning. |
+## 4. Authentication, authorization, and data handling
 
-## 5. Authentication and Keycloak
+For each application, verify the existing Auth.js/Keycloak integration and environment configuration before changing it. Confirm the client type, PKCE/confidential-client decision, callback/logout URLs, issuer, audience, session cookie isolation, expiry behavior, and server-side token handling from actual realm/deployment configuration. Do not invent client credentials or claim provisioning is complete without evidence.
 
-- Internet Banking reuses the existing Auth.js v5 Keycloak provider and client `core-banking-web`, Authorization Code + PKCE, state and nonce checks. It has an independent cookie/session because it runs as a separate origin/application.
-- Admin and Teller each use their own Auth.js configuration and independent HTTP-only encrypted session cookie. They require separate public OIDC clients and role/audience configuration; no such portal clients were confirmed in repository configuration. No client secret is embedded. Portal sign-in can be configured only after the realm administrator provisions the client.
-- Callback URI per application: `<APP_ORIGIN>/api/auth/callback/keycloak`; allowed post-logout URI: `<APP_ORIGIN>/login`; register the exact URI and origin in Keycloak. Existing Internet Banking local origin is `http://localhost:3000`; proposed local origins are Admin `http://localhost:3001` and Teller `http://localhost:3002`. Production hostnames are deployment decisions.
-- Require HTTPS for issuer/app/API URLs outside local loopback development. Keep `AUTH_SECRET` and internal service URLs server-side; never send access/ID/refresh token to a Client Component, localStorage, URLs, logs, or analytics.
-- Auth.js does not refresh the existing access token. A backend `401` must offer re-authentication without claiming success or retrying a financial command under a new idempotency key.
-- Login authentication does not imply an active Identity mapping or permission. Each backend resource service remains the authorization authority.
+The backend must authorize every API request. Frontend navigation, disabled controls, hidden routes, and client-side roles are UX only. Admin and Teller require explicit staff identity and resource/branch scope before any staff data is fetched. Record permission, data minimization, audit, maker-checker, and denial behavior in the relevant task plan.
 
-## 6. Permission and resource-scope matrix
+## 5. Execution phases and task breakdown
 
-| Channel / action | Required backend check | Frontend behavior |
-|---|---|---|
-| Internet Banking account list/read | active Identity principal; `account:read SELF` for mapped Party; resource owner match | Render only returned accounts; a hidden route is never treated as authorization |
-| Internet Banking balance | Account Service checks ownership before Ledger; Ledger call stays service-to-service | Display `postedBalance` and `asOf`; fail closed, no zero fallback |
-| Internet Banking retail submit | `transfer:submit SELF`, exact source/destination `account:read` or `account:manage ACCOUNT`, exact processing `branch:read`/`branch:manage BRANCH` | Server supplies configured branch; client may select only eligible accounts; API response decides |
-| Internet Banking status/reconcile | Transfer verifies active Identity and submitter ownership | Only show a transfer ID received from submit; unknown outcome remains pending |
-| Internet Banking notifications | Notification resolves active Identity `userId`, reads only own inbox | Mark-read uses same-origin POST; unread badge is a display hint only |
-| Admin actions | No general Admin grant model/API established; each available service uses its own role/scope | All unsupported actions are visibly blocked; no client-only role check |
-| Teller actions | No employee/branch identity binding or teller resource scopes established | No cash command UI or fake API calls |
-| Corporate approval | Corporate service checks organization-scoped grants, Membership, Mandate, maker/checker and approval state | Do not implement as part of retail flow until user-to-organization discovery and Transfer enforcement are verified |
+Execute in order. A task may proceed only when its prerequisite contracts are verified. Each T-ID links to its standalone plan; that plan is the work-package scope and acceptance checklist.
 
-## 7. Shared package and UI strategy
+### Phase 1 — Shared foundations
 
-- `@corebank/ui`: shared CSS design tokens, ChannelShell, accessible buttons, panels, and status badges. Each channel supplies its own navigation and wording; no permissions are encoded in shared components.
-- `@corebank/api-contracts`: TypeScript data shapes and runtime parsers for account, posted balance, retail transfer, and notification API responses. No API paths or backend endpoints are invented.
-- `@corebank/auth-utils`: strict issuer/app URL validation and allowlisted Keycloak logout URL validation/building; it contains no tokens, client credentials, or authorization rules.
-- Internet Banking owns retail-specific form, account summary/list, balance, notification, and transfer-status components. Admin/Teller own their capability cards and blocked-workflow states.
-- Banking visual language: navy/teal surfaces, consistent spacing/type scale, strong contrast, clear status colors, VND formatting from decimal strings, responsive tables/cards, no fake metrics.
-- Accessibility: semantic landmarks/headings, explicit form labels and instructions, keyboard-visible focus, status/error live regions, non-color status labels, sufficient contrast, and controls usable at narrow viewport widths.
+- [x] T001 [Plan:1.1] Re-verify route inventory, current API contracts, permission model, and backend capability status (`three-frontends/tasks/T001-baseline-verification.md`).
+- [ ] T002 [Plan:1.2] Verify independent Auth.js/Keycloak session configuration, remove sensitive auth logging, and confirm server-side token boundaries for all apps (`three-frontends/tasks/T002-channel-auth.md`).
+- [ ] T003 [Plan:1.3] Establish/verify shared banking design tokens, component conventions, responsive layout, and accessible interactions (`three-frontends/tasks/T003-design-system.md`).
+- [ ] T004 [Plan:1.4] Verify shared API contract and BFF integration boundaries without moving authorization into the frontend (`three-frontends/tasks/T004-api-boundaries.md`).
+- [ ] T005 [Plan:1.5] Establish regression, component, contract, accessibility, and browser validation for the three apps (`three-frontends/tasks/T005-validation.md`).
+- [ ] T006 [Plan:1.6] Verify independent build/deployment configuration, environment documentation, and legacy migration/rollback approach (`three-frontends/tasks/T006-deployment-migration.md`).
 
-## 8. Data fetching and error handling
+### Phase 2 — Internet Banking sidebar
 
-- Server components enforce a valid Auth.js session before rendering private routes.
-- Client Components call only same-origin BFF endpoints. BFF handlers retrieve the token server-side and call configured service URLs with `cache: "no-store"`/`redirect: "error"`, bounded timeout, strict request/response validation and `Cache-Control: private, no-store`.
-- Reject cross-origin mutation requests. Validate UUIDs, amounts and Idempotency-Key. Preserve the same key for retries of the identical transfer payload; changed payload receives a new key. Never auto-submit a new transfer after timeout.
-- Map `401`, `403`, `404`, `409`, insufficient-funds `422`, malformed response and `5xx` to distinct safe messages. No raw exception, token, service URL, customer PII or upstream body is exposed to the UI.
-- Posted balances remain decimal strings; no JS floating-point conversion. Account/balance read failure is not zero. Notification unread is a count of the actual returned items only.
-- Do not create a transaction history by querying Ledger or another service's tables.
+- [ ] T007 [Plan:2.1] Verify and complete the customer dashboard (`three-frontends/tasks/T007-internet-dashboard.md`).
+- [ ] T008 [Plan:2.2] Verify and complete account listing, account details, and balance semantics (`three-frontends/tasks/T008-internet-accounts.md`).
+- [ ] T009 [Plan:2.3] Verify and complete internal transfer review, submission, idempotency, and status recovery (`three-frontends/tasks/T009-internet-transfers.md`).
+- [ ] T010 [Plan:2.4] Keep Corporate blocked until organization discovery, membership/mandate, approval, and transfer execution are verified end-to-end (`three-frontends/tasks/T010-internet-corporate.md`).
+- [ ] T011 [Plan:2.5] Verify notification inbox, unread summary, detail, and mark-read behavior (`three-frontends/tasks/T011-internet-notifications.md`).
+- [ ] T012 [Plan:2.6] Keep transaction history blocked unless an authorized customer history API is implemented and verified (`three-frontends/tasks/T012-internet-history.md`).
 
-## 9. Testing, build and deployment
+### Phase 3 — Admin Portal sidebar
 
-- Preserve existing `frontend/` Node tests, ESLint, TypeScript strict check, and Next build as the compatibility baseline.
-- Each app exposes independent `dev`, `build`, `start`, `lint`, `typecheck`, and `test` commands. Run the existing frontend suite plus each app's own Node unit suite, ESLint, `tsc --noEmit`, and production build after its phase.
-- Unit tests cover transfer request shape/amount and same-origin mutation validation, API response parsing, URL/logout redirect rules, and Admin/Teller route capability classification. No mocked financial transaction is wired into production UI.
-- Backend authorization and integration suites remain service-owned. Frontend tests do not claim to prove backend authorization.
-- Browser verification should cover unauthenticated redirect/login and responsive layouts. Authenticated API E2E requires a provisioned test identity with the required Identity scopes and deployed services; absent such a setup, report it as NOT VERIFIED.
-- Build/deploy each Next app as a separate workload with independent origin, environment, health checks, and release. Keep internal service URLs private. No gateway is introduced. Document exact callback/origin per environment.
+- [ ] T013 [Plan:3.1] Complete the Admin overview using only verified capability and operational status (`three-frontends/tasks/T013-admin-overview.md`).
+- [ ] T014 [Plan:3.2] Verify scoped user directory; keep provisioning private until an approved public workflow exists (`three-frontends/tasks/T014-admin-users.md`).
+- [ ] T015 [Plan:3.3] Keep role/permission management blocked until scoped APIs, maker-checker, and audit are ready (`three-frontends/tasks/T015-admin-roles.md`).
+- [ ] T016 [Plan:3.4] Verify branch catalog and keep branch lifecycle writes blocked until Admin authorization/audit is ready (`three-frontends/tasks/T016-admin-branches.md`).
+- [ ] T017 [Plan:3.5] Keep account operations blocked until staff scope, operation policy, and approval/audit rules are verified (`three-frontends/tasks/T017-admin-accounts.md`).
+- [ ] T018 [Plan:3.6] Keep operations monitoring blocked until an authorized, data-classified operations API is available (`three-frontends/tasks/T018-admin-operations.md`).
+- [ ] T019 [Plan:3.7] Verify audit search permissions, scope, redaction, retention, and audit-of-audit requirements (`three-frontends/tasks/T019-admin-audit.md`).
 
-## 10. Migration sequence
+### Phase 4 — Teller Portal sidebar
 
-1. Inspect and record current contracts, preserve existing app and staged work.
-2. Add npm workspaces plus shared design-token/UI and API-contract packages; preserve root `frontend` scripts.
-3. Implement Internet Banking first, using currently implemented Account, Transfer and Notification APIs and existing OIDC integration. Keep the legacy app untouched/available except remove the sensitive token log.
-4. Add Admin Portal shell, isolated auth configuration, route navigation and explicit blocked states. Do not expose Identity Provisioner endpoints.
-5. Add Teller Portal shell, isolated auth configuration, route navigation and explicit blocked states. Do not add cash forms until backend contracts exist.
-6. Run legacy and new app tests/builds, inspect diff and deployment docs. Do not switch production traffic or remove legacy routes in this task.
+- [ ] T020 [Plan:4.1] Complete Teller overview and display branch context only after backend verification (`three-frontends/tasks/T020-teller-overview.md`).
+- [ ] T021 [Plan:4.2] Keep customer lookup blocked until staff identity, branch scope, PII minimization, and audit are ready (`three-frontends/tasks/T021-teller-customers.md`).
+- [ ] T022 [Plan:4.3] Keep account lookup blocked until teller-scoped account and balance contracts are verified (`three-frontends/tasks/T022-teller-accounts.md`).
+- [ ] T023 [Plan:4.4] Keep cash deposit blocked until posting, authorization, idempotency, audit, and receipt contracts pass backend tests (`three-frontends/tasks/T023-teller-deposit.md`).
+- [ ] T024 [Plan:4.5] Keep cash withdrawal blocked until funds semantics, limits, cash-drawer, authorization, idempotency, and audit are verified (`three-frontends/tasks/T024-teller-withdrawal.md`).
+- [ ] T025 [Plan:4.6] Keep receipt retrieval/reprint blocked until authoritative receipt, retention, privacy, and audit contracts are verified (`three-frontends/tasks/T025-teller-receipts.md`).
+- [ ] T026 [Plan:4.7] Keep Teller history blocked until an authorized branch/teller-scoped history API is available (`three-frontends/tasks/T026-teller-history.md`).
 
-## 11. Risks and acceptance criteria
+### Phase 5 — Release gate
 
-### Risks
+No separate implementation is allowed to bypass T005/T006. Before release, run the checks defined in those plans across all three apps, verify all navigation destinations and protected routes, confirm blocked features cannot submit operations, and capture deployment/runtime evidence. Keep the legacy frontend available until the migration gate passes.
 
-- Separate Admin/Teller Keycloak clients and callback allowlists are not present/verified; app login is deployment-gated.
-- Retail transfer eligibility depends on the configured processing branch and exact Identity resource grants. An arbitrary branch UUID from the browser is never trusted.
-- Auth.js session currently has no refresh-token flow; access-token expiry requires explicit re-login.
-- Corporate approval APIs exist, but organization discovery and the complete approval-to-transfer outcome are not verified as one customer workflow.
-- Transaction history, teller cash, receipts, general user/role administration, and complete operational monitoring are absent or insufficiently authorized.
+## 6. Per-task plan contract
 
-### Acceptance criteria
+Each task plan under `three-frontends/tasks/` contains: objective, route/files in scope, current evidence and status to re-verify, prerequisites and backend gates, implementation sequence, acceptance criteria, tests, and explicit blocked outcome. The standalone plan must be updated with verified API/permission evidence before that task enters implementation.
 
-- Three independent Next.js app directories have distinct routes/layouts/navigation/auth configuration and independent commands.
-- Shared packages contain presentation/design/type helpers only; no frontend component is an authorization boundary.
-- Internet Banking loads actual customer accounts and posted Ledger balances; the label does not say "available"; missing balance is not shown as zero.
-- Supported retail transfers require validation, a confirmation step, the backend Idempotency-Key contract, and explicit backend status/reconciliation. A downstream timeout is not shown as a definitive financial failure.
-- Notifications load from the authenticated inbox, show unread count for returned items, mark-read through same-origin BFF, and use only inbox-returned detail fields.
-- No invented transaction history, Corporate approval flow, Admin mutation, Teller cash operation, mock financial data, hardcoded credentials, browser bearer token, or API authorization shortcut.
-- Admin/Teller missing capabilities are visibly marked BLOCKED and mapped to concrete backend requirements.
-- Legacy frontend stays available; all legacy/new app checks run and pass before claiming completion.
-- API deployment, Keycloak clients/redirects/permissions, and authenticated production behavior are clearly marked NOT VERIFIED unless runtime evidence exists.
+## 6.1 Immediate security gate from T001
 
-## 12. Source evidence
+The Internet Banking Auth.js JWT callback currently logs the complete `token` and OAuth `account` objects. These may contain access and ID tokens. Do not execute real-user authentication or deploy this configuration until T002 removes the log and verifies that no credential-bearing auth logging remains. T001 documented this finding but did not change application code.
 
-- Existing Auth.js/Keycloak: `frontend/src/auth.ts:1-101`, callback `frontend/src/app/api/auth/[...nextauth]/route.ts:1-3`, logout `frontend/src/app/actions.ts:1-24`.
-- Current customer routes/components: `frontend/src/app/page.tsx`, `accounts/page.tsx`, `accounts/account-list-client.tsx`, `transfers/internal/page.tsx`, `transfers/internal/transfer-form-client.tsx`, `notifications/page.tsx`, `notifications/notification-inbox.tsx`.
-- Existing BFF: `frontend/src/app/api/accounts/route.ts`, `accounts/[accountId]/balance/route.ts`, `transfers/internal/route.ts`, transfer status/reconcile routes, notifications list/read routes.
-- API contract and owner scope: `docs/api/API-CONTRACTS.md` sections Identity, Account, Transfer, Ledger, Notification; `docs/adr/ADR-003-multi-channel.md`, `ADR-013-identity-authoritative-user-authorization.md`, `ADR-014-role-permission-and-identity-grant-framework.md`.
-- Security baseline: `docs/reports/SECURITY-HARDENING-REPORT.md`; deployment-specific Keycloak/client/assignment behavior remains NOT VERIFIED.
-- Owner endpoints: `AccountController`, `TransferController`, `NotificationInboxController`, `IdentityPrincipalController`, `BranchController`, Corporate controllers, `LedgerController`, `PartyController`, and `AuditController` under `services/*-service/src/main/java/.../web`.
+## 7. Requirement mapping
+
+| Requirement | Description | Plan item | Evidence / task plan |
+|---|---|---|---|
+| REQ-001 | Establish a source-verified baseline for every sidebar route and backend capability | 1.1 | T001 and baseline inventory |
+| REQ-002 | Preserve independent channel authentication and secure server-side session handling | 1.2 | T002 and each app Auth.js configuration |
+| REQ-003 | Apply consistent, responsive, accessible banking UI without erasing channel differences | 1.3 | T003 and shared UI/app layouts |
+| REQ-004 | Integrate APIs only through verified contracts and safe BFF boundaries | 1.4 | T004 and app API handlers |
+| REQ-005 | Provide repeatable regression and runtime validation for all applications | 1.5 | T005 and app tests |
+| REQ-006 | Preserve independent builds and a safe migration/rollback path | 1.6 | T006 and deployment configuration |
+| REQ-007 | Deliver the Internet Banking dashboard route | 2.1 | T007 `/` |
+| REQ-008 | Deliver customer account views with correct balance semantics | 2.2 | T008 `/accounts` |
+| REQ-009 | Deliver safe internal transfer journey and truthful transaction states | 2.3 | T009 `/transfers/internal` |
+| REQ-010 | Keep unsupported Corporate journeys blocked until complete backend support exists | 2.4 | T010 `/corporate` |
+| REQ-011 | Deliver authorized customer notification inbox behavior | 2.5 | T011 `/notifications` |
+| REQ-012 | Do not fabricate customer transaction history | 2.6 | T012 `/transactions` |
+| REQ-013 | Deliver an Admin-specific overview without implied privileges | 3.1 | T013 `/` |
+| REQ-014 | Support only approved, scoped user-directory/provisioning capabilities | 3.2 | T014 `/users` |
+| REQ-015 | Keep role/permission changes blocked until governed backend support exists | 3.3 | T015 `/roles` |
+| REQ-016 | Keep branch operations blocked until authorization and audit are verified | 3.4 | T016 `/branches` |
+| REQ-017 | Keep Admin account operations blocked until staff scope and controls exist | 3.5 | T017 `/accounts` |
+| REQ-018 | Keep operations monitoring blocked until a safe API exists | 3.6 | T018 `/operations` |
+| REQ-019 | Verify audit search scope, redaction, and immutable-read behavior | 3.7 | T019 `/audit` |
+| REQ-020 | Display only verified Teller identity and branch context | 4.1 | T020 `/` |
+| REQ-021 | Keep customer lookup blocked until scoped staff access exists | 4.2 | T021 `/customers` |
+| REQ-022 | Keep Teller account lookup blocked until its authorization contract exists | 4.3 | T022 `/accounts` |
+| REQ-023 | Keep cash deposit blocked until the complete posting contract is verified | 4.4 | T023 `/cash/deposit` |
+| REQ-024 | Keep cash withdrawal blocked until its complete funds/authorization contract is verified | 4.5 | T024 `/cash/withdrawal` |
+| REQ-025 | Keep receipts blocked until authoritative receipt behavior is verified | 4.6 | T025 `/receipts` |
+| REQ-026 | Keep Teller history blocked until an authorized history API exists | 4.7 | T026 `/history` |
+
+## 8. Acceptance and release criteria
+
+- Every sidebar route has a dedicated, authenticated destination and an explicit state.
+- Each implemented live feature is connected only to a verified authorized API contract; each unsupported feature remains visibly `BLOCKED`.
+- No browser-side token storage, frontend-only authorization, invented API, mock financial transaction, direct Ledger UI access, or fake history exists.
+- Dashboard/account balance wording distinguishes posted from available and never derives one from the other.
+- Transfer/cash results distinguish confirmed success, confirmed failure, and unknown/pending outcomes.
+- Responsive layouts, keyboard operation, labels, focus visibility, error announcements, empty/loading states, and financial formatting pass the task validation.
+- All three apps pass their test, lint, typecheck, and production build commands; protected-route and API denial behavior is exercised.
+- Legacy routes remain available until replacement evidence and rollback readiness are approved.
+
+## 9. Applied guidance and constraints
+
+- Source of truth for this planning pass: current sidebar definitions, capability metadata, app routes, and `docs/reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md`.
+- The existing implementation report is historical evidence; T001 must re-check its backend claims against current code and contracts.
+- No new backend endpoint is assumed. The user/role/branch/account/operations/audit and teller cash workflows require backend evidence before implementation is unblocked.
+- Individual tasks use their separate plan files and must not be collapsed into one dashboard implementation.
