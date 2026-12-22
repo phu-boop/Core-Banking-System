@@ -42,6 +42,7 @@ export default async function TellerHome() {
         {Object.entries(tellerCapabilities).map(([feature, capability]) => (
           <Link className="workflow-card" href={`/${feature}`} key={feature}>
             <StatusBadge tone="warning">BLOCKED</StatusBadge>
+            <StatusBadge>{capability.status}</StatusBadge>
             <strong>{capability.title}</strong>
             <span>{capability.summary}</span>
           </Link>

@@ -43,10 +43,10 @@ Shared UI packages do not make authorization decisions. Backend services remain 
 | `/accounts` | Customer account list, status, posted Ledger balance, and loading/error/empty states |
 | `/transfers/internal` | VND internal transfer entry, validation, review, submit, and backend status/reconciliation |
 | `/transfers/[transferId]` | Status lookup for a known transfer |
+| `/corporate` | Detailed blocked corporate workspace for organization context, transfers, approvals, and decision history |
 | `/notifications` | Inbox, unread count for the returned page, and mark-read |
 | `/notifications/[notificationId]` | Detail using inbox-returned data only |
-| `/transactions` | Explicitly blocked; no authorized transaction-history API was found |
-| `/corporate` | Explicitly blocked; organization discovery and a complete approved transfer journey are not verified |
+| `/transactions` | Detailed blocked history view describing filters, list, and detail contract; no authorized history API was found |
 | `/api/accounts`, `/api/accounts/[accountId]/balance` | Same-origin, server-side Account BFF |
 | `/api/transfers/internal`, `/api/transfers/internal/[transferId]`, `/api/transfers/internal/[transferId]/reconcile` | Same-origin, server-side retail Transfer BFF |
 | `/api/notifications`, `/api/notifications/[notificationId]/read` | Same-origin, server-side Notification BFF |
@@ -66,7 +66,7 @@ Upstream access tokens are read from the server-side Auth.js session and are not
 | `/operations` | Blocked; no operator health aggregation API found |
 | `/audit` | Needs verification; existing search authorization uses legacy claims and no Admin policy was verified |
 
-The app does not expose private Identity Provisioner endpoints or make client-side role checks a security boundary.
+Every Admin sidebar capability has a dedicated detail page with its own status, current blocker, planned screen sections, and backend prerequisites. The app does not expose private Identity Provisioner endpoints or make client-side role checks a security boundary.
 
 ### Teller Portal
 
@@ -81,7 +81,7 @@ The app does not expose private Identity Provisioner endpoints or make client-si
 | `/receipts` | Blocked; no receipt contract |
 | `/history` | Blocked; no authorized teller transaction-history API |
 
-No fake cash form or Ledger-internal API call was introduced.
+Every Teller sidebar capability has a dedicated detail page with its planned lookup/operation sections, branch and employee authorization gates, and explicit BLOCKED state. These pages contain no fake cash form, mock transaction data, or Ledger-internal API call.
 
 ## 4. Authentication and authorization decisions
 

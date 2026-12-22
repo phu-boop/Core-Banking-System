@@ -34,7 +34,8 @@ export default async function AdminHome() {
       <div className="capability-list">
         {Object.entries(adminCapabilities).map(([feature, capability]) => (
           <Link className="capability-card" href={`/${feature}`} key={feature}>
-            <StatusBadge tone="warning">{capability.status}</StatusBadge>
+            <StatusBadge tone="warning">BLOCKED</StatusBadge>
+            <StatusBadge>{capability.status}</StatusBadge>
             <strong>{capability.title}</strong>
             <span>{capability.summary}</span>
           </Link>

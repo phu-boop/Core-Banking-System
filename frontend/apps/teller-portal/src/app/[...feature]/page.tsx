@@ -29,7 +29,14 @@ export default async function TellerFeaturePage({
       userName={session.user?.name ?? session.user?.email ?? "Nhân viên"}
       logout={<form action={signOutAction}><button className="bank-button secondary" type="submit">Đăng xuất</button></form>}
     >
-      <BlockedFeature title={content.title} reason={content.reason} requiredBackendWork={content.requiredBackendWork} />
+      <BlockedFeature
+        title={content.title}
+        summary={content.summary}
+        backendReadiness={content.status}
+        reason={content.reason}
+        requiredBackendWork={content.requiredBackendWork}
+        sections={content.sections}
+      />
     </ChannelShell>
   );
 }

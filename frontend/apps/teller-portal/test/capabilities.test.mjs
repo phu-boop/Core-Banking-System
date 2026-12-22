@@ -14,6 +14,9 @@ test("teller navigation is explicit and each workflow has a backend prerequisite
   for (const capability of Object.values(tellerCapabilities)) {
     assert.ok(capability.reason.length > 0);
     assert.ok(capability.requiredBackendWork.length > 0);
+    assert.ok(capability.status.length > 0);
+    assert.ok(capability.sections.length >= 2);
+    assert.ok(capability.sections.every((section) => section.title && section.items.length > 0));
   }
 });
 

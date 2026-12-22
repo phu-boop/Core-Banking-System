@@ -15,6 +15,8 @@ test("admin navigation covers only documented capabilities", () => {
     assert.ok(capability.reason.length > 0);
     assert.ok(capability.requiredBackendWork.length > 0);
     assert.notEqual(capability.status, "IMPLEMENTED");
+    assert.ok(capability.sections.length >= 2);
+    assert.ok(capability.sections.every((section) => section.title && section.items.length > 0));
   }
 });
 
