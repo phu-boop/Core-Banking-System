@@ -29,14 +29,25 @@ export function ChannelShell({
     <div className="channel-shell">
       <aside className="channel-sidebar" aria-label="Điều hướng ứng dụng">
         <Link className="channel-brand" href="/">
-          <span className="channel-brand-mark" aria-hidden="true">CB</span>
+          <span className="channel-brand-mark" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
           <span>
             <strong>Core Banking</strong>
             <small>{appName}</small>
           </span>
         </Link>
-        <p className="channel-context">{appDescription}</p>
+        <div className="channel-context">
+          <span className="channel-context-indicator" aria-hidden="true" />
+          <span>
+            <small>KÊNH DỊCH VỤ</small>
+            <strong>{appDescription}</strong>
+          </span>
+        </div>
         <nav aria-label="Điều hướng chính">
+          <p className="channel-nav-section">NGHIỆP VỤ</p>
           <ul className="channel-navigation">
             {navigation.map((item) => (
               <li key={item.href}>

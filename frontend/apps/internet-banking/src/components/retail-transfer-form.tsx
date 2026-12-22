@@ -126,10 +126,7 @@ export function RetailTransferForm({
         if (response.status === 403) return { status: "forbidden" } as const;
         if (!response.ok) return { status: "unavailable" } as const;
         const payload: unknown = await response.json();
-        const record = typeof payload === "object" && payload !== null
-          ? payload as { accounts?: unknown }
-          : null;
-        const parsed = parseAccounts(record?.accounts);
+        const parsed = parseAccounts(payload);
         return parsed ? { status: "ready", accounts: parsed } as const : { status: "invalid-response" } as const;
       })
       .catch((cause: unknown) => {

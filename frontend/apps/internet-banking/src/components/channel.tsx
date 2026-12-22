@@ -6,6 +6,7 @@ const navigation: ChannelNavigationItem[] = [
   { href: "/", label: "Tổng quan", description: "Tài chính cá nhân" },
   { href: "/accounts", label: "Tài khoản", description: "Số dư đã ghi sổ" },
   { href: "/transfers/internal", label: "Chuyển tiền", description: "Chuyển khoản nội bộ" },
+  { href: "/corporate", label: "Corporate", description: "Dịch vụ doanh nghiệp" },
   {
     href: "/notifications",
     label: "Thông báo",

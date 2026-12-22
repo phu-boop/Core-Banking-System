@@ -19,7 +19,18 @@ export default async function LoginPage({
   return (
     <main className="login-screen">
       <section className="login-card">
-        <p className="eyebrow">ADMIN PORTAL</p>
+        <div className="login-brand">
+          <span className="channel-brand-mark" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+          <span>
+            <strong>Core Banking</strong>
+            <small>ADMIN PORTAL</small>
+          </span>
+        </div>
+        <p className="eyebrow">TRUY CẬP AN TOÀN</p>
         <h1>Đăng nhập quản trị</h1>
         <p>Đăng nhập qua OIDC client riêng của kênh Admin. Quyền quản trị được backend xác minh.</p>
         {error ? <p className="state-box error" role="alert">Chưa cấu hình Keycloak client cho Admin Portal.</p> : null}

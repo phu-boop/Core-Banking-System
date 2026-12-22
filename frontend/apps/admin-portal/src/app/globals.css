@@ -1,4 +1,3 @@
-.theme-admin { --bank-navy: #302544; --bank-navy-soft: #49365f; --bank-teal: #6951a3; --bank-teal-light: #ece7f8; }
 .capability-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .capability-card { display: grid; gap: 10px; align-content: start; padding: 18px; border: 1px solid var(--bank-line); border-radius: 12px; background: white; text-decoration: none; }
 .capability-card strong { color: var(--bank-navy); }

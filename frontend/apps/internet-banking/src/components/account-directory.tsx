@@ -33,10 +33,7 @@ function useAccounts() {
       if (response.status === 403) return { status: "forbidden" } as const;
       if (!response.ok) return { status: "unavailable" } as const;
       const payload: unknown = await response.json();
-      const record = typeof payload === "object" && payload !== null
-        ? payload as { accounts?: unknown }
-        : null;
-      const accounts = parseAccounts(record?.accounts);
+      const accounts = parseAccounts(payload);
       return accounts ? { status: "ready", accounts } as const : { status: "invalid-response" } as const;
     }).catch((error: unknown) => {
       if (error instanceof TypeError) return { status: "unavailable" } as const;
