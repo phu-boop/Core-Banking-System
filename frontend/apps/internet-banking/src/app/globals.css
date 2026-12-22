@@ -1,0 +1,15 @@
+.account-list-table { min-width: 720px; }
+.dashboard-account-panel { margin-top: 20px; }
+.dashboard-notice { margin-top: 20px; }
+.dashboard-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.amount-error { color: var(--bank-danger); font-size: 13px; }
+.customer-salutation { margin-bottom: 22px; }
+.customer-salutation h1 { margin-top: 6px; }
+.unread-count { color: var(--bank-navy); font-weight: 800; }
+.notification-details { margin: 14px 0 0; }
+.notification-details div { display: grid; grid-template-columns: minmax(100px, .5fr) 1fr; gap: 12px; padding: 8px 0; }
+.notification-details dt { color: var(--bank-muted); }
+.notification-details dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .notification-details div { grid-template-columns: 1fr; gap: 4px; }
+}

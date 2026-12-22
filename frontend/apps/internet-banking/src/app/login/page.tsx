@@ -1,0 +1,31 @@
+import { auth, signIn } from "@/auth";
+import { redirect } from "next/navigation";
+
+async function signInWithKeycloak() {
+  "use server";
+  await signIn("keycloak", { redirectTo: "/" });
+}
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  if (await auth()) redirect("/");
+  const { error } = await searchParams;
+  return (
+    <main className="login-screen">
+      <section className="login-card" aria-labelledby="login-title">
+        <span className="channel-brand-mark" aria-hidden="true">CB</span>
+        <p className="eyebrow">INTERNET BANKING</p>
+        <h1 id="login-title">Đăng nhập an toàn</h1>
+        <p>Xác thực qua Keycloak. Mật khẩu không được gửi hoặc lưu trong ứng dụng.</p>
+        {error ? <p className="state-box error" role="alert">Không thể hoàn tất đăng nhập. Hãy thử lại hoặc kiểm tra cấu hình.</p> : null}
+        <form action={signInWithKeycloak}>
+          <button className="bank-button" type="submit">Tiếp tục với Keycloak</button>
+        </form>
+        <p className="muted-note">Phiên được bảo vệ bằng cookie HTTP-only. Dịch vụ ngân hàng vẫn kiểm tra quyền trên tài khoản và từng giao dịch.</p>
+      </section>
+    </main>
+  );
+}
