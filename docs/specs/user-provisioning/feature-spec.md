@@ -1010,11 +1010,16 @@ sequenceDiagram
 
 ### Phase 3 — Frontend (nếu làm UI)
 
-- [ ] Teller Portal: trang tạo yêu cầu user, danh sách request branch, trạng thái; BFF gọi API server-side, gửi `Idempotency-Key`.
-- [ ] Admin/Branch Manager Portal: trang duyệt/từ chối request; nút APPROVE/REJECT + reason; không cho client tự quyết định quyền.
-- [ ] IAM/Operations: trang/màn hình apply/activate (hoặc CLI) cho operator; hiển thị lỗi rõ ràng 403/409/422/503.
-- [ ] Không log token/PII/password; xóa `console.log` token ở frontend nếu còn (theo báo cáo phân tích).
-- [ ] UI không cho chọn branch tùy ý ngoài session/grant; server vẫn enforce.
+- [x] Teller Portal: trang tạo yêu cầu user, danh sách request branch, trạng thái; BFF gọi API server-side, gửi `Idempotency-Key`.
+- [x] Admin/Branch Manager Portal: trang duyệt/từ chối request; nút APPROVE/REJECT + reason; không cho client tự quyết định quyền.
+- [x] IAM/Operations: trang/màn hình apply/activate (hoặc CLI) cho operator; hiển thị lỗi rõ ràng 403/409/422/503.
+- [x] Không log token/PII/password; xóa `console.log` token ở frontend nếu còn (theo báo cáo phân tích).
+- [x] UI không cho chọn branch tùy ý ngoài session/grant; server vẫn enforce.
+
+Ghi chú Phase 3:
+- BFF routes nằm trong `frontend/apps/teller-portal/src/app/api/user-provisioning/**` và `frontend/apps/admin-portal/src/app/api/user-provisioning/**`; token chỉ đọc từ cookie server-side, browser chỉ gọi same-origin BFF.
+- Cấu hình bắt buộc khi chạy UI: `IDENTITY_PROVISIONER_API_BASE_URL` (HTTPS trừ loopback dev) và `USER_PROVISIONING_BRANCH_ID` (UUID) trong `.env` của từng app; `branchId` không nhận từ browser và list API được BFF gắn từ cấu hình này. Backend vẫn kiểm tra `user-provisioning:request|approve|read` và branch grant.
+- Apply/activate hiển thị ở trang IAM/Operations của Admin Portal; operator cần Keycloak client role `operator` trên `identity-provisioner-cli` (hoặc `provisioner.security.cli-client-id`) cùng Identity mapping active và separation of duties. Phần provision client/role/audience trên realm Keycloak vẫn nằm ở Phase 0 (chưa tự động hóa trong repo).
 
 ### Phase 4 — Test, audit & rollout
 

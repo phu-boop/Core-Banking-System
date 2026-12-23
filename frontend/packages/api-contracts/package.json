@@ -6,6 +6,10 @@
     ".": {
       "types": "./src/index.d.mts",
       "import": "./src/index.mjs"
+    },
+    "./user-provisioning": {
+      "types": "./src/user-provisioning.d.mts",
+      "import": "./src/user-provisioning.mjs"
     }
   },
   "scripts": {

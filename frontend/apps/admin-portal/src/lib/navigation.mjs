@@ -1,0 +1,19 @@
+export const adminNavigation = [
+  { href: "/", label: "Tổng quan", description: "Năng lực vận hành" },
+  {
+    href: "/user-provisioning",
+    label: "Duyệt user",
+    description: "Phê duyệt / từ chối yêu cầu",
+  },
+  {
+    href: "/user-provisioning/operations",
+    label: "Vận hành IAM",
+    description: "Apply / activate user",
+  },
+  { href: "/users", label: "Người dùng", description: "Directory và provisioning" },
+  { href: "/roles", label: "Roles & permissions", description: "Identity assignments" },
+  { href: "/branches", label: "Chi nhánh", description: "Danh mục và quyền" },
+  { href: "/accounts", label: "Tài khoản", description: "Thao tác account" },
+  { href: "/operations", label: "Giám sát", description: "Tình trạng hệ thống" },
+  { href: "/audit", label: "Audit", description: "Tra cứu bản ghi" },
+];

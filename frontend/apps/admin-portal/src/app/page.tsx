@@ -4,17 +4,8 @@ import { signOutAction } from "@/app/actions";
 import { ChannelShell } from "@corebank/ui/channel-shell";
 import { StatusBadge } from "@corebank/ui/status-badge";
 import { adminCapabilities } from "@/lib/capabilities.mjs";
+import { adminNavigation } from "@/lib/navigation.mjs";
 import { redirect } from "next/navigation";
-
-const navigation = [
-  { href: "/", label: "Tổng quan", description: "Năng lực vận hành" },
-  { href: "/users", label: "Người dùng", description: "Directory và provisioning" },
-  { href: "/roles", label: "Roles & permissions", description: "Identity assignments" },
-  { href: "/branches", label: "Chi nhánh", description: "Danh mục và quyền" },
-  { href: "/accounts", label: "Tài khoản", description: "Thao tác account" },
-  { href: "/operations", label: "Giám sát", description: "Tình trạng hệ thống" },
-  { href: "/audit", label: "Audit", description: "Tra cứu bản ghi" },
-];
 
 export default async function AdminHome() {
   const session = await auth();
@@ -23,7 +14,7 @@ export default async function AdminHome() {
     <ChannelShell
       appName="ADMIN PORTAL"
       appDescription="Không gian vận hành có kiểm soát"
-      navigation={navigation}
+      navigation={adminNavigation}
       activeHref="/"
       userName={session.user?.name ?? session.user?.email ?? "Nhân viên"}
       logout={<form action={signOutAction}><button className="bank-button secondary" type="submit">Đăng xuất</button></form>}
@@ -32,6 +23,18 @@ export default async function AdminHome() {
         <div><p className="eyebrow">QUẢN TRỊ NGÂN HÀNG</p><h1>Năng lực quản trị</h1><p>Chỉ những công việc có API, quyền và quy trình vận hành đã xác minh mới được bật.</p></div>
       </header>
       <div className="capability-list">
+        <Link className="capability-card" href="/user-provisioning">
+          <StatusBadge tone="success">WORKFLOW</StatusBadge>
+          <StatusBadge>PHASE 3</StatusBadge>
+          <strong>Duyệt yêu cầu tạo user</strong>
+          <span>Branch Manager xem danh sách và APPROVE/REJECT kèm lý do; backend kiểm tra grant và maker-checker.</span>
+        </Link>
+        <Link className="capability-card" href="/user-provisioning/operations">
+          <StatusBadge tone="success">WORKFLOW</StatusBadge>
+          <StatusBadge>PHASE 3</StatusBadge>
+          <strong>Vận hành IAM (apply/activate)</strong>
+          <span>Operator apply yêu cầu đã duyệt và activate user; hiển thị rõ lỗi 403/409/422/503 từ backend.</span>
+        </Link>
         {Object.entries(adminCapabilities).map(([feature, capability]) => (
           <Link className="capability-card" href={`/${feature}`} key={feature}>
             <StatusBadge tone="warning">BLOCKED</StatusBadge>
