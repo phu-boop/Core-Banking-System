@@ -3,12 +3,8 @@ import { ChannelShell } from "@corebank/ui/channel-shell";
 import { signOutAction } from "@/app/actions";
 import { auth } from "@/auth";
 import { tellerCapabilities } from "@/lib/capabilities.mjs";
+import { tellerNavigation } from "@/lib/navigation.mjs";
 import { notFound, redirect } from "next/navigation";
-
-const navigation = [
-  { href: "/", label: "Tổng quan" },
-  ...Object.entries(tellerCapabilities).map(([feature, capability]) => ({ href: `/${feature}`, label: capability.title })),
-];
 
 export default async function TellerFeaturePage({
   params,
@@ -24,7 +20,7 @@ export default async function TellerFeaturePage({
     <ChannelShell
       appName="TELLER PORTAL"
       appDescription="Không gian giao dịch tại quầy"
-      navigation={navigation}
+      navigation={tellerNavigation}
       activeHref={`/${path.join("/")}`}
       userName={session.user?.name ?? session.user?.email ?? "Nhân viên"}
       logout={<form action={signOutAction}><button className="bank-button secondary" type="submit">Đăng xuất</button></form>}
