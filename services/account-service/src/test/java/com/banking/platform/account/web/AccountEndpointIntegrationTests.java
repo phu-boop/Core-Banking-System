@@ -11,8 +11,12 @@ import com.banking.platform.account.integration.IdentityGrant;
 import com.banking.platform.account.integration.IdentityPrincipal;
 import com.banking.platform.account.integration.IdentityPrincipalClient;
 import com.banking.platform.account.integration.IdentityServiceUnavailableException;
+import com.banking.platform.account.integration.LedgerBalance;
+import com.banking.platform.account.integration.LedgerBalanceClient;
 import com.banking.platform.account.integration.PartyReference;
 import com.banking.platform.account.integration.PartyReferenceClient;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -35,6 +39,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 
 @Testcontainers
 @SpringBootTest(classes = AccountServiceApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -45,6 +50,8 @@ class AccountEndpointIntegrationTests {
     IdentityPrincipalClient identityPrincipalClient;
     @MockBean
     PartyReferenceClient partyReferenceClient;
+    @MockBean
+    LedgerBalanceClient ledgerBalanceClient;
 
     @Container
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17.12")
@@ -63,6 +70,8 @@ class AccountEndpointIntegrationTests {
         registry.add("account.identity.allow-http", () -> true);
         registry.add("account.party.base-url", () -> "http://localhost:8081");
         registry.add("account.party.allow-http", () -> true);
+        registry.add("account.ledger.base-url", () -> "http://localhost:8086");
+        registry.add("account.ledger.allow-http", () -> true);
         registry.add("spring.security.oauth2.client.registration.party-service.client-secret", () -> "test-secret");
         registry.add("spring.security.oauth2.client.provider.keycloak.token-uri",
                 () -> "https://issuer.example/protocol/openid-connect/token");
@@ -87,6 +96,11 @@ class AccountEndpointIntegrationTests {
         headers.setBearerAuth("test-token");
 
         UUID partyId = UUID.randomUUID();
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        partyId,
+                        List.of(new IdentityGrant("account:create", "SELF", partyId.toString()))));
         when(partyReferenceClient.findById(partyId, "none")).thenReturn(Optional.of(
                 new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
         headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
@@ -99,6 +113,12 @@ class AccountEndpointIntegrationTests {
         assertThat(created.getBody()).isNotNull();
         assertThat(created.getBody().status()).isEqualTo(AccountStatus.ACTIVE);
 
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        partyId,
+                        List.of(new IdentityGrant(
+                                "account:manage", "ACCOUNT", created.getBody().accountId().toString()))));
         var blocked = rest.postForEntity("/v1/accounts/" + created.getBody().accountId() + "/block",
                 new HttpEntity<>(new StateChangeRequest("risk hold"), headers), AccountStateResponse.class);
         assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -112,6 +132,31 @@ class AccountEndpointIntegrationTests {
     }
 
     @Test
+    void accountCreateRejectsLegacyGlobalPermissionWithoutIdentitySelfGrant() {
+        UUID partyId = UUID.randomUUID();
+        Jwt jwt = Jwt.withTokenValue("test-token")
+                .header("alg", "none")
+                .subject("staff-subject")
+                .issuer("https://issuer.example")
+                .claim("account_permissions", List.of("account:create"))
+                .build();
+        when(jwtDecoder.decode(anyString())).thenReturn(jwt);
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(UUID.randomUUID(), partyId, List.of()));
+        HttpHeaders headers = bearerHeaders();
+        headers.set("Idempotency-Key", "account-create-legacy-" + UUID.randomUUID());
+
+        var response = rest.postForEntity(
+                "/v1/accounts",
+                new HttpEntity<>(new CreateAccountRequest(partyId, "ACC-" + UUID.randomUUID()), headers),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        verify(partyReferenceClient, never()).findById(
+                org.mockito.ArgumentMatchers.any(UUID.class), anyString());
+    }
+
+    @Test
     void customerCanReadOnlyAnAccountGrantedByIdentityService() {
         UUID partyId = UUID.randomUUID();
         Jwt jwt = staffJwt();
@@ -120,7 +165,9 @@ class AccountEndpointIntegrationTests {
                 .thenReturn(new IdentityPrincipal(
                         UUID.randomUUID(),
                         partyId,
-                        List.of(new IdentityGrant("account:read", "SELF", partyId.toString()))));
+                        List.of(
+                                new IdentityGrant("account:create", "SELF", partyId.toString()),
+                                new IdentityGrant("account:read", "SELF", partyId.toString()))));
         HttpHeaders headers = bearerHeaders();
         headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
         when(partyReferenceClient.findById(partyId, "none")).thenReturn(Optional.of(
@@ -144,28 +191,109 @@ class AccountEndpointIntegrationTests {
     }
 
     @Test
+    void customerCanReadExactPostedLedgerBalanceForOwnedAccount() throws Exception {
+        UUID partyId = UUID.randomUUID();
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        AccountResponse account = createAccount(
+                partyId, "BAL-" + UUID.randomUUID().toString().substring(0, 8));
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        partyId,
+                        List.of(new IdentityGrant("account:read", "SELF", partyId.toString()))));
+        OffsetDateTime asOf = OffsetDateTime.parse("2026-12-21T12:00:00Z");
+        when(ledgerBalanceClient.getBalance(account.accountId(), "none"))
+                .thenReturn(new LedgerBalance(account.accountId(), "VND", new BigDecimal("125000.35"), asOf));
+
+        var response = rest.exchange(
+                "/v1/accounts/" + account.accountId() + "/balance",
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode body = new ObjectMapper().readTree(response.getBody());
+        assertThat(body.path("accountId").asText()).isEqualTo(account.accountId().toString());
+        assertThat(body.path("currency").asText()).isEqualTo("VND");
+        assertThat(body.path("postedBalance").asText()).isEqualTo("125000.35");
+        assertThat(body.path("asOf").asText()).isEqualTo("2026-12-21T12:00:00Z");
+        verify(ledgerBalanceClient).getBalance(account.accountId(), "none");
+    }
+
+    @Test
+    void customerCannotReadAnotherPartysBalanceAndLedgerIsNotCalled() {
+        UUID ownerPartyId = UUID.randomUUID();
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        AccountResponse account = createAccount(
+                ownerPartyId, "BAL-" + UUID.randomUUID().toString().substring(0, 8));
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        ownerPartyId,
+                        List.of(new IdentityGrant("account:read", "SELF", UUID.randomUUID().toString()))));
+
+        var response = rest.exchange(
+                "/v1/accounts/" + account.accountId() + "/balance",
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        verify(ledgerBalanceClient, never()).getBalance(account.accountId(), "none");
+    }
+
+    @Test
+    void ledgerFailureIsNotReturnedAsAZeroBalance() throws Exception {
+        UUID partyId = UUID.randomUUID();
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        AccountResponse account = createAccount(
+                partyId, "BAL-" + UUID.randomUUID().toString().substring(0, 8));
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        partyId,
+                        List.of(new IdentityGrant("account:read", "SELF", partyId.toString()))));
+        when(ledgerBalanceClient.getBalance(account.accountId(), "none"))
+                .thenThrow(new LedgerBalanceClient.LedgerBalanceUnavailableException(null));
+
+        var response = rest.exchange(
+                "/v1/accounts/" + account.accountId() + "/balance",
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(new ObjectMapper().readTree(response.getBody()).has("postedBalance")).isFalse();
+    }
+
+    @Test
+    void balanceEndpointRejectsRequestsWithoutBearerToken() {
+        var response = rest.exchange(
+                "/v1/accounts/" + UUID.randomUUID() + "/balance",
+                org.springframework.http.HttpMethod.GET,
+                HttpEntity.EMPTY,
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        verify(ledgerBalanceClient, never()).getBalance(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
     void customerCannotReadAnAccountOutsideIdentityPartyScope() {
         UUID ownerPartyId = UUID.randomUUID();
-        Jwt jwt = staffJwt();
-        when(jwtDecoder.decode(anyString())).thenReturn(jwt);
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        AccountResponse account = createAccount(
+                ownerPartyId, "ACC-" + UUID.randomUUID().toString().substring(0, 8));
         when(identityPrincipalClient.currentPrincipal("test-token"))
                 .thenReturn(new IdentityPrincipal(
                         UUID.randomUUID(),
                         UUID.randomUUID(),
                         List.of(new IdentityGrant("account:read", "SELF", ownerPartyId.toString()))));
         HttpHeaders headers = bearerHeaders();
-        headers.set("Idempotency-Key", "account-create-" + UUID.randomUUID());
-        when(partyReferenceClient.findById(ownerPartyId, "none")).thenReturn(Optional.of(
-                new PartyReference(ownerPartyId, "INDIVIDUAL", "ACTIVE")));
-        CreateAccountRequest request = new CreateAccountRequest(
-                ownerPartyId, "ACC-" + UUID.randomUUID().toString().substring(0, 8));
-
-        var created = rest.postForEntity("/v1/accounts",
-                new HttpEntity<>(request, headers), AccountResponse.class);
-        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 
         var read = rest.exchange(
-                "/v1/accounts/" + created.getBody().accountId(),
+                "/v1/accounts/" + account.accountId(),
                 org.springframework.http.HttpMethod.GET,
                 new HttpEntity<>(headers),
                 String.class);
@@ -425,6 +553,11 @@ class AccountEndpointIntegrationTests {
     }
 
     private AccountResponse createAccount(UUID partyId, String accountNumber) {
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        partyId,
+                        List.of(new IdentityGrant("account:create", "SELF", partyId.toString()))));
         when(partyReferenceClient.findById(partyId, "none"))
                 .thenReturn(Optional.of(new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
         HttpHeaders headers = bearerHeaders();

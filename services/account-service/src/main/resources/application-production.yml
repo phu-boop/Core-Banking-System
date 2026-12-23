@@ -4,3 +4,6 @@ account:
   identity:
     base-url: ${IDENTITY_SERVICE_BASE_URL}
     allow-http: false
+  ledger:
+    base-url: ${LEDGER_BASE_URL}
+    allow-http: false

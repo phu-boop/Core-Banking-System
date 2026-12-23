@@ -1,9 +1,7 @@
 package com.banking.platform.transfer.application;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,17 +25,16 @@ public class ChannelAuthorizationService {
     public void requireRetailSubmit(Jwt jwt, UUID processingBranchId,
                                     UUID sourceAccountId, UUID destinationAccountId) {
         List<String> missingPermissions = new ArrayList<>();
-        IdentityPrincipalClient.IdentityPrincipal principal =
-                identityPrincipalClient.get(jwt.getTokenValue());
+        IdentityPrincipalClient.IdentityPrincipal principal = activePrincipal(jwt);
         if (principal == null || principal.partyId() == null) {
             missingPermissions.add("active identity principal");
         }
         if (!hasSelfTransferSubmitGrant(principal)) {
             missingPermissions.add("transfer:submit (SELF scope)");
         }
-        boolean sourceAccountAllowed = hasAccountPermission(jwt, principal, sourceAccountId);
-        boolean destinationAccountAllowed = hasAccountPermission(jwt, principal, destinationAccountId);
-        boolean processingBranchAllowed = hasBranchPermission(jwt, principal, processingBranchId);
+        boolean sourceAccountAllowed = hasAccountPermission(principal, sourceAccountId);
+        boolean destinationAccountAllowed = hasAccountPermission(principal, destinationAccountId);
+        boolean processingBranchAllowed = hasBranchPermission(principal, processingBranchId);
         if (!sourceAccountAllowed) {
             missingPermissions.add("account:read or account:manage (source, ACCOUNT scope)");
         }
@@ -57,6 +54,66 @@ public class ChannelAuthorizationService {
         }
     }
 
+    public void requireRetailTransferRead(Jwt jwt, boolean submittedByCaller) {
+        activePrincipal(jwt);
+        if (!submittedByCaller) {
+            throw new AccessDeniedException("Transfer read permission is required");
+        }
+    }
+
+    public void requireTransferRead(Jwt jwt, UUID organizationId, boolean submittedByCaller) {
+        IdentityPrincipalClient.IdentityPrincipal principal = activePrincipal(jwt);
+        if (!submittedByCaller
+                && !hasScopedIdentityGrant(
+                        principal, "transfer:read", "ORGANIZATION", organizationId)) {
+            throw new AccessDeniedException("Transfer read permission is required");
+        }
+    }
+
+    public void requireTransferExecution(Jwt jwt, UUID organizationId) {
+        IdentityPrincipalClient.IdentityPrincipal principal = activePrincipal(jwt);
+        if (!hasScopedIdentityGrant(
+                principal, "transfer:execute", "ORGANIZATION", organizationId)) {
+            throw new AccessDeniedException("Transfer execution permission is required");
+        }
+    }
+
+    public void requireCorporateSubmit(Jwt jwt, UUID organizationId) {
+        IdentityPrincipalClient.IdentityPrincipal principal = activePrincipal(jwt);
+        if (!hasScopedIdentityGrant(
+                principal, "transfer:submit", "ORGANIZATION", organizationId)
+                && !hasScopedIdentityGrant(
+                        principal, "approval-request:submit", "ORGANIZATION", organizationId)) {
+            throw new AccessDeniedException(
+                    "Organization-scoped corporate transfer submission permission is required");
+        }
+    }
+
+    public void requireApprovalRefresh(Jwt jwt, UUID organizationId) {
+        requireRefreshPermission(
+                jwt, organizationId, "transfer:approval:refresh");
+    }
+
+    public void requirePaymentRefresh(Jwt jwt, UUID organizationId) {
+        requireRefreshPermission(jwt, organizationId, "payment:reconcile");
+    }
+
+    private void requireRefreshPermission(Jwt jwt, UUID organizationId, String permission) {
+        IdentityPrincipalClient.IdentityPrincipal principal = activePrincipal(jwt);
+        if (!hasScopedIdentityGrant(principal, permission, "ORGANIZATION", organizationId)) {
+            throw new AccessDeniedException("Transfer refresh permission is required");
+        }
+    }
+
+    private IdentityPrincipalClient.IdentityPrincipal activePrincipal(Jwt jwt) {
+        IdentityPrincipalClient.IdentityPrincipal principal =
+                identityPrincipalClient.get(jwt.getTokenValue());
+        if (principal == null || principal.userId() == null || principal.grants() == null) {
+            throw new AccessDeniedException("Active Identity principal is required");
+        }
+        return principal;
+    }
+
     private boolean hasSelfTransferSubmitGrant(
             IdentityPrincipalClient.IdentityPrincipal principal) {
         return principal != null && principal.partyId() != null
@@ -67,28 +124,16 @@ public class ChannelAuthorizationService {
                                 && principal.partyId().toString().equals(grant.scopeId()));
     }
 
-    public void requireTransferRead(Jwt jwt, UUID transferId, boolean submittedByCaller) {
-        if (!submittedByCaller
-                && !hasGlobalPermission(jwt, "transfer:read")
-                && !hasScopedPermission(jwt, "transfer:read", transferId)) {
-            throw new AccessDeniedException("Transfer read permission is required");
-        }
-    }
-
     private boolean hasAccountPermission(
-            Jwt jwt, IdentityPrincipalClient.IdentityPrincipal principal, UUID accountId) {
-        return hasGlobalPermission(jwt, "account:manage")
-                || hasGlobalPermission(jwt, "account:read")
-                || hasScopedIdentityGrant(
-                        principal, "account:read", "account:manage", "ACCOUNT", accountId);
+            IdentityPrincipalClient.IdentityPrincipal principal, UUID accountId) {
+        return hasScopedIdentityGrant(
+                principal, "account:read", "account:manage", "ACCOUNT", accountId);
     }
 
     private boolean hasBranchPermission(
-            Jwt jwt, IdentityPrincipalClient.IdentityPrincipal principal, UUID branchId) {
-        return hasGlobalPermission(jwt, "branch:read")
-                || hasGlobalPermission(jwt, "branch:manage")
-                || hasScopedIdentityGrant(
-                        principal, "branch:read", "branch:manage", "BRANCH", branchId);
+            IdentityPrincipalClient.IdentityPrincipal principal, UUID branchId) {
+        return hasScopedIdentityGrant(
+                principal, "branch:read", "branch:manage", "BRANCH", branchId);
     }
 
     private boolean hasScopedIdentityGrant(
@@ -100,27 +145,24 @@ public class ChannelAuthorizationService {
         return principal != null
                 && principal.grants() != null
                 && principal.grants().stream().anyMatch(grant ->
-                        (readPermission.equals(grant.permission())
+                        grant != null
+                                && (readPermission.equals(grant.permission())
                                 || managePermission.equals(grant.permission()))
                                 && scopeType.equals(grant.scopeType())
                                 && resourceId.toString().equals(grant.scopeId()));
     }
 
-    private boolean hasGlobalPermission(Jwt jwt, String permission) {
-        String claimName = permission.substring(0, permission.indexOf(':')) + "_permissions";
-        Object claim = jwt.getClaims().get(claimName);
-        return claim instanceof Collection<?> values
-                && values.stream().anyMatch(permission::equals);
-    }
-
-    private boolean hasScopedPermission(Jwt jwt, String permission, UUID resourceId) {
-        Object claim = jwt.getClaims().get("transfer_grants");
-        if (!(claim instanceof Collection<?> grants)) {
-            return false;
-        }
-        return grants.stream().anyMatch(value -> value instanceof Map<?, ?> grant
-                && permission.equals(grant.get("permission"))
-                && "TRANSFER".equals(grant.get("scopeType"))
-                && resourceId.toString().equals(grant.get("scopeId")));
+    private boolean hasScopedIdentityGrant(
+            IdentityPrincipalClient.IdentityPrincipal principal,
+            String permission,
+            String scopeType,
+            UUID resourceId) {
+        return principal != null
+                && principal.grants() != null
+                && principal.grants().stream().anyMatch(grant ->
+                        grant != null
+                                && permission.equals(grant.permission())
+                                && scopeType.equals(grant.scopeType())
+                                && resourceId.toString().equals(grant.scopeId()));
     }
 }

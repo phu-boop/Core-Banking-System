@@ -2,12 +2,31 @@
   "name": "frontend",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test"
+    "test": "node --test",
+    "dev:internet-banking": "npm run dev --workspace internet-banking",
+    "dev:admin-portal": "npm run dev --workspace admin-portal",
+    "dev:teller-portal": "npm run dev --workspace teller-portal",
+    "lint:internet-banking": "npm run lint --workspace internet-banking",
+    "lint:admin-portal": "npm run lint --workspace admin-portal",
+    "lint:teller-portal": "npm run lint --workspace teller-portal",
+    "typecheck:internet-banking": "npm run typecheck --workspace internet-banking",
+    "typecheck:admin-portal": "npm run typecheck --workspace admin-portal",
+    "typecheck:teller-portal": "npm run typecheck --workspace teller-portal",
+    "test:internet-banking": "npm test --workspace internet-banking",
+    "test:admin-portal": "npm test --workspace admin-portal",
+    "test:teller-portal": "npm test --workspace teller-portal",
+    "build:internet-banking": "npm run build --workspace internet-banking",
+    "build:admin-portal": "npm run build --workspace admin-portal",
+    "build:teller-portal": "npm run build --workspace teller-portal"
   },
   "dependencies": {
     "next": "16.4.6",

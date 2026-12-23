@@ -4,6 +4,7 @@ import com.banking.platform.corporate.application.OrganizationService;
 import com.banking.platform.corporate.domain.OrganizationResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -38,5 +39,10 @@ public class OrganizationController {
     public OrganizationResponse get(@PathVariable UUID organizationId,
                                     @AuthenticationPrincipal Jwt jwt) {
         return organizationService.get(organizationId, jwt);
+    }
+
+    @GetMapping({"/current", "/me"})
+    public List<OrganizationResponse> current(@AuthenticationPrincipal Jwt jwt) {
+        return organizationService.getCurrentOrganizations(jwt);
     }
 }

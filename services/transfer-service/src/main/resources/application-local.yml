@@ -1,8 +1,12 @@
 transfer:
+  ledger:
+    base-url: ${LEDGER_BASE_URL:http://localhost:8086}
+    allow-http: true
   security:
     allow-http: true
   identity:
-    base-url: ${TRANSFER_IDENTITY_BASE_URL:http://localhost:8080}
+    base-url: ${TRANSFER_IDENTITY_BASE_URL:${IDENTITY_SERVICE_BASE_URL:http://localhost:8080}}
+    allow-http: true
 
 spring:
   kafka:

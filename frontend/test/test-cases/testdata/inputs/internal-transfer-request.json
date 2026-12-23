@@ -1,0 +1,7 @@
+{
+  "fromAccountId": "4338db63-97ec-4b24-b6d3-c4e7f9d83bb8",
+  "toAccountId": "8aa2ea55-3b19-4c8f-8fe7-4e1cb14e6ac1",
+  "amount": 100000,
+  "currency": "VND",
+  "idempotencyKey": "baseline-transfer-001"
+}

@@ -61,6 +61,16 @@ public class ApprovalWorkflowService {
         return repository.get(organizationId, approvalId);
     }
 
+    public List<ApprovalRequestResponse> list(UUID organizationId, Jwt jwt) {
+        if (!authorization.canRead(jwt, organizationId)
+                && !authorization.hasApprovalPolicyManagement(jwt, organizationId)
+                && !authorization.hasApprovalRequestSubmission(jwt, organizationId)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Approval request read permission is required");
+        }
+        return repository.list(organizationId);
+    }
+
     public ApprovalDecisionResponse decide(UUID organizationId, UUID approvalId,
                                            ApprovalDecisionRequest request,
                                            String headerIdempotencyKey,
@@ -80,6 +90,8 @@ public class ApprovalWorkflowService {
         if (request.reason() != null && request.reason().length() > 1024) {
             throw new ApprovalRequestValidationException("reason must not exceed 1024 characters");
         }
+        // Authorization is enforced by organization isolation, active Identity resolution,
+        // maker-checker, and the approver eligibility (role + mandate) repository check.
         String idempotencyKey = headerIdempotencyKey;
         if (idempotencyKey == null || idempotencyKey.trim().isEmpty()) {
             idempotencyKey = request.idempotencyKey();

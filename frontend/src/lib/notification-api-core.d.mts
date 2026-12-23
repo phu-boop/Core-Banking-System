@@ -26,6 +26,19 @@ export type NotificationReadResult =
   | { status: "ok"; notification: NotificationInboxItem }
   | NotificationApiError;
 
+export const NOTIFICATION_INBOX_UPDATED_EVENT: "notification-inbox-updated";
+
+export function countUnreadNotifications(
+  notifications: readonly NotificationInboxItem[],
+): number;
+export function formatUnreadNotificationCount(count: number): string | null;
+
+export function buildNotificationEndpoint(
+  baseUrl: URL,
+  path: string,
+  query?: Record<string, string | number>,
+): string;
+
 export function requestNotificationApi(
   url: string,
   accessToken: string,

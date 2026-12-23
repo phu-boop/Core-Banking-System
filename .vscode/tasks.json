@@ -4,14 +4,14 @@
 		{
 			"label": "Dev: Run All",
 			"dependsOn": [
-				"npm: dev - frontend",
 				"Dev: Identity Service",
 				"Dev: Account Service",
 				"Dev: Party Service",
 				"Dev: Branch Service",
 				"Dev: Identity Provisioner",
 				"Dev: Transfer Service",
-				"Dev: Ledger Service"
+				"Dev: Ledger Service",
+				"Dev: Notification Service"
 			],
 			"dependsOrder": "parallel",
 			"group": {
@@ -20,20 +20,6 @@
 			},
 			"problemMatcher": [],
 			"detail": "Start all development services simultaneously"
-		},
-		{
-			"type": "npm",
-			"script": "dev",
-			"path": "frontend",
-			"isBackground": true,
-			"problemMatcher": [],
-			"label": "npm: dev - frontend",
-			"detail": "next dev",
-			"presentation": {
-				"group": "frontend",
-				"reveal": "always",
-				"panel": "dedicated"
-			}
 		},
 		{
 			"label": "Dev: Identity Service",
@@ -111,6 +97,70 @@
 			"isBackground": true,
 			"problemMatcher": [],
 			"detail": "Run Ledger Service on port 8086"
+		},
+		{
+			"label": "Dev: Notification Service",
+			"type": "shell",
+			"command": "set -a; source deploy/local/.env; source services/notification-service/.env; export NOTIFICATION_DATASOURCE_USERNAME=notification_service_app NOTIFICATION_DATASOURCE_PASSWORD=\"$NOTIFICATION_SERVICE_APP_PASSWORD\" SERVER_PORT=8088; set +a; exec ./mvnw -f services/notification-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Notification Service on port 8088"
+		},
+		{
+			"label": "Dev: Banking Frontends",
+			"dependsOn": [
+				"npm: dev - Internet Banking",
+				"npm: dev - Admin Portal",
+				"npm: dev - Teller Portal"
+			],
+			"dependsOrder": "parallel",
+			"problemMatcher": [],
+			"detail": "Start the three independent frontend apps on ports 3000, 3001, and 3002. Configure each app's .env.local first; this does not start backend services. Do not run with Dev: Run All, which starts the legacy frontend on port 3000."
+		},
+		{
+			"type": "npm",
+			"script": "dev:internet-banking",
+			"path": "frontend",
+			"isBackground": true,
+			"problemMatcher": [],
+			"label": "npm: dev - Internet Banking",
+			"detail": "Next.js on http://localhost:3000; configure frontend/apps/internet-banking/.env.local from its .env.example.",
+			"presentation": {
+				"group": "frontend",
+				"reveal": "always",
+				"panel": "dedicated"
+			}
+		},
+		{
+			"type": "npm",
+			"script": "dev:admin-portal",
+			"path": "frontend",
+			"isBackground": true,
+			"problemMatcher": [],
+			"label": "npm: dev - Admin Portal",
+			"detail": "Next.js on http://localhost:3001; configure frontend/apps/admin-portal/.env.local and provision its Keycloak client.",
+			"presentation": {
+				"group": "frontend",
+				"reveal": "always",
+				"panel": "dedicated"
+			}
+		},
+		{
+			"type": "npm",
+			"script": "dev:teller-portal",
+			"path": "frontend",
+			"isBackground": true,
+			"problemMatcher": [],
+			"label": "npm: dev - Teller Portal",
+			"detail": "Next.js on http://localhost:3002; configure frontend/apps/teller-portal/.env.local and provision its Keycloak client.",
+			"presentation": {
+				"group": "frontend",
+				"reveal": "always",
+				"panel": "dedicated"
+			}
 		}
 	]
 }

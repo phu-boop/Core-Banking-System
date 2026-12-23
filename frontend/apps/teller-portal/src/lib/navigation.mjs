@@ -1,0 +1,14 @@
+import { tellerCapabilities } from "./capabilities.mjs";
+
+export const tellerNavigation = [
+  { href: "/", label: "Tổng quan", description: "Bàn giao dịch" },
+  {
+    href: "/user-provisioning",
+    label: "Tạo user",
+    description: "Yêu cầu mở user khách hàng",
+  },
+  ...Object.entries(tellerCapabilities).map(([feature, capability]) => ({
+    href: `/${feature}`,
+    label: capability.title,
+  })),
+];

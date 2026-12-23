@@ -35,6 +35,20 @@ provisioner:
     account-client-secret: ${IDENTITY_PROVISIONER_ACCOUNT_CLIENT_SECRET:}
     keycloak-admin-client-id: ${IDENTITY_PROVISIONER_ADMIN_CLIENT_ID:identity-provisioner-keycloak-admin}
     keycloak-admin-client-secret: ${IDENTITY_PROVISIONER_ADMIN_CLIENT_SECRET:}
+  user-provisioning:
+    keycloak-admin-enabled: ${PROVISIONER_UP_KEYCLOAK_ADMIN_ENABLED:false}
+    realm: ${PROVISIONER_UP_REALM:${KEYCLOAK_REALM:core-banking}}
+    keycloak-admin-url: ${PROVISIONER_UP_KEYCLOAK_ADMIN_URL:${KEYCLOAK_ADMIN_API_BASE_URL:http://localhost:8180}}
+    keycloak-admin-client-id: ${PROVISIONER_UP_ADMIN_CLIENT_ID:}
+    keycloak-admin-client-secret: ${PROVISIONER_UP_ADMIN_CLIENT_SECRET:}
+    party-client-enabled: ${PROVISIONER_UP_PARTY_CLIENT_ENABLED:false}
+    party-service-url: ${PROVISIONER_UP_PARTY_SERVICE_URL:${PARTY_SERVICE_BASE_URL:http://localhost:8081}}
+    party-client-id: ${PROVISIONER_UP_PARTY_CLIENT_ID:}
+    party-client-secret: ${PROVISIONER_UP_PARTY_CLIENT_SECRET:}
+    branch-validation-enabled: ${PROVISIONER_UP_BRANCH_VALIDATION_ENABLED:false}
+    branch-service-url: ${PROVISIONER_UP_BRANCH_SERVICE_URL:${BRANCH_SERVICE_BASE_URL:http://localhost:8082}}
+    branch-client-id: ${PROVISIONER_UP_BRANCH_CLIENT_ID:}
+    branch-client-secret: ${PROVISIONER_UP_BRANCH_CLIENT_SECRET:}
 
 server:
   port: ${SERVER_PORT:8084}

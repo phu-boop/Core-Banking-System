@@ -55,4 +55,25 @@ public class JdbcOrganizationRepository implements OrganizationRepository {
                 organizationId);
         return rows.stream().findFirst();
     }
+
+    @Override
+    public List<OrganizationResponse> findActiveForUser(UUID userId) {
+        return jdbcTemplate.query("""
+                SELECT DISTINCT o.organization_id, o.party_id, o.status,
+                       o.created_at, o.updated_at
+                FROM corporate_schema.organization o
+                JOIN corporate_schema.membership m
+                  ON m.organization_id = o.organization_id
+                WHERE m.user_id = ? AND m.status = 'ACTIVE'
+                  AND o.status = 'ACTIVE'
+                ORDER BY o.created_at, o.organization_id
+                """,
+                (rs, rowNum) -> new OrganizationResponse(
+                        rs.getObject("organization_id", UUID.class),
+                        rs.getObject("party_id", UUID.class),
+                        OrganizationStatus.valueOf(rs.getString("status")),
+                        rs.getTimestamp("created_at").toInstant(),
+                        rs.getTimestamp("updated_at").toInstant()),
+                userId);
+    }
 }

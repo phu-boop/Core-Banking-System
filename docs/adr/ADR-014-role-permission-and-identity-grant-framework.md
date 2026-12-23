@@ -19,7 +19,7 @@ Before this decision was implemented, the Identity schema contained only `user_i
 3. **Keep effective grants as the runtime authorization representation.** Resource services consume grants and remain responsible for resource ownership, organization/branch isolation, transaction state, and other domain rules. Identity does not make resource-level decisions.
 4. **Treat published Role versions as immutable.** A permission change creates a new version. Existing assignments do not silently acquire or lose permissions; migration between versions is explicit and audited.
 5. **Treat each Role Assignment as the source for its derived grants.** Resolve grants from Role Assignment → published Role Version → Permission, deduplicating only the returned permission/scope tuple. Keep each assignment row independent; revoking or expiring one assignment must not remove a permission still supplied by another active assignment. Role-derived grants are not written into the legacy `authorization_grant` table.
-6. **Preserve the existing scope vocabulary:** `SELF`, `ORGANIZATION`, and `BRANCH`. Do not add `REGION`, `GLOBAL`, inheritance, or implicit scope expansion in this decision.
+6. **Use explicit resource scopes.** The initial vocabulary was `SELF`, `ORGANIZATION`, and `BRANCH`; migration V10 added `ACCOUNT` for exact account-resource checks. Do not add `PARTY`, `TRANSFER`, `REGION`, `GLOBAL`, inheritance, or implicit scope expansion without a separate decision.
 7. **Fail closed.** Disabled principals, revoked assignments, unsupported scopes, and expired grant sources are not effective. Expiration must be checked when resolving permissions; a scheduled status update is operational cleanup, not the authorization boundary.
 8. **Use explicit Permission lifecycle status.** Only `ACTIVE` permissions from published Role Versions are returned. `PENDING_IMPLEMENTATION` and `RESTRICTED` permissions are not effective. Do not promote a permission based only on a JWT claim or a database row.
 9. **Keep provisioning controlled.** This implementation adds no public assignment or direct-grant API. The runtime read-only database role remains read-only; any future provisioning workflow needs a separately approved authority model, durable audit, and least-privilege writer identity.
@@ -44,11 +44,11 @@ The implemented fields and constraints are recorded in [Authorization Data Dicti
 - `role_catalog`: globally reusable Role definitions; no organization-owned Identity Roles.
 - `role_version`: draft or published version; published versions are immutable.
 - `role_version_permission`: permissions included in a specific Role version.
-- `role_assignment`: user, published Role version, supported scope, assigner and effective/revocation lifecycle.
+- `role_assignment`: user, published Role version, supported `SELF`, `ACCOUNT`, `ORGANIZATION`, or `BRANCH` scope, assigner and effective/revocation lifecycle.
 - `authorization_grant`: existing legacy grant table; preserved, not used to materialize Role-derived grants.
 - Role Assignment rows remain separate provenance sources; Identity resolves and deduplicates their effective tuples at read time.
 
-The initial catalog includes all ten requested global roles. Only `RETAIL_CUSTOMER` version 1 is published, containing `account:read` (`SELF`); `RETAIL_CUSTOMER` version 2 and the other initial versions remain `DRAFT` because their permissions are not yet enforced through Identity. No Role Assignment is seeded. The approved candidate matrix and permission lifecycle inventory are recorded in the data dictionary.
+The initial catalog includes all ten requested global roles. Retail Customer versions 1-3 are published by V4/V10; other initial versions remain `DRAFT`. Migration V11 activates `account:create`, `account:manage`, and `transfer:read`; V12 activates `party:read` and `party:update` only after owner-service checks are deployed. V13 registers `transfer:approval:refresh` as `RESTRICTED`; payment refresh uses the existing `payment:reconcile` permission, also `RESTRICTED`. V11/V12 abort if matching legacy grants or active Role Assignments exist. No migration publishes a Role Version or seeds a Role Assignment. The approved candidate matrix and permission lifecycle inventory are recorded in the data dictionary.
 
 The `user_identity.party_id` relationship and scope IDs remain logical cross-service references without cross-schema foreign keys. Scope IDs must be validated against an authoritative owner API or approved provisioning workflow, not trusted solely because they appear in a request.
 
@@ -61,7 +61,9 @@ Identity Roles may gate access to a general function, but do not grant Corporate
 - Permission definitions and role assignment become centralized without moving resource authorization out of the owning services.
 - Existing legacy Identity grants remain stored. Only catalog entries with `ACTIVE` status are returned; unknown existing codes are preserved as `PENDING_IMPLEMENTATION`.
 - Role Assignment rows provide grant provenance, so overlapping assignments can be revoked independently.
-- Existing service-specific JWT claims remain transitional until each operation has a tested Identity-based replacement. No claim is removed.
+- Service-specific JWT claims remain only for operations with an explicitly documented transitional path; migrated Account/Branch/Transfer authorization does not fall back to those claims.
+- Party GET/PATCH resolve current Identity grants and require a `SELF` scope matching the Identity-mapped Party. The implementation does not add the unsupported `PARTY` scope or grant staff cross-Party access.
+- Transfer approval/payment refresh requires dedicated restricted permissions scoped to the stored Organization; `transfer:read` cannot authorize a state-changing refresh.
 - Role categories do not prove a user's principal type, and the absence of `GLOBAL` means security/platform roles cannot yet be assigned system-wide.
 
 ## Not decided by this ADR
@@ -82,7 +84,7 @@ Identity Roles may gate access to a general function, but do not grant Corporate
 
 ## Implementation boundary
 
-The initial catalog and resolver are implemented by Identity migrations V3/V4. No default user is assigned a Role. No public catalog, assignment or direct-grant API is included. Resource-service JWT authorization, missing resource ownership checks, and Corporate authorization remain outside this implementation and are tracked as pending or restricted permissions.
+The initial catalog and resolver are implemented by Identity migrations V3/V4; V10 adds the `ACCOUNT` scope and activates the retail-transfer/branch-read permissions, V11 activates guarded Account/Transfer permissions, V12 activates guarded self-scoped Party read/update permissions, and V13 registers a restricted approval-refresh permission. No default user is assigned a Role. No public catalog, assignment or direct-grant API is included. Branch catalog creation uses a separately governed Keycloak client role; restricted transfer execution and refresh remain denied by generic Identity resolution.
 
 ## Related decisions
 

@@ -44,6 +44,20 @@ public class MembershipController {
         return service.listMemberships(organizationId, jwt);
     }
 
+    @GetMapping({"/membership", "/members/me"})
+    public List<MembershipResponse> getCurrentMembership(
+            @PathVariable UUID organizationId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.listCurrentMemberships(organizationId, jwt);
+    }
+
+    @GetMapping({"/mandates", "/members/me/mandates"})
+    public List<MandateResponse> getCurrentMandates(
+            @PathVariable UUID organizationId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.listCurrentMandates(organizationId, jwt);
+    }
+
     @PostMapping("/members/{membershipId}/mandates")
     public ResponseEntity<MandateResponse> createMandate(
             @PathVariable UUID organizationId,

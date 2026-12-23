@@ -2,6 +2,7 @@ package com.banking.platform.account.web;
 
 import com.banking.platform.account.application.AccountService;
 import com.banking.platform.account.integration.IdentityServiceUnavailableException;
+import com.banking.platform.account.integration.LedgerBalanceClient;
 import com.banking.platform.account.integration.PartyReferenceClient;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
@@ -80,5 +81,20 @@ public class AccountExceptionHandler {
                 cause == null ? "none" : cause.getClass().getSimpleName(), correlationId);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(Map.of("error", "Party Service is unavailable"));
+    }
+
+    @ExceptionHandler(LedgerBalanceClient.LedgerBalanceUnavailableException.class)
+    public ResponseEntity<Map<String, String>> ledgerUnavailable(
+            LedgerBalanceClient.LedgerBalanceUnavailableException exception,
+            HttpServletRequest request) {
+        String correlationId = request.getHeader("X-Correlation-ID");
+        if (correlationId == null || correlationId.isBlank()) {
+            correlationId = "none";
+        }
+        Throwable cause = exception.getCause();
+        log.error("Ledger balance unavailable; returning HTTP 503: causeType={}, correlationId={}",
+                cause == null ? "none" : cause.getClass().getSimpleName(), correlationId);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", "Ledger Service is unavailable"));
     }
 }

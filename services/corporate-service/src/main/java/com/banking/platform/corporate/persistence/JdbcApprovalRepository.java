@@ -144,6 +144,32 @@ public class JdbcApprovalRepository implements ApprovalRepository {
                 request.currentStep(), request.submittedAt(), request.completedAt());
     }
 
+    @Override
+    public List<ApprovalRequestResponse> list(UUID organizationId) {
+        return jdbcTemplate.query("""
+                SELECT r.approval_request_id, r.organization_id, r.operation_type,
+                       r.operation_reference, p.policy_version, r.status,
+                       r.submitted_at, r.completed_at,
+                       (SELECT MIN(step_number) FROM corporate_schema.approval_step s
+                        WHERE s.approval_request_id = r.approval_request_id
+                          AND s.status = 'PENDING') AS current_step
+                FROM corporate_schema.approval_request r
+                JOIN corporate_schema.approval_policy p ON p.policy_id = r.policy_id
+                WHERE r.organization_id = ?
+                ORDER BY r.submitted_at DESC, r.approval_request_id
+                """, (resultSet, rowNum) -> new ApprovalRequestResponse(
+                        resultSet.getObject("approval_request_id", UUID.class),
+                        resultSet.getObject("organization_id", UUID.class),
+                        resultSet.getString("operation_type"),
+                        resultSet.getString("operation_reference"),
+                        resultSet.getInt("policy_version"),
+                        ApprovalRequestStatus.valueOf(resultSet.getString("status")),
+                        nullableInt(resultSet, "current_step"),
+                        nullableTimestamp(resultSet.getTimestamp("submitted_at")),
+                        nullableTimestamp(resultSet.getTimestamp("completed_at"))),
+                organizationId);
+    }
+
     @Transactional
     public ApprovalDecisionResponse decide(UUID organizationId, UUID approvalId,
                                            String actorSubject, ApprovalDecision decision,
