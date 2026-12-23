@@ -4,11 +4,14 @@ import com.banking.platform.corporate.domain.OrganizationResponse;
 import com.banking.platform.corporate.domain.PartyType;
 import com.banking.platform.corporate.integration.OidcPartyReferenceClient.PartyServiceUnavailableException;
 import com.banking.platform.corporate.integration.PartyReferenceClient;
+import com.banking.platform.corporate.integration.IdentityPrincipalClient;
 import com.banking.platform.corporate.application.port.out.OrganizationRepository;
 import com.banking.platform.corporate.web.CreateOrganizationRequest;
 import java.util.UUID;
+import java.util.List;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -16,13 +19,16 @@ public class OrganizationService {
     private final OrganizationRepository repository;
     private final PartyReferenceClient partyReferenceClient;
     private final OrganizationAuthorizationService authorization;
+    private final IdentityPrincipalClient identityPrincipalClient;
 
     public OrganizationService(OrganizationRepository repository,
                                PartyReferenceClient partyReferenceClient,
-                               OrganizationAuthorizationService authorization) {
+                               OrganizationAuthorizationService authorization,
+                               IdentityPrincipalClient identityPrincipalClient) {
         this.repository = repository;
         this.partyReferenceClient = partyReferenceClient;
         this.authorization = authorization;
+        this.identityPrincipalClient = identityPrincipalClient;
     }
 
     public OrganizationResponse create(CreateOrganizationRequest request, Jwt jwt, String correlationId) {
@@ -55,6 +61,15 @@ public class OrganizationService {
         }
         return repository.findById(organizationId)
                 .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+    }
+
+    public List<OrganizationResponse> getCurrentOrganizations(Jwt jwt) {
+        UUID userId = identityPrincipalClient.resolve(jwt.getIssuer().toString(), jwt.getSubject())
+                .filter(principal -> "ACTIVE".equals(principal.status()))
+                .map(principal -> principal.userId())
+                .orElseThrow(() -> new AccessDeniedException(
+                        "Authenticated Identity principal is not active"));
+        return repository.findActiveForUser(userId);
     }
 
     private String actor(Jwt jwt) {

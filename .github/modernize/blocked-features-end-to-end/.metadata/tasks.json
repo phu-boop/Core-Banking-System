@@ -29,6 +29,13 @@
       "description": "Replace legacy roadmap and integration placeholders with scoped implementations or honest capability links",
       "reason": "The legacy dashboard and disabled navigation items can imply unavailable finance actions without a verified integration boundary.",
       "requirements": "For legacy customers, approvals, reports/audit, dashboard activity, and quick actions, implement only capabilities backed by verified contracts. Remove disabled placeholder finance actions unless a real workflow is available. Preserve existing Account, Transfer, Notification, and Identity behavior.",
+      "status": "success",
+      "taskSummary": "Reconciled the current legacy frontend against the approved plan and task artifacts. The navigation lists only implemented routes; the dashboard links only to verified Account, internal Transfer, and Notification workflows, presents transaction history as not integrated rather than inventing Ledger-derived data, and contains enabled quick links only. Existing Identity, Account, Transfer, and Notification behavior is preserved. These implementation files already match the frozen baseline snapshot; no source changes were needed. The batch report records 65 frontend tests passing, lint passing, and the mock-configuration production build passing; those checks were not rerun during this reconciliation.",
+      "successCriteriaStatus": {
+        "passBuild": "passed per recorded batch report; not rerun",
+        "generateNewUnitTests": "passed per recorded batch report; not rerun",
+        "passUnitTests": "passed per recorded batch report (65 passed); not rerun"
+      },
       "dependencies": [
         "001-setup-baseline"
       ],
@@ -52,6 +59,13 @@
         "passBuild": "true",
         "generateNewUnitTests": "true",
         "passUnitTests": "true"
+      },
+      "status": "success",
+      "taskSummary": "Implemented the Corporate backend slice: current-user organization discovery, current membership and mandate visibility, organization approval lists and decisions, authoritative transfer submission/read/refresh/execute authorization, and immutable corporate audit history. Added organization, membership, mandate, approval-list persistence queries and transfer organization-scope enforcement.",
+      "successCriteriaStatus": {
+        "passBuild": "passed",
+        "generateNewUnitTests": "passed",
+        "passUnitTests": "passed"
       }
     },
     {

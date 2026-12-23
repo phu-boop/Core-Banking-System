@@ -58,6 +58,12 @@ public class BranchService {
     }
 
     @Transactional(readOnly = true)
+    public BranchResponse getReference(UUID branchId) {
+        return repository.findById(branchId)
+                .orElseThrow(() -> new BranchNotFoundException(branchId));
+    }
+
+    @Transactional(readOnly = true)
     public BranchPage list(BranchStatus status, int page, int size, Jwt jwt) {
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new InvalidPageRequestException();

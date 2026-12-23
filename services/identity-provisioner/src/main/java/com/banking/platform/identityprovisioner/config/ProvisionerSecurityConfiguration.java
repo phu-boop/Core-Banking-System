@@ -29,7 +29,8 @@ import org.slf4j.LoggerFactory;
 @EnableMethodSecurity
 @EnableConfigurationProperties({
     ProvisionerSecurityProperties.class,
-    ProvisionerRetailSeedProperties.class
+    ProvisionerRetailSeedProperties.class,
+    UserProvisioningProperties.class
 })
 public class ProvisionerSecurityConfiguration {
     private static final OAuth2Error INVALID_TOKEN =

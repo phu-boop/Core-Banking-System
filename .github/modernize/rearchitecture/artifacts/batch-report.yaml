@@ -1,0 +1,51 @@
+batch_id: "t1-003-internet-banking-corporate"
+completed_tasks:
+  - "t1"
+  - "003-internet-banking-corporate"
+blocked_tasks: []
+required_endpoints: []
+endpoint_probes: []
+files_changed:
+  "t1":
+    - file: "services/corporate-service/src/main/java/com/banking/platform/corporate/application/OrganizationService.java"
+      change_type: "modified"
+      description: "Added active Identity resolved current-user organization discovery"
+    - file: "services/corporate-service/src/main/java/com/banking/platform/corporate/application/MembershipService.java"
+      change_type: "modified"
+      description: "Added current-user membership and mandate visibility"
+    - file: "services/corporate-service/src/main/java/com/banking/platform/corporate/application/ApprovalWorkflowService.java"
+      change_type: "modified"
+      description: "Added organization approval list and preserved eligibility/maker-checker decisions"
+    - file: "services/transfer-service/src/main/java/com/banking/platform/transfer/application/ChannelAuthorizationService.java"
+      change_type: "modified"
+      description: "Added organization-scoped corporate transfer submit authorization"
+upstream_artifacts_consumed:
+  "t1":
+    - artifact: ".github/modernize/blocked-features-end-to-end/plan.md"
+      used_for: "Corporate workspace and authorization acceptance scope"
+    - artifact: ".github/modernize/blocked-features-end-to-end/.metadata/tasks.json"
+      used_for: "Task 003 requirements and success criteria"
+evidence_mapping:
+  "t1":
+    - upstream: "plan.md#Corporate flows"
+      output: "OrganizationService and MembershipService"
+      evidence: "Corporate and transfer module Surefire reports"
+    - upstream: "tasks.json#003-internet-banking-corporate"
+      output: "Corporate and transfer service source changes"
+      evidence: "t1-backend.md"
+test_results:
+  "corporate-service":
+    command: "./mvnw -q -pl services/corporate-service -am test"
+    passed: 22
+    failed: 0
+    skipped: 0
+    failures: []
+  "transfer-service":
+    command: "./mvnw -q -pl services/transfer-service -am test"
+    passed: 50
+    failed: 0
+    skipped: 0
+    failures: []
+protocol_violation: false
+errors: []
+warnings: []

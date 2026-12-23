@@ -12,6 +12,10 @@ public interface MembershipRepository {
 
     List<MembershipResponse> listMemberships(UUID organizationId);
 
+    List<MembershipResponse> listMembershipsForUser(UUID organizationId, UUID userId);
+
+    List<MandateResponse> listMandatesForUser(UUID organizationId, UUID userId);
+
     MandateResponse createMandate(UUID organizationId, UUID membershipId,
                                   String mandateScope, String actor,
                                   String correlationId);

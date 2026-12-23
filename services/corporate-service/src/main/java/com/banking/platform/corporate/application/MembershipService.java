@@ -51,6 +51,18 @@ public class MembershipService {
         return repository.listMemberships(organizationId);
     }
 
+    public List<MembershipResponse> listCurrentMemberships(UUID organizationId, Jwt jwt) {
+        authorization.requireApprovalRequestSubmission(jwt, organizationId);
+        UUID userId = actorUserId(jwt);
+        return repository.listMembershipsForUser(organizationId, userId);
+    }
+
+    public List<MandateResponse> listCurrentMandates(UUID organizationId, Jwt jwt) {
+        authorization.requireApprovalRequestSubmission(jwt, organizationId);
+        UUID userId = actorUserId(jwt);
+        return repository.listMandatesForUser(organizationId, userId);
+    }
+
     public MandateResponse createMandate(UUID organizationId, UUID membershipId,
                                          CreateMandateRequest request,
                                          Jwt jwt,

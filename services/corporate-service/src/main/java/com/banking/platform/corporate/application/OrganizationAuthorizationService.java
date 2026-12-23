@@ -42,6 +42,19 @@ public class OrganizationAuthorizationService {
                 || hasApprovalPolicyManagement(jwt, organizationId);
     }
 
+    public boolean hasApprovalDecision(Jwt jwt, UUID organizationId) {
+        return hasScopedPermission(jwt, "approval-request:decide", organizationId)
+                || hasApprovalRequestSubmission(jwt, organizationId)
+                || hasApprovalPolicyManagement(jwt, organizationId);
+    }
+
+    public void requireApprovalDecision(Jwt jwt, UUID organizationId) {
+        if (!hasApprovalDecision(jwt, organizationId)) {
+            throw new AccessDeniedException(
+                    "Organization-scoped approval decision permission is required");
+        }
+    }
+
     public void requireMembershipManagement(Jwt jwt, UUID organizationId) {
         if (!hasScopedPermission(jwt, "membership:manage", organizationId)
                 && !hasScopedPermission(jwt, "approval-policy:manage", organizationId)) {
