@@ -14,6 +14,8 @@ public interface ApprovalRepository {
 
     ApprovalRequestResponse get(UUID organizationId, UUID approvalId);
 
+    List<ApprovalRequestResponse> list(UUID organizationId);
+
     ApprovalDecisionResponse decide(UUID organizationId, UUID approvalId,
                                     String actorSubject, ApprovalDecision decision,
                                     String reason, String idempotencyKey,

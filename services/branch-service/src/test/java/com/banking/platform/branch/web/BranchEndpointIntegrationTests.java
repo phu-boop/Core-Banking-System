@@ -236,6 +236,33 @@ class BranchEndpointIntegrationTests {
     }
 
     @Test
+    void internalReferenceRequiresDedicatedClientRoleAndReturnsMinimalFields() throws Exception {
+        ResponseEntity<String> created = post("admin-token", "HCM-04", "Ho Chi Minh");
+        UUID branchId = UUID.fromString(
+                objectMapper.readTree(created.getBody()).get("branchId").asText());
+        when(jwtDecoder.decode("branch-reference-token")).thenReturn(
+                jwtWithClientRoles("branch-reference-token", "branch-reference-subject",
+                        List.of("branch-reference-reader")));
+        when(jwtDecoder.decode("no-branch-reference-role")).thenReturn(
+                jwtWithClientRoles("no-branch-reference-role", "no-role-subject", List.of()));
+
+        ResponseEntity<String> denied = restTemplate.exchange(
+                "/internal/v1/branches/" + branchId + "/reference", HttpMethod.GET,
+                new HttpEntity<>(headers("no-branch-reference-role")), String.class);
+        assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<String> allowed = restTemplate.exchange(
+                "/internal/v1/branches/" + branchId + "/reference", HttpMethod.GET,
+                new HttpEntity<>(headers("branch-reference-token")), String.class);
+        assertThat(allowed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(allowed.getBody())
+                .contains(branchId.toString())
+                .contains("\"status\":\"ACTIVE\"")
+                .doesNotContain("\"name\"")
+                .doesNotContain("\"code\"");
+    }
+
+    @Test
     void runtimeRoleCanReadOwnedDataButCannotAccessMigrationOrOtherSchemas() {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM branch_schema.branch", Integer.class)).isZero();
@@ -275,6 +302,20 @@ class BranchEndpointIntegrationTests {
                 .audience(List.of(AUDIENCE))
                 .claim("branch_permissions", permissions)
                 .claim("branch_grants", grants)
+                .issuedAt(now.minusSeconds(30))
+                .expiresAt(now.plusSeconds(300))
+                .build();
+    }
+
+    private static Jwt jwtWithClientRoles(String token, String subject, List<String> roles) {
+        Instant now = Instant.now();
+        return Jwt.withTokenValue(token)
+                .header("alg", "RS256")
+                .issuer(ISSUER)
+                .subject(subject)
+                .audience(List.of(AUDIENCE))
+                .claim("resource_access", Map.of(
+                        "branch-service", Map.of("roles", roles)))
                 .issuedAt(now.minusSeconds(30))
                 .expiresAt(now.plusSeconds(300))
                 .build();

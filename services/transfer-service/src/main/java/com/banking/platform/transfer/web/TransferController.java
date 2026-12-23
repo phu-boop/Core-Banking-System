@@ -68,6 +68,10 @@ public class TransferController {
                                  @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
                                  @AuthenticationPrincipal Jwt jwt,
                                  HttpServletRequest servletRequest) {
+        if (request.organizationId() == null) {
+            throw new IllegalArgumentException("organizationId is required");
+        }
+        channelAuthorization.requireCorporateSubmit(jwt, request.organizationId());
         return service.submit(request, idempotencyKey, jwt.getSubject(),
                 jwt.getTokenValue(), correlationId(servletRequest));
     }

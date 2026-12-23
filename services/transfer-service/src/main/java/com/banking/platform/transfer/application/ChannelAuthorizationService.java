@@ -78,6 +78,17 @@ public class ChannelAuthorizationService {
         }
     }
 
+    public void requireCorporateSubmit(Jwt jwt, UUID organizationId) {
+        IdentityPrincipalClient.IdentityPrincipal principal = activePrincipal(jwt);
+        if (!hasScopedIdentityGrant(
+                principal, "transfer:submit", "ORGANIZATION", organizationId)
+                && !hasScopedIdentityGrant(
+                        principal, "approval-request:submit", "ORGANIZATION", organizationId)) {
+            throw new AccessDeniedException(
+                    "Organization-scoped corporate transfer submission permission is required");
+        }
+    }
+
     public void requireApprovalRefresh(Jwt jwt, UUID organizationId) {
         requireRefreshPermission(
                 jwt, organizationId, "transfer:approval:refresh");

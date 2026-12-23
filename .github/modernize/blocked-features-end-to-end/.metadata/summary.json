@@ -21,6 +21,23 @@
         "Reconcile the identity-provisioner fixture count before claiming the full Maven reactor is green.",
         "Replace mock decisions with real/testcontainer resources only through a separately approved infra cycle."
       ]
+    },
+    {
+      "id": "003-internet-banking-corporate",
+      "type": "transform",
+      "goalStatus": {
+        "totalTestCases": 72,
+        "passed": 72,
+        "failed": 0,
+        "allCasesPassed": true,
+        "testCasesFile": "target/surefire-reports"
+      },
+      "risks": [
+        "Frontend corporate workspace UI and BFF integration remain for t2."
+      ],
+      "followUps": [
+        "Implement the Internet Banking corporate workspace UI and BFF integration in task t2."
+      ]
     }
   ]
 }

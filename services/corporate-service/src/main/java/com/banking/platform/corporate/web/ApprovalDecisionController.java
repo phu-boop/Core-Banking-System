@@ -39,6 +39,13 @@ public class ApprovalDecisionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @GetMapping
+    public List<ApprovalRequestResponse> list(
+            @PathVariable UUID organizationId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.list(organizationId, jwt);
+    }
+
     @GetMapping("/{approvalId}")
     public ApprovalRequestResponse get(
             @PathVariable UUID organizationId,
