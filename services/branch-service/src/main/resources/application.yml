@@ -13,6 +13,9 @@ spring:
     enabled: false
 
 branch:
+  identity:
+    base-url: ${IDENTITY_SERVICE_BASE_URL:}
+    allow-http: false
   security:
     issuer-uri: ${KEYCLOAK_ISSUER_URI:}
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}

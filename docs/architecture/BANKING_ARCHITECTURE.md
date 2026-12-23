@@ -37,6 +37,7 @@ Ngày phê duyệt lịch sử không được cung cấp; xem từng ADR. Công
 - Dùng `BigDecimal` trong Java và `NUMERIC` trong PostgreSQL; Redis không phải nguồn chuẩn cho số dư.
 - Dùng idempotency, concurrency control và Transactional Outbox cho các luồng tài chính.
 - Authorization phải được kiểm tra tại service sở hữu nghiệp vụ và resource, không chỉ ở gateway.
+- Ledger validates service bearer tokens against its issuer and audience and enforces a distinct client role for posting, reversal, journal/operation reads and balance reads. Internal routes and cluster networking are not authorization boundaries; service credentials are provisioned outside source control.
 - Phân biệt trạng thái đã xác nhận với đề xuất; không giả định provider, giao thức hay quy tắc settlement chưa được chốt.
 
 ## Bounded Contexts / Context Map
@@ -76,7 +77,7 @@ flowchart LR
 Các đường nối mô tả quan hệ nghiệp vụ hoặc giao tiếp dự kiến, không phải foreign key. Cơ chế đồng bộ cụ thể giữa một số context là **PROPOSED** và cần review.
 
 ## Component Diagram
-
+ 
 ```mermaid
 flowchart TB
   subgraph Channels["Kênh — ACCEPTED"]
@@ -173,7 +174,7 @@ flowchart TB
 ## Security Architecture
 
 - Keycloak/OIDC is the accepted initial Identity Provider; Authorization Code + PKCE is for interactive users and Client Credentials for machine identities. Keycloak owns login and token issuance; see [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md).
-- **ACCEPTED:** RBAC plus scoped grants and resource-level authorization; initial scopes are `SELF`, `ORGANIZATION` and `BRANCH`. Complete roles, grant inheritance and detailed permission vocabulary remain OPEN.
+- **ACCEPTED:** RBAC plus scoped grants and resource-level authorization; supported scopes are `SELF`, `ACCOUNT`, `ORGANIZATION` and `BRANCH` (ADR-014/V10). Migrated Account create/manage, Branch visibility and Transfer reads resolve the active principal and grants from Identity; each owning service checks the exact resource scope. Branch catalog creation requires a separately provisioned `branch-catalog-admin` client role. Transfer execution remains restricted and denied until a controlled workflow is approved.
 - Maker–Checker phải được thực thi trong Corporate/approval workflow và được kiểm tra tại service xử lý lệnh, không tin cậy chỉ vào gateway.
 - Mỗi service kiểm tra authorization cho resource mà service sở hữu.
 - Audit các thao tác nhạy cảm, quyết định duyệt và kết quả financial operation; tránh ghi secret hoặc dữ liệu nhạy cảm không cần thiết.

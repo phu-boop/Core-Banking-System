@@ -60,6 +60,47 @@ public class JdbcMembershipRepository implements MembershipRepository {
                 organizationId);
     }
 
+    @Override
+    public List<MembershipResponse> listMembershipsForUser(UUID organizationId, UUID userId) {
+        requireOrganization(organizationId);
+        return jdbcTemplate.query("""
+                SELECT membership_id, organization_id, user_id, role_code, status,
+                       created_at, updated_at
+                FROM corporate_schema.membership
+                WHERE organization_id = ? AND user_id = ? AND status = 'ACTIVE'
+                ORDER BY created_at, membership_id
+                """, (resultSet, rowNum) -> new MembershipResponse(
+                        resultSet.getObject("membership_id", UUID.class),
+                        resultSet.getObject("organization_id", UUID.class),
+                        resultSet.getObject("user_id", UUID.class),
+                        resultSet.getString("role_code"),
+                        resultSet.getString("status"),
+                        resultSet.getTimestamp("created_at").toInstant(),
+                        resultSet.getTimestamp("updated_at").toInstant()),
+                organizationId, userId);
+    }
+
+    @Override
+    public List<MandateResponse> listMandatesForUser(UUID organizationId, UUID userId) {
+        requireOrganization(organizationId);
+        return jdbcTemplate.query("""
+                SELECT d.mandate_id, d.membership_id, d.mandate_scope, d.status,
+                       d.created_at, d.updated_at
+                FROM corporate_schema.mandate d
+                JOIN corporate_schema.membership m ON m.membership_id = d.membership_id
+                WHERE m.organization_id = ? AND m.user_id = ? AND m.status = 'ACTIVE'
+                  AND d.status = 'ACTIVE'
+                ORDER BY d.created_at, d.mandate_id
+                """, (resultSet, rowNum) -> new MandateResponse(
+                        resultSet.getObject("mandate_id", UUID.class),
+                        resultSet.getObject("membership_id", UUID.class),
+                        resultSet.getString("mandate_scope"),
+                        resultSet.getString("status"),
+                        resultSet.getTimestamp("created_at").toInstant(),
+                        resultSet.getTimestamp("updated_at").toInstant()),
+                organizationId, userId);
+    }
+
     @Transactional
     public MandateResponse createMandate(UUID organizationId, UUID membershipId,
                                          String mandateScope, String actor,

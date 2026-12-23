@@ -55,7 +55,7 @@ export default async function AccountsPage() {
                 <h1 id="accounts-title">Tài khoản</h1>
                 <p>
                   Danh sách chỉ gồm tài khoản thuộc hồ sơ của bạn. Số tài khoản được che một phần;
-                  số dư và giao dịch không hiển thị tại đây.
+                  số dư hiển thị là số dư đã ghi sổ từ Ledger, không phải số dư khả dụng.
                 </p>
               </div>
               <span className="secure-label">Chỉ đọc · Theo quyền Identity</span>

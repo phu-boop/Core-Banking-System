@@ -46,6 +46,16 @@ spec:
                 secretKeyRef:
                   name: transfer-corporate-client-credentials
                   key: client-secret
+            - name: TRANSFER_LEDGER_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: transfer-service-ledger-client-credentials
+                  key: client-id
+            - name: TRANSFER_LEDGER_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: transfer-service-ledger-client-credentials
+                  key: client-secret
           ports:
             - name: http
               containerPort: 8085

@@ -1,4 +1,5 @@
 import { auth, signIn } from "@/auth";
+import Link from "next/link";
 import { signOutAction } from "@/app/actions";
 import { Icon } from "@/components/icon";
 import { WorkspaceSidebar } from "@/components/workspace-sidebar";
@@ -12,16 +13,16 @@ import { connection } from "next/server";
 export const instant = false;
 
 const summaries = [
-  { label: "Tài khoản", icon: "accounts" as const },
-  { label: "Giao dịch hôm nay", icon: "transfers" as const },
-  { label: "Chờ phê duyệt", icon: "approvals" as const },
+  { label: "Tài khoản", icon: "accounts" as const, href: "/accounts", caption: "Xem danh mục tài khoản của bạn" },
+  { label: "Chuyển tiền nội bộ", icon: "transfers" as const, href: "/transfers/internal", caption: "Bắt đầu một giao dịch nội bộ" },
+  { label: "Thông báo", icon: "notifications" as const, href: "/notifications", caption: "Xem thông báo do dịch vụ trả về" },
 ];
 
 const services = [
   { key: "identity", label: "Identity", detail: "Đăng nhập và phân quyền" },
-  { key: "account", label: "Account & Ledger", detail: "Tài khoản và sổ cái" },
-  { key: "transfer", label: "Transfer & Payment", detail: "Chuyển tiền và thanh toán" },
-  { key: "corporate", label: "Corporate", detail: "Phê duyệt doanh nghiệp" },
+  { key: "account", label: "Account", detail: "Danh mục tài khoản" },
+  { key: "transfer", label: "Transfer", detail: "Chuyển tiền nội bộ" },
+  { key: "notification", label: "Notification", detail: "Hộp thông báo" },
 ];
 
 function getIdentityPresentation(identity: IdentityLookup) {
@@ -250,13 +251,12 @@ export default async function Home() {
                   <span className="summary-icon">
                     <Icon name={summary.icon} size={19} />
                   </span>
-                  <span className="summary-placeholder-label">CHƯA KẾT NỐI</span>
+                  <Link className="summary-placeholder-label" href={summary.href}>
+                    MỞ
+                  </Link>
                 </div>
                 <h2>{summary.label}</h2>
-                <p className="summary-value" aria-label="Chưa có dữ liệu">
-                  —
-                </p>
-                <p className="summary-caption">Sẽ hiển thị sau khi tích hợp dịch vụ</p>
+                <p className="summary-caption">{summary.caption}</p>
               </article>
             ))}
           </section>
@@ -268,9 +268,9 @@ export default async function Home() {
                   <p className="eyebrow">THEO DÕI</p>
                   <h2 id="activity-title">Hoạt động gần đây</h2>
                 </div>
-                <button className="button button-secondary" type="button" disabled>
-                  Xem tất cả
-                </button>
+                <Link className="button button-secondary" href="/notifications">
+                  Xem thông báo
+                </Link>
               </div>
               <div className="table-scroll">
                 <table className="activity-table">
@@ -289,9 +289,9 @@ export default async function Home() {
                           <span className="empty-state-icon">
                             <Icon name="activity" size={22} />
                           </span>
-                          <strong>Chưa có hoạt động để hiển thị</strong>
+                          <strong>Chưa có lịch sử giao dịch được tích hợp</strong>
                           <span>
-                            Danh sách sẽ được cập nhật khi các dịch vụ giao dịch được kết nối.
+                            Lịch sử giao dịch không được suy diễn từ Ledger; hãy dùng các luồng tài khoản và chuyển tiền đã xác minh.
                           </span>
                         </div>
                       </td>
@@ -310,7 +310,7 @@ export default async function Home() {
                 <span className="integration-count">04</span>
               </div>
               <p className="integration-description">
-                Các nguồn dữ liệu dự kiến cho màn hình vận hành.
+                Các capability đã có trong legacy workspace.
               </p>
               <ul className="service-list">
                 {services.map((service) => (
@@ -323,14 +323,14 @@ export default async function Home() {
                     <span
                       className={`service-status ${service.key === "identity" ? identityPresentation.className : ""}`}
                     >
-                      {service.key === "identity" ? identityPresentation.serviceLabel : "Chưa kết nối"}
+                      {service.key === "identity" ? identityPresentation.serviceLabel : "Đã hỗ trợ"}
                     </span>
                   </li>
                 ))}
               </ul>
               <div className="integration-footnote">
                 <Icon name="info" size={15} />
-                <span>Trạng thái dịch vụ chưa được kiểm tra.</span>
+                <span>Chỉ liệt kê capability đã có route trong workspace.</span>
               </div>
             </aside>
           </div>
@@ -339,17 +339,17 @@ export default async function Home() {
             <div>
               <p className="eyebrow">BƯỚC TIẾP THEO</p>
               <h2 id="quick-actions-title">Thao tác nhanh</h2>
-              <p>Các thao tác tài chính sẽ khả dụng sau khi tích hợp API và xác thực người dùng.</p>
+              <p>Mở trực tiếp luồng tài khoản hoặc chuyển tiền nội bộ đã xác minh.</p>
             </div>
             <div className="quick-action-buttons">
-              <button className="button button-primary" type="button" disabled>
+                <Link className="button button-primary" href="/transfers/internal">
                 <Icon name="transfers" size={17} />
                 Tạo giao dịch
-              </button>
-              <button className="button button-secondary" type="button" disabled>
-                <Icon name="approvals" size={17} />
-                Mở danh sách phê duyệt
-              </button>
+                </Link>
+                <Link className="button button-secondary" href="/accounts">
+                  <Icon name="accounts" size={17} />
+                  Xem tài khoản
+                </Link>
             </div>
           </section>
 

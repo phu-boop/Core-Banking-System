@@ -76,6 +76,22 @@ class ChannelAuthorizationServiceTests {
     }
 
     @Test
+    void globalAccountAndBranchClaimsDoNotReplaceIdentityResourceGrants() {
+        UUID partyId = UUID.randomUUID();
+        UUID accountA = UUID.randomUUID();
+        UUID accountB = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        ChannelAuthorizationService service = identityService(partyId, List.of(
+                grant("transfer:submit", "SELF", partyId)));
+        Jwt jwt = jwt(Map.of(
+                "account_permissions", List.of("account:read", "account:manage"),
+                "branch_permissions", List.of("branch:read", "branch:manage")));
+
+        assertThrows(AccessDeniedException.class,
+                () -> service.requireRetailSubmit(jwt, branchId, accountA, accountB));
+    }
+
+    @Test
     void identitySubmitGrantIsRequired() {
         UUID partyId = UUID.randomUUID();
         UUID accountA = UUID.randomUUID();
@@ -108,12 +124,77 @@ class ChannelAuthorizationServiceTests {
     }
 
     @Test
-    void globalTransferReadPermissionStillAllowsOperationsAccess() {
-        ChannelAuthorizationService service = identityService(UUID.randomUUID(), List.of());
-        Jwt jwt = jwt(Map.of("transfer_permissions", List.of("transfer:read")));
+    void organizationScopedIdentityGrantAllowsCorporateTransferRead() {
+        UUID organizationId = UUID.randomUUID();
+        ChannelAuthorizationService service = identityService(UUID.randomUUID(), List.of(
+                grant("transfer:read", "ORGANIZATION", organizationId)));
 
         assertDoesNotThrow(() ->
-                service.requireTransferRead(jwt, UUID.randomUUID(), false));
+                service.requireTransferRead(jwt(Map.of()), organizationId, false));
+        assertThrows(AccessDeniedException.class,
+                () -> service.requireTransferRead(jwt(Map.of()), UUID.randomUUID(), false));
+    }
+
+    @Test
+    void legacyGlobalAndTransferScopeClaimsDoNotGrantCorporateRead() {
+        UUID organizationId = UUID.randomUUID();
+        ChannelAuthorizationService service = identityService(UUID.randomUUID(), List.of());
+        Jwt legacyJwt = jwt(Map.of(
+                "transfer_permissions", List.of("transfer:read"),
+                "transfer_grants", List.of(Map.of(
+                        "permission", "transfer:read",
+                        "scopeType", "TRANSFER",
+                        "scopeId", UUID.randomUUID().toString()))));
+
+        assertThrows(AccessDeniedException.class,
+                () -> service.requireTransferRead(legacyJwt, organizationId, false));
+    }
+
+    @Test
+    void executionRequiresRestrictedOrganizationScopedIdentityGrant() {
+        UUID organizationId = UUID.randomUUID();
+        ChannelAuthorizationService service = identityService(UUID.randomUUID(), List.of(
+                grant("transfer:execute", "ORGANIZATION", organizationId)));
+
+        assertDoesNotThrow(() -> service.requireTransferExecution(jwt(Map.of()), organizationId));
+        assertThrows(AccessDeniedException.class,
+                () -> service.requireTransferExecution(jwt(Map.of()), UUID.randomUUID()));
+        assertThrows(AccessDeniedException.class, () -> identityService(
+                UUID.randomUUID(), List.of()).requireTransferExecution(
+                        jwt(Map.of("transfer_permissions", List.of("transfer:execute"))),
+                        organizationId));
+    }
+
+    @Test
+    void transferRefreshRequiresDedicatedOrganizationScopedGrants() {
+        UUID organizationId = UUID.randomUUID();
+        ChannelAuthorizationService readOnlyService = identityService(UUID.randomUUID(), List.of(
+                grant("transfer:read", "ORGANIZATION", organizationId)));
+        assertThrows(AccessDeniedException.class,
+                () -> readOnlyService.requireApprovalRefresh(jwt(Map.of()), organizationId));
+        assertThrows(AccessDeniedException.class,
+                () -> readOnlyService.requirePaymentRefresh(jwt(Map.of()), organizationId));
+
+        ChannelAuthorizationService refreshService = identityService(UUID.randomUUID(), List.of(
+                grant("transfer:approval:refresh", "ORGANIZATION", organizationId),
+                grant("payment:reconcile", "ORGANIZATION", organizationId)));
+        assertDoesNotThrow(
+                () -> refreshService.requireApprovalRefresh(jwt(Map.of()), organizationId));
+        assertDoesNotThrow(
+                () -> refreshService.requirePaymentRefresh(jwt(Map.of()), organizationId));
+        assertThrows(AccessDeniedException.class,
+                () -> refreshService.requireApprovalRefresh(jwt(Map.of()), UUID.randomUUID()));
+        assertThrows(AccessDeniedException.class,
+                () -> refreshService.requirePaymentRefresh(jwt(Map.of()), UUID.randomUUID()));
+    }
+
+    @Test
+    void retailReadAndReconcileRequireActiveIdentityAndSubmittingUser() {
+        ChannelAuthorizationService service = identityService(UUID.randomUUID(), List.of());
+
+        assertDoesNotThrow(() -> service.requireRetailTransferRead(jwt(Map.of()), true));
+        assertThrows(AccessDeniedException.class,
+                () -> service.requireRetailTransferRead(jwt(Map.of()), false));
     }
 
     @Test

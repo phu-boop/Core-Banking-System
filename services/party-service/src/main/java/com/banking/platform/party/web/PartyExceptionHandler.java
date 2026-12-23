@@ -5,6 +5,7 @@ import com.banking.platform.party.application.PartyService.PartyNotFoundExceptio
 import com.banking.platform.party.application.PartyService.StalePartyVersionException;
 import com.banking.platform.party.application.PartyService.IdempotencyConflictException;
 import com.banking.platform.party.application.PartyService.IdempotencyInProgressException;
+import com.banking.platform.party.integration.IdentityServiceUnavailableException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +44,13 @@ public class PartyExceptionHandler {
     public ResponseEntity<Map<String, Object>> idempotencyInProgress(IdempotencyInProgressException exception,
                                                              HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, "IDEMPOTENCY_IN_PROGRESS", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(IdentityServiceUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> identityUnavailable(
+            IdentityServiceUnavailableException exception, HttpServletRequest request) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "IDENTITY_AUTHORIZATION_UNAVAILABLE",
+                exception.getMessage(), request);
     }
 
     private ResponseEntity<Map<String, Object>> error(HttpStatus status, String code,

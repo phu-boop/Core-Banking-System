@@ -26,4 +26,5 @@
 - [x] Kafka is approved only for TransferFailed notifications; external provider, production topology and API Gateway remain unresolved.
 - [x] Transfer failure notification requires authoritative terminal outcome and event-id deduplication.
 - [x] In-app inbox ownership and read authorization are explicit.
+- [x] The navigation unread badge uses the caller-scoped inbox response and defines its 100-item counting limit.
 - [x] Development retry/DLQ settings are bounded; production values remain open.

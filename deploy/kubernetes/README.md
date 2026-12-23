@@ -59,8 +59,12 @@ Create each secret in the same namespace as the workloads. Only the listed keys 
 | `reporting-service-db-credentials` | `username`, `password` |
 | `corporate-party-client-credentials` | `client-id`, `client-secret` |
 | `transfer-corporate-client-credentials` | `client-id`, `client-secret` |
+| `account-service-ledger-client-credentials` | `client-id`, `client-secret` |
+| `transfer-service-ledger-client-credentials` | `client-id`, `client-secret` |
 
 Never commit Secret resources or secret values. Provision these through a local secret manager or `kubectl create secret` using ignored local files.
+
+The Account Ledger client must receive the `ledger-service` audience and `ledger-balance-reader` role. The Transfer Ledger client must receive the same audience plus `ledger-journal-writer` and `ledger-journal-reader`. Keep `ledger-journal-reverser` restricted to a separately approved service identity. These Keycloak clients, role assignments, and audience mappers are not created by this Kubernetes overlay.
 
 ## Deploy locally
 

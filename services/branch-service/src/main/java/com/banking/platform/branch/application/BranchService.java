@@ -58,13 +58,18 @@ public class BranchService {
     }
 
     @Transactional(readOnly = true)
+    public BranchResponse getReference(UUID branchId) {
+        return repository.findById(branchId)
+                .orElseThrow(() -> new BranchNotFoundException(branchId));
+    }
+
+    @Transactional(readOnly = true)
     public BranchPage list(BranchStatus status, int page, int size, Jwt jwt) {
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new InvalidPageRequestException();
         }
         List<UUID> visibleBranchIds = authorization.requireListVisibility(jwt);
-        return repository.findPage(status, page, size,
-                visibleBranchIds == null, visibleBranchIds == null ? List.of() : visibleBranchIds);
+        return repository.findPage(status, page, size, false, visibleBranchIds);
     }
 
     private String actor(Jwt jwt) {

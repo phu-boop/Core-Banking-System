@@ -1,0 +1,61 @@
+metadata:
+  generated: "2026-12-22T11:14:53Z"
+  source_tasks: ".github/modernize/blocked-features-end-to-end/.metadata/tasks.json"
+  last_updated: "2026-12-22T11:14:53Z"
+summary:
+  total_tasks: 1
+  completed_tasks: 1
+  in_progress_tasks: 0
+  pending_tasks: 0
+  completion_percentage: 100.0
+tasks:
+  - task_id: "002-legacy-blocked-placeholders"
+    description: "Replace legacy roadmap and integration placeholders with scoped implementations or honest capability links"
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "frontend/src/lib/navigation.mjs"
+          changes:
+            - change_type: "modified"
+              description: "Removed unverified disabled roadmap entries"
+        - file: "frontend/src/app/page.tsx"
+          changes:
+            - change_type: "modified"
+              description: "Added links to verified routes and removed disabled finance actions"
+        - file: "frontend/test/navigation.test.mjs"
+          changes:
+            - change_type: "modified"
+              description: "Added placeholder absence regression coverage"
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test --prefix frontend"
+        passed: 65
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "Lint passed; production build passed with mock HTTPS configuration."
+    upstream_trace:
+      plan_item: "Legacy placeholder scope"
+      requirements:
+        - "Implement only capabilities backed by verified contracts"
+        - "Remove disabled placeholder finance actions"
+        - "Preserve existing account, transfer, notification, and identity behavior"
+      full_trace: "plan.md#Legacy → 002-legacy-blocked-placeholders → verified route links"
+pending_tasks: []
+untracked_changes: []
+traceability_chain:
+  - chain_id: "TRACE-002"
+    requirement: "Replace legacy roadmap and integration placeholders"
+    tasks: ["002-legacy-blocked-placeholders"]
+    files:
+      - "frontend/src/lib/navigation.mjs"
+      - "frontend/src/app/page.tsx"
+      - "frontend/test/navigation.test.mjs"
+      - "frontend/README.md"
+    status: "complete"
+validation:
+  passed: true
+  errors: []
+  warnings: []
+  blocking_issues: []

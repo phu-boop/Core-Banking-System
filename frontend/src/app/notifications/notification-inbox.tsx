@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  NOTIFICATION_INBOX_UPDATED_EVENT,
   requestNotificationProxy,
   type NotificationInboxItem,
 } from "@/lib/notification-api-core.mjs";
@@ -95,6 +96,7 @@ export function NotificationInbox() {
             item.notificationId === notificationId ? result.notification : item,
           ),
         } : current);
+        window.dispatchEvent(new Event(NOTIFICATION_INBOX_UPDATED_EVENT));
       } else {
         setState({ status: result.status });
       }

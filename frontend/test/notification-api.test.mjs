@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildNotificationEndpoint,
+  countUnreadNotifications,
+  formatUnreadNotificationCount,
   notificationResultResponse,
   requestNotificationApi,
   requestNotificationProxy,
@@ -16,6 +19,31 @@ const item = {
   createdAt: "2026-12-16T04:24:00Z",
   readAt: null,
 };
+
+test("counts only unread notifications", () => {
+  const readItem = { ...item, notificationId: "e5b7a571-d590-4d18-80c2-7f86dddc04c0", readAt: "2026-12-17T10:00:00Z" };
+
+  assert.equal(countUnreadNotifications([item, readItem]), 1);
+  assert.equal(countUnreadNotifications([]), 0);
+});
+
+test("formats unread counts with a hidden zero and capped label", () => {
+  assert.equal(formatUnreadNotificationCount(0), null);
+  assert.equal(formatUnreadNotificationCount(1), "1");
+  assert.equal(formatUnreadNotificationCount(99), "99");
+  assert.equal(formatUnreadNotificationCount(100), "99+");
+});
+
+test("notification endpoint keeps query parameters out of the path", () => {
+  assert.equal(
+    buildNotificationEndpoint(
+      new URL("http://localhost:8088/api/"),
+      "/v1/notifications",
+      { limit: 50 },
+    ),
+    "http://localhost:8088/api/v1/notifications?limit=50",
+  );
+});
 
 test("notification API validates inbox response before exposing it", async () => {
   const result = await requestNotificationApi(
