@@ -1,6 +1,7 @@
 package com.banking.platform.party.web;
 
 import com.banking.platform.party.application.PartyService;
+import com.banking.platform.party.application.PartyAuthorizationService;
 import com.banking.platform.party.domain.PartyResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
@@ -23,9 +24,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/v1/customers")
 public class PartyController {
     private final PartyService partyService;
+    private final PartyAuthorizationService partyAuthorization;
 
-    public PartyController(PartyService partyService) {
+    public PartyController(
+            PartyService partyService, PartyAuthorizationService partyAuthorization) {
         this.partyService = partyService;
+        this.partyAuthorization = partyAuthorization;
     }
 
     @PostMapping
@@ -45,17 +49,18 @@ public class PartyController {
     }
 
     @GetMapping("/{partyId}")
-    @PreAuthorize("hasAuthority('party:read')")
-    public PartyResponse get(@PathVariable UUID partyId) {
+    public PartyResponse get(
+            @PathVariable UUID partyId, @AuthenticationPrincipal Jwt jwt) {
+        partyAuthorization.requireResourceScope(jwt.getTokenValue(), "party:read", partyId);
         return partyService.get(partyId);
     }
 
     @PatchMapping("/{partyId}")
-    @PreAuthorize("hasAuthority('party:update')")
     public PartyResponse update(@PathVariable UUID partyId,
                                 @RequestBody UpdatePartyRequest request,
                                 @AuthenticationPrincipal Jwt jwt,
                                 HttpServletRequest servletRequest) {
+        partyAuthorization.requireResourceScope(jwt.getTokenValue(), "party:update", partyId);
         return partyService.update(partyId, request, actor(jwt),
                 correlationId(servletRequest));
     }

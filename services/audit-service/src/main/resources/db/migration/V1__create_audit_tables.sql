@@ -1,5 +1,3 @@
-CREATE SCHEMA IF NOT EXISTS audit_schema;
-
 CREATE TABLE audit_schema.audit_records (
     audit_record_id UUID PRIMARY KEY,
     event_id VARCHAR(255) UNIQUE NOT NULL,

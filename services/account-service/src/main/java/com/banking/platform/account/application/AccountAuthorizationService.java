@@ -18,8 +18,11 @@ public class AccountAuthorizationService {
         this.identityPrincipalClient = identityPrincipalClient;
     }
 
-    public void requireCreate(Jwt jwt) {
-        if (!hasGlobalPermission(jwt, "account:create")) {
+    public void requireCreate(Jwt jwt, UUID requestedPartyId) {
+        IdentityPrincipal principal = identityPrincipalClient.currentPrincipal(jwt.getTokenValue());
+        UUID partyId = principal.partyId();
+        if (partyId == null || !partyId.equals(requestedPartyId)
+                || !hasGrant(principal, "account:create", "SELF", partyId)) {
             throw new AccessDeniedException("Account create permission is required");
         }
     }
@@ -56,17 +59,18 @@ public class AccountAuthorizationService {
     }
 
     public void requireManage(Jwt jwt, AccountResponse account) {
-        if (!hasGlobalPermission(jwt, "account:manage")
-                && !hasScopedPermission(jwt, "account:manage", account.accountId())
-                && !hasScopedPartyPermission(jwt, account.partyId())) {
+        IdentityPrincipal principal = identityPrincipalClient.currentPrincipal(jwt.getTokenValue());
+        if (!hasGrant(principal, "account:manage", "ACCOUNT", account.accountId())) {
             throw new AccessDeniedException("Account manage permission is required");
         }
     }
 
-    private boolean hasGlobalPermission(Jwt jwt, String permission) {
-        Object claim = jwt.getClaims().get("account_permissions");
-        return claim instanceof Collection<?> values
-                && values.stream().anyMatch(permission::equals);
+    private boolean hasGrant(IdentityPrincipal principal, String permission,
+                             String scopeType, UUID scopeId) {
+        return principal.grants().stream().anyMatch(grant ->
+                permission.equals(grant.permission())
+                        && scopeType.equals(grant.scopeType())
+                        && scopeId.toString().equals(grant.scopeId()));
     }
 
     private boolean hasClientRole(Jwt jwt, String clientId, String role) {
@@ -79,25 +83,4 @@ public class AccountAuthorizationService {
         return roles.stream().anyMatch(role::equals);
     }
 
-    private boolean hasScopedPermission(Jwt jwt, String permission, UUID accountId) {
-        Object claim = jwt.getClaims().get("account_grants");
-        if (!(claim instanceof Collection<?> grants)) {
-            return false;
-        }
-        return grants.stream().anyMatch(value -> value instanceof Map<?, ?> grant
-                && permission.equals(grant.get("permission"))
-                && "ACCOUNT".equals(grant.get("scopeType"))
-                && accountId.toString().equals(grant.get("scopeId")));
-    }
-
-    private boolean hasScopedPartyPermission(Jwt jwt, UUID partyId) {
-        Object claim = jwt.getClaims().get("party_grants");
-        if (!(claim instanceof Collection<?> grants)) {
-            return false;
-        }
-        return grants.stream().anyMatch(value -> value instanceof Map<?, ?> grant
-                && "party:self".equals(grant.get("permission"))
-                && "PARTY".equals(grant.get("scopeType"))
-                && partyId.toString().equals(grant.get("scopeId")));
-    }
 }

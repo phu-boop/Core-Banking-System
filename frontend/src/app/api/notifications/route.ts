@@ -1,18 +1,9 @@
 import { NextResponse } from "next/server";
 import { listNotifications } from "@/lib/notification-api";
 import { notificationResultResponse } from "@/lib/notification-api-core.mjs";
-import {
-  getTransferAccessToken,
-  isSameOriginTransferRequest,
-} from "@/lib/transfer-route";
+import { getTransferAccessToken } from "@/lib/transfer-route";
 
 export async function GET(request: Request) {
-  if (!isSameOriginTransferRequest(request)) {
-    return NextResponse.json(
-      { error: "forbidden" },
-      { status: 403, headers: { "Cache-Control": "private, no-store" } },
-    );
-  }
   const accessToken = await getTransferAccessToken();
   if (!accessToken) {
     return response({ status: "unauthorized" });

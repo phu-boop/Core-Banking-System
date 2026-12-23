@@ -1,0 +1,124 @@
+metadata:
+  generated: "2026-12-22"
+  source_spec: "User request and current sidebar/capability baseline; no standalone feature spec supplied"
+  target_plan: "docs/plans/THREE-FRONTENDS-IMPLEMENTATION-PLAN.md"
+
+summary:
+  total_requirements: 26
+  covered_requirements: 26
+  missing_requirements: 0
+  coverage_percentage: 100.0
+
+requirements:
+  - req_id: REQ-001
+    req_description: Verify route, API, and authorization baseline
+    priority: P1
+    plan_mapping: { phase: Phase-1, phase_name: Shared foundations, items: [{ item_id: "1.1", description: T001 baseline verification }] }
+  - req_id: REQ-002
+    req_description: Verify independent channel authentication
+    priority: P1
+    plan_mapping: { phase: Phase-1, phase_name: Shared foundations, items: [{ item_id: "1.2", description: T002 channel authentication }] }
+  - req_id: REQ-003
+    req_description: Consistent responsive accessible design with distinct channel UX
+    priority: P1
+    plan_mapping: { phase: Phase-1, phase_name: Shared foundations, items: [{ item_id: "1.3", description: T003 design system }] }
+  - req_id: REQ-004
+    req_description: Verified API/BFF boundaries and safe server-side integration
+    priority: P1
+    plan_mapping: { phase: Phase-1, phase_name: Shared foundations, items: [{ item_id: "1.4", description: T004 API boundaries }] }
+  - req_id: REQ-005
+    req_description: Repeatable frontend and runtime validation
+    priority: P1
+    plan_mapping: { phase: Phase-1, phase_name: Shared foundations, items: [{ item_id: "1.5", description: T005 validation }] }
+  - req_id: REQ-006
+    req_description: Independent deployment and safe legacy migration
+    priority: P2
+    plan_mapping: { phase: Phase-1, phase_name: Shared foundations, items: [{ item_id: "1.6", description: T006 deployment migration }] }
+  - req_id: REQ-007
+    req_description: Internet Banking dashboard
+    priority: P1
+    plan_mapping: { phase: Phase-2, phase_name: Internet Banking, items: [{ item_id: "2.1", description: T007 dashboard }] }
+  - req_id: REQ-008
+    req_description: Customer accounts and correct balance semantics
+    priority: P1
+    plan_mapping: { phase: Phase-2, phase_name: Internet Banking, items: [{ item_id: "2.2", description: T008 accounts }] }
+  - req_id: REQ-009
+    req_description: Safe internal transfer journey
+    priority: P1
+    plan_mapping: { phase: Phase-2, phase_name: Internet Banking, items: [{ item_id: "2.3", description: T009 transfers }] }
+  - req_id: REQ-010
+    req_description: Corporate route remains blocked until complete verified support
+    priority: P3
+    plan_mapping: { phase: Phase-2, phase_name: Internet Banking, items: [{ item_id: "2.4", description: T010 Corporate }] }
+  - req_id: REQ-011
+    req_description: Authorized customer notifications
+    priority: P2
+    plan_mapping: { phase: Phase-2, phase_name: Internet Banking, items: [{ item_id: "2.5", description: T011 notifications }] }
+  - req_id: REQ-012
+    req_description: No fabricated customer transaction history
+    priority: P3
+    plan_mapping: { phase: Phase-2, phase_name: Internet Banking, items: [{ item_id: "2.6", description: T012 history }] }
+  - req_id: REQ-013
+    req_description: Admin-specific overview without implied privileges
+    priority: P1
+    plan_mapping: { phase: Phase-3, phase_name: Admin Portal, items: [{ item_id: "3.1", description: T013 overview }] }
+  - req_id: REQ-014
+    req_description: Scoped user directory and governed provisioning
+    priority: P2
+    plan_mapping: { phase: Phase-3, phase_name: Admin Portal, items: [{ item_id: "3.2", description: T014 users }] }
+  - req_id: REQ-015
+    req_description: Role management requires governed backend support
+    priority: P3
+    plan_mapping: { phase: Phase-3, phase_name: Admin Portal, items: [{ item_id: "3.3", description: T015 roles }] }
+  - req_id: REQ-016
+    req_description: Branch operations require verified authorization and audit
+    priority: P3
+    plan_mapping: { phase: Phase-3, phase_name: Admin Portal, items: [{ item_id: "3.4", description: T016 branches }] }
+  - req_id: REQ-017
+    req_description: Admin account operations require staff scope and controls
+    priority: P3
+    plan_mapping: { phase: Phase-3, phase_name: Admin Portal, items: [{ item_id: "3.5", description: T017 accounts }] }
+  - req_id: REQ-018
+    req_description: Operations monitoring requires an authorized API
+    priority: P3
+    plan_mapping: { phase: Phase-3, phase_name: Admin Portal, items: [{ item_id: "3.6", description: T018 operations }] }
+  - req_id: REQ-019
+    req_description: Audit search scope, redaction, and immutable-read policy
+    priority: P2
+    plan_mapping: { phase: Phase-3, phase_name: Admin Portal, items: [{ item_id: "3.7", description: T019 audit }] }
+  - req_id: REQ-020
+    req_description: Verified Teller identity and branch context
+    priority: P1
+    plan_mapping: { phase: Phase-4, phase_name: Teller Portal, items: [{ item_id: "4.1", description: T020 overview }] }
+  - req_id: REQ-021
+    req_description: Customer lookup requires scoped staff access
+    priority: P2
+    plan_mapping: { phase: Phase-4, phase_name: Teller Portal, items: [{ item_id: "4.2", description: T021 customers }] }
+  - req_id: REQ-022
+    req_description: Account lookup requires teller-scoped authorization
+    priority: P2
+    plan_mapping: { phase: Phase-4, phase_name: Teller Portal, items: [{ item_id: "4.3", description: T022 accounts }] }
+  - req_id: REQ-023
+    req_description: Cash deposit requires verified posting contract
+    priority: P3
+    plan_mapping: { phase: Phase-4, phase_name: Teller Portal, items: [{ item_id: "4.4", description: T023 deposit }] }
+  - req_id: REQ-024
+    req_description: Cash withdrawal requires verified funds and authorization contract
+    priority: P3
+    plan_mapping: { phase: Phase-4, phase_name: Teller Portal, items: [{ item_id: "4.5", description: T024 withdrawal }] }
+  - req_id: REQ-025
+    req_description: Receipts require authoritative generation/retrieval contract
+    priority: P3
+    plan_mapping: { phase: Phase-4, phase_name: Teller Portal, items: [{ item_id: "4.6", description: T025 receipts }] }
+  - req_id: REQ-026
+    req_description: Teller history requires authorized branch/teller scope
+    priority: P3
+    plan_mapping: { phase: Phase-4, phase_name: Teller Portal, items: [{ item_id: "4.7", description: T026 history }] }
+
+missing_requirements: []
+orphan_plan_items: []
+validation:
+  passed: true
+  errors: []
+  warnings:
+    - "Requirements were derived from the user request and current sidebar; no standalone feature specification was supplied."

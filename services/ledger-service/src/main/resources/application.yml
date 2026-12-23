@@ -12,6 +12,12 @@ spring:
   flyway:
     schemas: ledger_schema
     default-schema: ledger_schema
+ledger:
+  security:
+    issuer-uri: ${KEYCLOAK_ISSUER_URI:}
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+    audience: ${LEDGER_TOKEN_AUDIENCE:}
+    allow-http: ${LOCAL_DEV_ALLOW_HTTP:false}
 server:
   port: ${SERVER_PORT:8086}
 management:

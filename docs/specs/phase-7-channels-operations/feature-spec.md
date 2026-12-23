@@ -15,6 +15,7 @@
   - Notification requests, durable delivery attempts and delivery status.
   - An approved Transfer-to-Notification Kafka flow for confirmed retail internal-transfer failures.
   - An authenticated in-app inbox scoped to the initiating Identity user.
+  - An authenticated workspace-navigation unread badge derived from the in-app inbox.
   - Reporting projections and bounded exports that do not become authoritative financial records.
 - **Items deferred**:
   - API Gateway product selection.
@@ -110,6 +111,19 @@ An authenticated retail customer can see an in-app notification when a transfer 
 4. **Given** an authenticated user requests the inbox or marks an item read, **When** the item belongs to another user, **Then** the request is denied or returns not found without revealing that item.
 5. **Given** notification persistence or delivery fails, **When** the event is retried, **Then** Transfer and Ledger state remain unchanged.
 
+### User Story 8 - Customer Sees Unread Notification Count (Priority: P2)
+
+An authenticated customer can see whether unread in-app notifications are waiting from the workspace navigation without opening the inbox.
+
+**Independent Test**: Return inbox records with mixed read states and verify the navigation badge counts only unread records, hides at zero, and refreshes after a record is marked read.
+
+**Acceptance Scenarios**:
+
+1. **Given** the authenticated inbox returns up to 100 notifications, **When** the workspace navigation loads, **Then** the Notifications link shows the number of returned items whose `readAt` is null.
+2. **Given** there are no unread items, **When** the badge loads, **Then** no count is shown; a loading, unauthorized or unavailable response is not represented as a count of zero.
+3. **Given** the unread count is greater than 99, **When** the badge is displayed, **Then** it shows `99+`.
+4. **Given** a notification is marked read successfully, **When** the inbox updates, **Then** the navigation badge refreshes to reflect the changed read state.
+
 ### User Story 6 - Reporting Provides Scoped Projections (Priority: P2)
 
 Authorized users generate account, transaction, audit or operational reports from projections and receive a clear source watermark.
@@ -161,6 +175,7 @@ Authorized users generate account, transaction, audit or operational reports fro
 - **REQ-019**: Notification handling MUST NOT modify Transfer, Account, Payment or Ledger state.
 - **REQ-020**: Local Kafka consumer retry MUST be bounded at 10 attempts with exponential backoff from 1 second to 60 seconds, then route the poison event to a dead-letter topic; production policy remains an explicit deployment decision.
 - **REQ-021**: The MVP MUST NOT automatically delete notification records; production retention requires an approved policy.
+- **REQ-022**: The authenticated Internet Banking workspace MUST show an unread badge on its Notifications navigation link by counting items with `readAt` null among up to 100 entries returned by the existing caller-scoped inbox API; it MUST hide the badge at zero or when loading fails, and show `99+` for counts above 99.
 
 ## Key Entities
 
@@ -183,6 +198,7 @@ Authorized users generate account, transaction, audit or operational reports fro
 - **SC-006**: 100% of invalid report ranges and unsupported export formats are rejected before producing a report or export.
 - **SC-007**: 100% of tested confirmed terminal transfer failures create exactly one recipient-scoped inbox item, while ambiguous outcomes create none.
 - **SC-008**: 100% of tested duplicate events and cross-recipient inbox requests produce no duplicate side effect or data disclosure.
+- **SC-009**: In all tested inbox responses of up to 100 items, the navigation badge matches the unread count, hides for zero or failed loads, caps its visible label at `99+`, and refreshes after a successful read-state change.
 
 ## Assumptions
 
@@ -193,7 +209,7 @@ Authorized users generate account, transaction, audit or operational reports fro
 - In-app inbox delivery is approved for the TransferFailed MVP; external email/SMS and contact/consent handling remain OPEN.
 - Local Kafka uses a single-node KRaft broker in Docker Compose. Local consumer retry is 10 attempts with exponential backoff from 1 second to 60 seconds before dead-lettering.
 - Notification retention is not automated in the MVP; production retention remains OPEN.
-- Frontend scope is limited to the authenticated in-app notification inbox and same-origin API proxy.
+- Frontend scope includes the authenticated in-app notification inbox, its inbox-derived navigation badge, and the same-origin API proxy. The badge counts only records returned by the existing endpoint (up to 100); a separate unread-count endpoint and background polling are not part of this slice.
 - The TransferFailed contract uses the versioned JSON envelope; production schema registry remains OPEN.
 - Reporting data is derived from authoritative services and is never used to post or reverse financial state.
 

@@ -1,6 +1,7 @@
 package com.banking.platform.transfer.web;
 
 import com.banking.platform.transfer.application.TransferExceptions;
+import com.banking.platform.transfer.integration.IdentityServiceUnavailableException;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,5 +28,11 @@ public class TransferExceptionHandler {
     @ExceptionHandler(UnsupportedOperationException.class)
     ResponseEntity<Map<String, String>> unsupported(UnsupportedOperationException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(IdentityServiceUnavailableException.class)
+    ResponseEntity<Map<String, String>> identityUnavailable(IdentityServiceUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", ex.getMessage()));
     }
 }

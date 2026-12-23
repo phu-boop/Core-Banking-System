@@ -48,7 +48,8 @@ public class TransferController {
     @GetMapping("/internal/{transferId}")
     public RetailTransferRecord getInternal(@PathVariable UUID transferId,
                                             @AuthenticationPrincipal Jwt jwt) {
-        requireTransferRead(jwt, transferId);
+        channelAuthorization.requireRetailTransferRead(
+                jwt, retailService.isSubmittedBy(transferId, jwt.getSubject()));
         return retailService.get(transferId);
     }
 
@@ -56,7 +57,8 @@ public class TransferController {
     public RetailTransferRecord reconcileInternal(@PathVariable UUID transferId,
                                                   @AuthenticationPrincipal Jwt jwt,
                                                   HttpServletRequest servletRequest) {
-        requireTransferRead(jwt, transferId);
+        channelAuthorization.requireRetailTransferRead(
+                jwt, retailService.isSubmittedBy(transferId, jwt.getSubject()));
         return retailService.reconcile(
                 transferId, jwt.getSubject(), correlationId(servletRequest));
     }
@@ -66,13 +68,20 @@ public class TransferController {
                                  @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
                                  @AuthenticationPrincipal Jwt jwt,
                                  HttpServletRequest servletRequest) {
+        if (request.organizationId() == null) {
+            throw new IllegalArgumentException("organizationId is required");
+        }
+        channelAuthorization.requireCorporateSubmit(jwt, request.organizationId());
         return service.submit(request, idempotencyKey, jwt.getSubject(),
                 jwt.getTokenValue(), correlationId(servletRequest));
     }
 
     @GetMapping("/{transferId}")
-    public TransferRecord get(@PathVariable UUID transferId) {
-        return service.get(transferId);
+    public TransferRecord get(
+            @PathVariable UUID transferId, @AuthenticationPrincipal Jwt jwt) {
+        TransferRecord transfer = service.get(transferId);
+        requireTransferRead(jwt, transfer);
+        return transfer;
     }
 
     @PostMapping("/{transferId}/approval/refresh")
@@ -81,6 +90,7 @@ public class TransferController {
                                   @AuthenticationPrincipal Jwt jwt,
                                   HttpServletRequest servletRequest) {
         TransferRecord transfer = service.get(transferId);
+        channelAuthorization.requireApprovalRefresh(jwt, transfer.organizationId());
         return service.refreshApproval(transfer.organizationId(), transferId,
                 jwt.getTokenValue(), jwt.getSubject(), correlationId(servletRequest));
     }
@@ -89,6 +99,8 @@ public class TransferController {
     public TransferRecord refreshPayment(@PathVariable UUID transferId,
                                          @AuthenticationPrincipal Jwt jwt,
                                          HttpServletRequest servletRequest) {
+        TransferRecord transfer = service.get(transferId);
+        channelAuthorization.requirePaymentRefresh(jwt, transfer.organizationId());
         return service.refreshPayment(transferId, jwt.getTokenValue(),
                 jwt.getSubject(), correlationId(servletRequest));
     }
@@ -97,11 +109,16 @@ public class TransferController {
     public TransferRecord execute(@PathVariable UUID transferId,
                                   @AuthenticationPrincipal Jwt jwt,
                                   HttpServletRequest servletRequest) {
+        TransferRecord transfer = service.get(transferId);
+        channelAuthorization.requireTransferExecution(jwt, transfer.organizationId());
         return service.requestExecution(transferId, jwt.getSubject(), correlationId(servletRequest));
     }
 
     @PostMapping("/{transferId}/cancel")
-    public TransferRecord cancel(@PathVariable UUID transferId) {
+    public TransferRecord cancel(@PathVariable UUID transferId,
+                                 @AuthenticationPrincipal Jwt jwt) {
+        TransferRecord transfer = service.get(transferId);
+        requireTransferRead(jwt, transfer);
         service.cancel(transferId);
         return service.get(transferId);
     }
@@ -111,8 +128,9 @@ public class TransferController {
         return value instanceof String text ? text : "";
     }
 
-    private void requireTransferRead(Jwt jwt, UUID transferId) {
+    private void requireTransferRead(Jwt jwt, TransferRecord transfer) {
         channelAuthorization.requireTransferRead(
-                jwt, transferId, retailService.isSubmittedBy(transferId, jwt.getSubject()));
+                jwt, transfer.organizationId(), jwt.getSubject().equals(transfer.makerSubject()));
     }
+
 }

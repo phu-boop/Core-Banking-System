@@ -15,23 +15,26 @@ public record IdentityClientProperties(String baseUrl, boolean allowHttp) {
         try {
             uri = URI.create(baseUrl);
         } catch (IllegalArgumentException exception) {
-            throw new IllegalStateException("IDENTITY_SERVICE_BASE_URL must be an absolute HTTP(S) URI");
+            throw new IllegalStateException(
+                    "IDENTITY_SERVICE_BASE_URL must be an absolute HTTP(S) URI", exception);
         }
 
+        String host = uri.getHost();
         boolean localHttp = allowHttp
                 && "http".equalsIgnoreCase(uri.getScheme())
-                && ("localhost".equalsIgnoreCase(uri.getHost())
-                        || "127.0.0.1".equals(uri.getHost())
-                        || "[::1]".equals(uri.getHost()));
-        // if (!uri.isAbsolute()
-        //         || uri.getHost() == null
-        //         || (!"https".equalsIgnoreCase(uri.getScheme()) && !localHttp)
-        //         || uri.getUserInfo() != null
-        //         || uri.getQuery() != null
-        //         || uri.getFragment() != null) {
-        //     throw new IllegalStateException(
-        //             "IDENTITY_SERVICE_BASE_URL must be an absolute HTTPS URI without credentials");
-        // }
+                && ("localhost".equalsIgnoreCase(host)
+                        || "127.0.0.1".equals(host)
+                        || "::1".equals(host)
+                        || "[::1]".equals(host));
+        if (!uri.isAbsolute()
+                || host == null
+                || (!"https".equalsIgnoreCase(uri.getScheme()) && !localHttp)
+                || uri.getUserInfo() != null
+                || uri.getQuery() != null
+                || uri.getFragment() != null) {
+            throw new IllegalStateException(
+                    "IDENTITY_SERVICE_BASE_URL must be an absolute HTTPS URI without credentials");
+        }
 
         baseUrl = uri.toString().replaceAll("/+$", "");
     }

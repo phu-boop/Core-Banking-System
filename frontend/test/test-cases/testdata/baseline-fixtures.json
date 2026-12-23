@@ -1,0 +1,46 @@
+{
+  "issuer": "http://localhost:8180/realms/core-banking",
+  "branchId": "a8986a90-7d56-4e69-bf56-4819347adc49",
+  "customerPartyId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+  "accounts": [
+    {
+      "accountId": "4338db63-97ec-4b24-b6d3-c4e7f9d83bb8",
+      "currency": "VND",
+      "status": "ACTIVE"
+    },
+    {
+      "accountId": "8aa2ea55-3b19-4c8f-8fe7-4e1cb14e6ac1",
+      "currency": "VND",
+      "status": "ACTIVE"
+    }
+  ],
+  "transfer": {
+    "amount": "100000",
+    "currency": "VND",
+    "idempotencyKey": "baseline-transfer-001",
+    "expectedStatus": "PROCESSING"
+  },
+  "notification": {
+    "validUnreadCount": 2,
+    "invalidRecords": [
+      "credential",
+      "query",
+      "oversizedPayload"
+    ]
+  },
+  "blockedRoutes": [
+    "/corporate",
+    "/transactions",
+    "/users",
+    "/roles",
+    "/branches",
+    "/accounts",
+    "/operations",
+    "/audit",
+    "/customers",
+    "/cash-deposit",
+    "/cash-withdrawal",
+    "/receipts",
+    "/transaction-history"
+  ]
+}
