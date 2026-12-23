@@ -1,0 +1,64 @@
+batch_id: "002-legacy-blocked-placeholders"
+completed_tasks: ["002-legacy-blocked-placeholders"]
+blocked_tasks: []
+files_changed:
+  "002-legacy-blocked-placeholders":
+    - file: "frontend/src/lib/navigation.mjs"
+      change_type: "modified"
+      description: "Removed unavailable Customers, Approvals, and Reports roadmap entries"
+    - file: "frontend/src/app/page.tsx"
+      change_type: "modified"
+      description: "Replaced placeholder dashboard summaries and disabled actions with verified route links"
+    - file: "frontend/test/navigation.test.mjs"
+      change_type: "modified"
+      description: "Added coverage preventing placeholder navigation and disabled finance actions"
+    - file: "frontend/README.md"
+      change_type: "modified"
+      description: "Updated overview capability documentation"
+upstream_artifacts_consumed:
+  "002-legacy-blocked-placeholders":
+    - artifact: ".github/modernize/blocked-features-end-to-end/plan.md"
+      used_for: "Placeholder scope and verified capability boundaries"
+    - artifact: ".github/modernize/blocked-features-end-to-end/.metadata/tasks.json"
+      used_for: "Acceptance requirements for task 002"
+evidence_mapping:
+  "002-legacy-blocked-placeholders":
+    - upstream: ".github/modernize/blocked-features-end-to-end/plan.md#Legacy"
+      output: "frontend/src/lib/navigation.mjs"
+      evidence: "frontend/test/navigation.test.mjs#navigation routes"
+    - upstream: ".github/modernize/blocked-features-end-to-end/plan.md#Dashboard activity and quick actions"
+      output: "frontend/src/app/page.tsx"
+      evidence: "frontend/test/navigation.test.mjs#legacy dashboard"
+traceability:
+  - requirement: "Replace legacy roadmap and integration placeholders"
+    plan_item: "Legacy dashboard and navigation"
+    task: "002-legacy-blocked-placeholders"
+    files:
+      - "frontend/src/lib/navigation.mjs"
+      - "frontend/src/app/page.tsx"
+      - "frontend/test/navigation.test.mjs"
+      - "frontend/README.md"
+    status: "completed"
+protocol_violation: false
+errors: []
+warnings:
+  - "The first build attempt used local HTTP configuration and failed in production mode; rerun passed with mock production-safe HTTPS configuration."
+test_results:
+  "002-legacy-blocked-placeholders":
+    command: "npm test --prefix frontend"
+    passed: 65
+    failed: 0
+    skipped: 0
+    failures: []
+  lint:
+    command: "npm run lint --prefix frontend"
+    passed: 1
+    failed: 0
+    skipped: 0
+    failures: []
+  build:
+    command: "AUTH_KEYCLOAK_ISSUER=https://issuer.example/realms/core-banking AUTH_URL=https://localhost:3000 IDENTITY_API_BASE_URL=https://identity.example ACCOUNT_API_BASE_URL=https://account.example TRANSFER_API_BASE_URL=https://transfer.example NOTIFICATION_API_BASE_URL=https://notification.example npm run build --prefix frontend"
+    passed: 1
+    failed: 0
+    skipped: 0
+    failures: []

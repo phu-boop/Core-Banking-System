@@ -4,6 +4,7 @@ import com.banking.platform.branch.application.BranchService.BranchNotFoundExcep
 import com.banking.platform.branch.application.BranchService.DuplicateBranchCodeException;
 import com.banking.platform.branch.application.BranchService.InvalidBranchException;
 import com.banking.platform.branch.application.BranchService.InvalidPageRequestException;
+import com.banking.platform.branch.integration.IdentityServiceUnavailableException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,13 @@ public class BranchExceptionHandler {
             MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, "INVALID_FILTER",
                 "Invalid value for " + exception.getName(), request);
+    }
+
+    @ExceptionHandler(IdentityServiceUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> identityUnavailable(
+            IdentityServiceUnavailableException exception, HttpServletRequest request) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "IDENTITY_AUTHORIZATION_UNAVAILABLE",
+                exception.getMessage(), request);
     }
 
     private ResponseEntity<Map<String, Object>> error(HttpStatus status, String code,

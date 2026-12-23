@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "taskSummaries": [
+    {
+      "id": "001-setup-baseline",
+      "type": "setupBaseline",
+      "goalStatus": {
+        "totalTestCases": 35,
+        "passed": 35,
+        "failed": 0,
+        "allCasesPassed": true,
+        "testCasesFile": "frontend/test/test-cases/test-cases.md"
+      },
+      "risks": [
+        "Live Keycloak, Azure resources, and deployed APIs are not provisioned or validated in this mock baseline.",
+        "Blocked Corporate, history, Teller, Audit, and Operations contracts remain unimplemented and cannot be exercised end-to-end.",
+        "The repository provisioning test fixture remains known to have an expected-count mismatch (10 versus 13 users)."
+      ],
+      "followUps": [
+        "Use verify-test-baseline to generate and run *PostMigrationIT tests only after migration tasks complete.",
+        "Reconcile the identity-provisioner fixture count before claiming the full Maven reactor is green.",
+        "Replace mock decisions with real/testcontainer resources only through a separately approved infra cycle."
+      ]
+    },
+    {
+      "id": "003-internet-banking-corporate",
+      "type": "transform",
+      "goalStatus": {
+        "totalTestCases": 72,
+        "passed": 72,
+        "failed": 0,
+        "allCasesPassed": true,
+        "testCasesFile": "target/surefire-reports"
+      },
+      "risks": [
+        "Frontend corporate workspace UI and BFF integration remain for t2."
+      ],
+      "followUps": [
+        "Implement the Internet Banking corporate workspace UI and BFF integration in task t2."
+      ]
+    }
+  ]
+}

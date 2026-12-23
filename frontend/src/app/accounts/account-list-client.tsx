@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import {
+  formatPostedBalance,
+  requestAccountBalanceProxy,
   requestAccountProxy,
+  type AccountBalanceLookup,
   type AccountLookup,
 } from "@/lib/account-api-core.mjs";
 
@@ -11,6 +14,8 @@ type AccountListResult = AccountLookup | { status: "loading" };
 type AccountListClientProps = {
   signInAgainAction: () => Promise<void>;
 };
+
+type AccountBalanceResult = AccountBalanceLookup | { status: "loading" };
 
 function accountMessage(result: Exclude<AccountListResult, { status: "authenticated" } | { status: "loading" }>) {
   switch (result.status) {
@@ -75,6 +80,89 @@ function statusLabel(status: "ACTIVE" | "BLOCKED" | "CLOSED") {
       throw new Error(`Unsupported account status: ${exhaustiveCheck}`);
     }
   }
+}
+
+function balanceError(result: Exclude<AccountBalanceResult, { status: "loaded" } | { status: "loading" }>) {
+  switch (result.status) {
+    case "unauthorized":
+      return "Phiên đăng nhập cần được làm mới.";
+    case "forbidden":
+      return "Bạn chưa được cấp quyền xem số dư tài khoản này.";
+    case "not-found":
+      return "Không tìm thấy tài khoản.";
+    case "configuration-missing":
+      return "Chưa cấu hình Account API cho số dư.";
+    case "invalid-response":
+      return "Account Service trả về dữ liệu số dư không hợp lệ.";
+    case "unavailable":
+      return "Chưa tải được số dư Ledger.";
+    default: {
+      const exhaustiveCheck: never = result;
+      throw new Error(`Unsupported Account balance state: ${exhaustiveCheck}`);
+    }
+  }
+}
+
+function AccountBalanceCell({
+  accountId,
+  currency,
+  signInAgainAction,
+}: {
+  accountId: string;
+  currency: string;
+  signInAgainAction: () => Promise<void>;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<AccountBalanceResult>({ status: "loading" });
+
+  useEffect(() => {
+    let active = true;
+    void requestAccountBalanceProxy(accountId, currency).then((outcome) => {
+      if (active) {
+        setResult(outcome);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [accountId, attempt, currency]);
+
+  if (result.status === "loading") {
+    return <span className="account-balance-state" role="status">Đang tải…</span>;
+  }
+
+  if (result.status === "loaded") {
+    return (
+      <div className="account-balance-value" aria-live="polite">
+        <strong>{formatPostedBalance(result.balance.postedBalance, result.balance.currency)}</strong>
+        <time dateTime={result.balance.asOf}>
+          Ledger · cập nhật {new Date(result.balance.asOf).toLocaleString("vi-VN")}
+        </time>
+      </div>
+    );
+  }
+
+  return (
+    <div className="account-balance-error" role="status">
+      <span>{balanceError(result)}</span>
+      {result.status === "unauthorized" ? (
+        <form action={signInAgainAction}>
+          <button className="link-button" type="submit">Đăng nhập lại</button>
+        </form>
+      ) : result.status === "forbidden" || result.status === "not-found" ? null : (
+        <button
+          className="link-button"
+          onClick={() => {
+            setResult({ status: "loading" });
+            setAttempt((current) => current + 1);
+          }}
+          type="button"
+        >
+          Thử lại
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function AccountListClient({ signInAgainAction }: AccountListClientProps) {
@@ -155,6 +243,7 @@ export function AccountListClient({ signInAgainAction }: AccountListClientProps)
                 <th scope="col">SỐ TÀI KHOẢN</th>
                 <th scope="col">LOẠI TÀI KHOẢN</th>
                 <th scope="col">TIỀN TỆ</th>
+                <th scope="col">SỐ DƯ ĐÃ GHI SỔ</th>
                 <th scope="col">TRẠNG THÁI</th>
               </tr>
             </thead>
@@ -164,6 +253,14 @@ export function AccountListClient({ signInAgainAction }: AccountListClientProps)
                   <td><code>{account.maskedAccountNumber}</code></td>
                   <td>{account.accountType}</td>
                   <td>{account.currency}</td>
+                  <td>
+                    <AccountBalanceCell
+                      key={`${account.accountId}:${account.currency}`}
+                      accountId={account.accountId}
+                      currency={account.currency}
+                      signInAgainAction={signInAgainAction}
+                    />
+                  </td>
                   <td>
                     <span className={`directory-status ${account.status === "ACTIVE" ? "is-active" : "is-disabled"}`}>
                       {statusLabel(account.status)} ({account.status})
@@ -176,8 +273,8 @@ export function AccountListClient({ signInAgainAction }: AccountListClientProps)
         </div>
       )}
       <p className="directory-disclaimer">
-        Account Service xác định quyền truy cập theo Party của Identity. Số dư, giao dịch
-        và thao tác tài khoản không thuộc màn hình này.
+        Account Service xác định quyền truy cập theo Party của Identity. Số dư hiển thị là số dư
+        đã ghi sổ từ Ledger, không phải số dư khả dụng; lịch sử và thao tác tài khoản chưa hiển thị.
       </p>
     </section>
   );

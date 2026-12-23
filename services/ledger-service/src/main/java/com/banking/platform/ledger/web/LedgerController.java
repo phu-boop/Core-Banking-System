@@ -7,6 +7,7 @@ import com.banking.platform.ledger.domain.JournalResponse;
 import com.banking.platform.ledger.domain.ReversalRequest;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,6 +27,7 @@ public class LedgerController {
     }
 
     @PostMapping("/journals")
+    @PreAuthorize("hasAuthority('ledger-journal-writer')")
     @ResponseStatus(HttpStatus.CREATED)
     public JournalResponse post(@RequestBody JournalRequest request,
                                 @RequestHeader(value = "X-Actor", defaultValue = "unknown") String actor,
@@ -34,6 +36,7 @@ public class LedgerController {
     }
 
     @PostMapping("/journals/{journalId}/reversals")
+    @PreAuthorize("hasAuthority('ledger-journal-reverser')")
     public JournalResponse reverse(@PathVariable UUID journalId,
                                    @RequestBody ReversalRequest request,
                                    @RequestHeader(value = "X-Actor", defaultValue = "unknown") String actor,
@@ -42,16 +45,19 @@ public class LedgerController {
     }
 
     @GetMapping("/journals/{journalId}")
+    @PreAuthorize("hasAuthority('ledger-journal-reader')")
     public JournalResponse get(@PathVariable UUID journalId) {
         return service.get(journalId);
     }
 
     @GetMapping("/accounts/{accountId}/balance")
+    @PreAuthorize("hasAuthority('ledger-balance-reader')")
     public BalanceResponse balance(@PathVariable UUID accountId) {
         return service.balance(accountId);
     }
 
     @GetMapping("/operations/{operationKey}")
+    @PreAuthorize("hasAuthority('ledger-journal-reader')")
     public JournalResponse getByOperationKey(@PathVariable String operationKey) {
         return service.getByOperationKey(operationKey);
     }

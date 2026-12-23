@@ -388,6 +388,38 @@ class IdentityPrincipalEndpointIntegrationTests {
     }
 
     @Test
+    void scopedAuthorizationMigrationActivatesOnlyEnforcedPermissionsWithoutAssignments() {
+        assertPermissionStatus("account:create", "ACTIVE");
+        assertPermissionStatus("account:manage", "ACTIVE");
+        assertPermissionStatus("branch:read", "ACTIVE");
+        assertPermissionStatus("party:read", "ACTIVE");
+        assertPermissionStatus("party:update", "ACTIVE");
+        assertPermissionStatus("transfer:read", "ACTIVE");
+        assertPermissionStatus("transfer:execute", "RESTRICTED");
+        assertPermissionStatus("transfer:approval:refresh", "RESTRICTED");
+        assertPermissionStatus("payment:reconcile", "RESTRICTED");
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM identity_schema.role_assignment", Integer.class))
+                .isZero();
+        assertThat(jdbcTemplate.queryForObject("""
+                        SELECT count(*)
+                        FROM identity_schema.role_version
+                        WHERE role_code IN ('BANK_TELLER', 'BRANCH_MANAGER', 'OPERATIONS_OFFICER')
+                          AND status = 'DRAFT'
+                        """, Integer.class))
+                .isGreaterThanOrEqualTo(3);
+    }
+
+    private void assertPermissionStatus(String permission, String expectedStatus) {
+        assertThat(jdbcTemplate.queryForObject("""
+                        SELECT status
+                        FROM identity_schema.permission_catalog
+                        WHERE permission_code = ?
+                        """, String.class, permission))
+                .isEqualTo(expectedStatus);
+    }
+
+    @Test
     void overlappingAssignmentsRemainEffectiveUntilTheirOwnRevocationOrExpiry() throws Exception {
         UUID userId = UUID.randomUUID();
         UUID partyId = UUID.randomUUID();

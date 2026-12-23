@@ -23,12 +23,27 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       properties:
         max.block.ms: 5000
+  security:
+    oauth2:
+      client:
+        registration:
+          ledger-service:
+            provider: keycloak
+            client-id: ${TRANSFER_LEDGER_CLIENT_ID:transfer-service-ledger-writer}
+            client-secret: ${TRANSFER_LEDGER_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_TOKEN_URI}
 
 transfer:
   security:
     issuer-uri: ${KEYCLOAK_ISSUER_URI}
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
     audience: ${TRANSFER_TOKEN_AUDIENCE}
+  identity:
+    base-url: ${TRANSFER_IDENTITY_BASE_URL:${IDENTITY_SERVICE_BASE_URL:}}
+    allow-http: false
   corporate:
     base-url: ${CORPORATE_APPROVAL_BASE_URL:http://localhost:8083}
     client-id: ${TRANSFER_CORPORATE_CLIENT_ID}
@@ -37,7 +52,8 @@ transfer:
   payment:
     base-url: ${PAYMENT_BASE_URL:http://localhost:8086}
   ledger:
-    base-url: ${LEDGER_BASE_URL:http://localhost:8086}
+    base-url: ${LEDGER_BASE_URL:}
+    allow-http: ${LOCAL_DEV_ALLOW_HTTP:false}
   events:
     topic: ${TRANSFER_EVENTS_TOPIC:banking.transfer.events.v1}
     outbox:

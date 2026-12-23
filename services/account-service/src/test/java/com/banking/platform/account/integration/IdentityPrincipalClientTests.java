@@ -14,6 +14,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import com.banking.platform.account.config.IdentityClientProperties;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -21,6 +22,28 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class IdentityPrincipalClientTests {
+
+    @Test
+    void identityBaseUrlRequiresHttpsExceptExplicitLocalHttp() {
+        assertThat(new IdentityClientProperties("https://identity.example/", false).baseUrl())
+                .isEqualTo("https://identity.example");
+        assertThat(new IdentityClientProperties("http://localhost:8080/", true).baseUrl())
+                .isEqualTo("http://localhost:8080");
+        assertThat(new IdentityClientProperties("http://127.0.0.1:8080", true).baseUrl())
+                .isEqualTo("http://127.0.0.1:8080");
+    }
+
+    @Test
+    void identityBaseUrlRejectsRemoteHttpAndEmbeddedCredentialsOrQuery() {
+        assertThrows(IllegalStateException.class,
+                () -> new IdentityClientProperties("http://identity.example", true));
+        assertThrows(IllegalStateException.class,
+                () -> new IdentityClientProperties("https://user:pass@identity.example", false));
+        assertThrows(IllegalStateException.class,
+                () -> new IdentityClientProperties("https://identity.example?token=secret", false));
+        assertThrows(IllegalStateException.class,
+                () -> new IdentityClientProperties("/identity", false));
+    }
 
     @Test
     void springInjectsIdentityClientAndAuthorizationServiceUsingTheirConstructors() {

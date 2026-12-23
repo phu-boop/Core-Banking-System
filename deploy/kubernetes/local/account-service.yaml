@@ -36,6 +36,16 @@ spec:
                   key: password
             - name: ACCOUNT_TOKEN_AUDIENCE
               value: account-service
+            - name: ACCOUNT_LEDGER_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: account-service-ledger-client-credentials
+                  key: client-id
+            - name: ACCOUNT_LEDGER_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: account-service-ledger-client-credentials
+                  key: client-secret
           ports:
             - name: http
               containerPort: 8085

@@ -81,6 +81,65 @@ class AccountAuthorizationServiceTests {
         assertThrows(AccessDeniedException.class, () -> service.requireList(jwt()));
     }
 
+    @Test
+    void createRequiresIdentitySelfGrantForRequestedParty() {
+        UUID partyId = UUID.randomUUID();
+        when(identityClient.currentPrincipal("test")).thenReturn(principal(
+                partyId, new IdentityGrant("account:create", "SELF", partyId.toString())));
+
+        assertDoesNotThrow(() -> service.requireCreate(jwt(), partyId));
+        assertThrows(AccessDeniedException.class,
+                () -> service.requireCreate(jwt(), UUID.randomUUID()));
+    }
+
+    @Test
+    void createRejectsLegacyGlobalJwtPermissionWithoutIdentityGrant() {
+        UUID partyId = UUID.randomUUID();
+        when(identityClient.currentPrincipal("test")).thenReturn(principal(partyId));
+        Jwt legacyClaimJwt = Jwt.withTokenValue("test")
+                .header("alg", "none")
+                .subject("tester")
+                .claim("account_permissions", List.of("account:create"))
+                .build();
+
+        assertThrows(AccessDeniedException.class,
+                () -> service.requireCreate(legacyClaimJwt, partyId));
+    }
+
+    @Test
+    void manageRequiresExactAccountScopedIdentityGrant() {
+        AccountResponse account = account(UUID.randomUUID());
+        when(identityClient.currentPrincipal("test")).thenReturn(principal(
+                account.partyId(),
+                new IdentityGrant("account:manage", "ACCOUNT", account.accountId().toString())));
+
+        assertDoesNotThrow(() -> service.requireManage(jwt(), account));
+
+        when(identityClient.currentPrincipal("test")).thenReturn(principal(
+                account.partyId(),
+                new IdentityGrant("account:manage", "ACCOUNT", UUID.randomUUID().toString())));
+        assertThrows(AccessDeniedException.class,
+                () -> service.requireManage(jwt(), account));
+    }
+
+    @Test
+    void manageRejectsLegacyGlobalAndPartyClaims() {
+        AccountResponse account = account(UUID.randomUUID());
+        Jwt legacyClaimsJwt = Jwt.withTokenValue("test")
+                .header("alg", "none")
+                .subject("tester")
+                .claim("account_permissions", List.of("account:manage"))
+                .claim("party_grants", List.of(java.util.Map.of(
+                        "permission", "party:self",
+                        "scopeType", "PARTY",
+                        "scopeId", account.partyId().toString())))
+                .build();
+        when(identityClient.currentPrincipal("test")).thenReturn(principal(account.partyId()));
+
+        assertThrows(AccessDeniedException.class,
+                () -> service.requireManage(legacyClaimsJwt, account));
+    }
+
     private AccountResponse account(UUID partyId) {
         OffsetDateTime now = OffsetDateTime.now();
         return new AccountResponse(UUID.randomUUID(), "ACC-123456",

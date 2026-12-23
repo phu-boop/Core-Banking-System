@@ -1,0 +1,18 @@
+{
+  "name": "@corebank/auth-utils",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./secure-url": {
+      "types": "./src/secure-url.d.mts",
+      "import": "./src/secure-url.mjs"
+    },
+    "./keycloak-logout": {
+      "types": "./src/keycloak-logout.d.mts",
+      "import": "./src/keycloak-logout.mjs"
+    }
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

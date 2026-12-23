@@ -1,7 +1,29 @@
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+export const NOTIFICATION_INBOX_UPDATED_EVENT = "notification-inbox-updated";
+
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function countUnreadNotifications(notifications) {
+  return notifications.filter((notification) => notification.readAt === null).length;
+}
+
+export function formatUnreadNotificationCount(count) {
+  if (!Number.isSafeInteger(count) || count <= 0) {
+    return null;
+  }
+  return count > 99 ? "99+" : String(count);
+}
+
+export function buildNotificationEndpoint(baseUrl, path, query = {}) {
+  const endpoint = new URL(baseUrl);
+  endpoint.pathname = `${endpoint.pathname.replace(/\/+$/, "")}${path}`;
+  for (const [key, value] of Object.entries(query)) {
+    endpoint.searchParams.set(key, String(value));
+  }
+  return endpoint.toString();
 }
 
 function parseInboxItem(value) {
