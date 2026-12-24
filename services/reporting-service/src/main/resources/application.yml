@@ -1,4 +1,11 @@
 spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  http:
+    client:
+      connect-timeout: 2s
+      read-timeout: 3s
   config:
     import:
       - optional:file:./.env[.properties]
@@ -24,6 +31,9 @@ server:
   port: ${SERVER_PORT:8088}
 
 management:
+  tracing:
+    propagation:
+      type: w3c
   endpoints:
     web:
       exposure:

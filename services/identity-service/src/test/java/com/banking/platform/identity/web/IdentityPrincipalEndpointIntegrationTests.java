@@ -401,13 +401,22 @@ class IdentityPrincipalEndpointIntegrationTests {
         assertThat(jdbcTemplate.queryForObject(
                         "SELECT count(*) FROM identity_schema.role_assignment", Integer.class))
                 .isZero();
+        // V15 publishes BANK_TELLER and BRANCH_MANAGER v1 for user provisioning;
+        // OPERATIONS_OFFICER remains DRAFT.
+        assertThat(jdbcTemplate.queryForObject("""
+                        SELECT count(*)
+                        FROM identity_schema.role_version
+                        WHERE role_code IN ('BANK_TELLER', 'BRANCH_MANAGER', 'OPERATIONS_OFFICER')
+                          AND status = 'PUBLISHED'
+                        """, Integer.class))
+                .isGreaterThanOrEqualTo(2);
         assertThat(jdbcTemplate.queryForObject("""
                         SELECT count(*)
                         FROM identity_schema.role_version
                         WHERE role_code IN ('BANK_TELLER', 'BRANCH_MANAGER', 'OPERATIONS_OFFICER')
                           AND status = 'DRAFT'
                         """, Integer.class))
-                .isGreaterThanOrEqualTo(3);
+                .isGreaterThanOrEqualTo(1);
     }
 
     private void assertPermissionStatus(String permission, String expectedStatus) {

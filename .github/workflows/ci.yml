@@ -38,6 +38,8 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
       - name: Build and verify service template
         run: ./mvnw -f services/service-template/pom.xml verify
 
@@ -54,6 +56,8 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
       - name: Build and verify identity service
         run: ./mvnw -f services/identity-service/pom.xml verify
 
@@ -70,6 +74,8 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
       - name: Build and verify party service
         run: ./mvnw -f services/party-service/pom.xml verify
 
@@ -86,6 +92,8 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
       - name: Build and verify branch service
         run: ./mvnw -f services/branch-service/pom.xml verify
 
@@ -102,6 +110,8 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
       - name: Build and verify corporate service
         run: ./mvnw -f services/corporate-service/pom.xml verify
 
@@ -116,6 +126,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
       - name: Build and verify account service
         run: ./mvnw -f services/account-service/pom.xml verify
 
@@ -130,6 +142,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
       - name: Build and verify ledger service
         run: ./mvnw -f services/ledger-service/pom.xml verify
 
@@ -146,6 +160,8 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
       - name: Build and verify transfer service
         run: ./mvnw -f services/transfer-service/pom.xml verify
 
@@ -162,6 +178,8 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
       - name: Build and verify payment service
         run: ./mvnw -f services/payment-service/pom.xml verify
 
@@ -178,6 +196,8 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
       - name: Build and verify API documentation service
         run: ./mvnw -f services/api-docs-service/pom.xml verify
 
@@ -192,6 +212,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
       - name: Build and verify notification service
         run: ./mvnw -f services/notification-service/pom.xml verify
 

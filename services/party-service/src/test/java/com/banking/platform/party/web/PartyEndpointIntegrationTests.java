@@ -198,7 +198,7 @@ class PartyEndpointIntegrationTests {
     }
 
     @Test
-    void customerReadRequiresMatchingPartyScope() {
+    void customerReadRequiresMatchingPartyScope() throws Exception {
         UUID partyId = UUID.randomUUID();
         UUID otherPartyId = UUID.randomUUID();
         insertParty(partyId, "Scoped Customer");
@@ -242,11 +242,19 @@ class PartyEndpointIntegrationTests {
         assertThat(allowed.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(allowed.getBody()).contains("Scoped Customer");
         assertThat(missingScope.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(missingScope.getBody()).isNull();
+        assertThat(missingScope.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
+        JsonNode problem = objectMapper.readTree(missingScope.getBody());
+        assertThat(problem.get("code").asText()).isEqualTo("AUTH.ACCESS_DENIED");
+        assertThat(problem.get("type").asText())
+                .isEqualTo("https://problems.core-banking.internal/v1/auth/access-denied");
+        assertThat(problem.get("correlationId").asText())
+                .isEqualTo(missingScope.getHeaders().getFirst("X-Correlation-Id"));
         assertThat(wrongScope.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(wrongScope.getBody()).isNull();
+        assertThat(objectMapper.readTree(wrongScope.getBody()).get("code").asText())
+                .isEqualTo("AUTH.ACCESS_DENIED");
         assertThat(unsupportedScope.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(unsupportedScope.getBody()).isNull();
+        assertThat(objectMapper.readTree(unsupportedScope.getBody()).get("code").asText())
+                .isEqualTo("AUTH.ACCESS_DENIED");
     }
 
     @Test

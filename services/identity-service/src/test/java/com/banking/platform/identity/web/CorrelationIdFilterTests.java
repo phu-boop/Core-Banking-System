@@ -14,7 +14,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 class CorrelationIdFilterTests {
 
-    private final CorrelationIdFilter filter = new CorrelationIdFilter();
+    private final com.banking.platform.error.contract.CorrelationIdFilter filter =
+            new com.banking.platform.error.contract.CorrelationIdFilter("identity-service");
 
     @AfterEach
     void clearMdc() {
@@ -48,7 +49,8 @@ class CorrelationIdFilterTests {
         request.setParameter("password", password);
         MockHttpServletResponse response = new MockHttpServletResponse();
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
-        Logger logger = (Logger) LoggerFactory.getLogger(CorrelationIdFilter.class);
+        Logger logger = (Logger) LoggerFactory.getLogger(
+                com.banking.platform.error.contract.CorrelationIdFilter.class);
         appender.start();
         logger.addAppender(appender);
 

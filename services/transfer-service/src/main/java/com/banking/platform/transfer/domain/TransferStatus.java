@@ -3,6 +3,7 @@ package com.banking.platform.transfer.domain;
 public enum TransferStatus {
     ACCEPTED,
     PROCESSING,
+    UNKNOWN,
     SETTLED,
     FAILED,
     PENDING_APPROVAL,

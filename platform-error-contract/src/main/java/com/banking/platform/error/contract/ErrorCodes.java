@@ -1,0 +1,22 @@
+package com.banking.platform.error.contract;
+
+/**
+ * Versioned catalog of machine-readable error codes (RFC 9457 extension + RFC 9110 status).
+ *
+ * <p>Codes use the stable {@code <DOMAIN>.<REASON>} form and map 1:1 to a problem-type URI
+ * under {@link BankingProblems#TYPE_BASE}. Local domain exceptions live in their own service;
+ * this catalog contains only identifiers shared across service boundaries.
+ */
+public final class ErrorCodes {
+    public static final String INVALID_CORRELATION_ID = "COMMON.INVALID_CORRELATION_ID";
+    public static final String VALIDATION_FAILED = "COMMON.VALIDATION_FAILED";
+    public static final String NOT_FOUND = "COMMON.NOT_FOUND";
+    public static final String INTERNAL_ERROR = "COMMON.INTERNAL_ERROR";
+    public static final String INVALID_TOKEN = "AUTH.INVALID_TOKEN";
+    public static final String ACCESS_DENIED = "AUTH.ACCESS_DENIED";
+    public static final String SERVICE_IDENTITY_REJECTED = "INTERNAL.SERVICE_IDENTITY_REJECTED";
+    public static final String DEPENDENCY_UNAVAILABLE = "INTERNAL.DEPENDENCY_UNAVAILABLE";
+    public static final String OUTCOME_UNKNOWN = "INTERNAL.OUTCOME_UNKNOWN";
+
+    private ErrorCodes() {}
+}

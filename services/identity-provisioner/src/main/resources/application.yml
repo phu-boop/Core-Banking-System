@@ -1,4 +1,11 @@
 spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  http:
+    client:
+      connect-timeout: 2s
+      read-timeout: 3s
   application:
     name: identity-provisioner
   datasource:
@@ -55,6 +62,9 @@ server:
   shutdown: graceful
 
 management:
+  tracing:
+    propagation:
+      type: w3c
   endpoints:
     web:
       exposure:
@@ -72,5 +82,3 @@ logging:
   structured:
     format:
       console: logstash
-  level:
-    com.banking.platform.identityprovisioner.config: DEBUG

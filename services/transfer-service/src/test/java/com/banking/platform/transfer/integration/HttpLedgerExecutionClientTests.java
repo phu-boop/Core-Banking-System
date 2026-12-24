@@ -25,7 +25,6 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
 class HttpLedgerExecutionClientTests {
@@ -76,7 +75,7 @@ class HttpLedgerExecutionClientTests {
     }
 
     @Test
-    void treatsLedgerAuthorizationFailureAsAnUnavailableServiceOutcome() {
+    void treatsLedgerAuthorizationFailureAsAServiceIdentityRejection() {
         server.expect(requestTo("http://ledger.test/internal/ledger/journals"))
                 .andExpect(header("Authorization", "Bearer ledger-access-token"))
                 .andRespond(withForbiddenRequest());
@@ -84,7 +83,7 @@ class HttpLedgerExecutionClientTests {
         assertThatThrownBy(() -> client.postInternalJournal(
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 new BigDecimal("25.00"), "transfer-key", "correlation"))
-                .isInstanceOf(ResourceAccessException.class)
+                .isInstanceOf(ServiceIdentityRejectedException.class)
                 .hasMessageContaining("rejected the configured service identity");
         server.verify();
     }
@@ -96,7 +95,7 @@ class HttpLedgerExecutionClientTests {
         assertThatThrownBy(() -> client.postInternalJournal(
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 new BigDecimal("25.00"), "transfer-key", "correlation"))
-                .isInstanceOf(ResourceAccessException.class)
+                .isInstanceOf(ServiceIdentityRejectedException.class)
                 .hasMessageContaining("Could not obtain a Ledger service access token");
         server.verify();
     }
