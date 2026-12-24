@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { parseRetailTransfer, type RetailTransfer } from "@corebank/api-contracts";
+import { parseProblem, toastForError } from "@/lib/api-error";
 
 export function TransferLookup({ transferId }: { transferId: string }) {
   const [state, setState] = useState<"loading" | "ready" | "unauthorized" | "forbidden" | "error">("loading");
@@ -15,17 +16,23 @@ export function TransferLookup({ transferId }: { transferId: string }) {
       cache: "no-store",
       credentials: "same-origin",
     }).then(async (response) => {
-      if (response.status === 401) return { status: "unauthorized" } as const;
-      if (response.status === 403) return { status: "forbidden" } as const;
-      if (!response.ok) return { status: "error" } as const;
+      if (response.status === 401) return { status: "unauthorized", payload: null } as const;
+      if (response.status === 403) return { status: "forbidden", payload: null } as const;
+      if (!response.ok) {
+        const payload: unknown = await response.json().catch(() => null);
+        return { status: "error", payload } as const;
+      }
       const payload: unknown = await response.json();
       const parsed = parseRetailTransfer(payload);
-      return parsed ? { status: "ready", transfer: parsed } as const : { status: "error" } as const;
+      return parsed ? { status: "ready", transfer: parsed, payload: null } as const : { status: "error", payload } as const;
     }).catch((error: unknown) => {
-      if (error instanceof TypeError) return { status: "error" } as const;
+      if (error instanceof TypeError) return { status: "error", payload: null } as const;
       throw error;
     }).then((result) => {
       if (active) {
+        if (result.status !== "ready") {
+          toastForError(result.status, parseProblem(result.payload), {});
+        }
         setState(result.status);
         if (result.status === "ready") setTransfer(result.transfer);
       }
