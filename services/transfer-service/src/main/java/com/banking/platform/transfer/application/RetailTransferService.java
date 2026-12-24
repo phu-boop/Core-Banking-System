@@ -4,6 +4,7 @@ import com.banking.platform.transfer.domain.RetailTransferRecord;
 import com.banking.platform.transfer.domain.RetailTransferRequest;
 import com.banking.platform.transfer.domain.TransferStatus;
 import com.banking.platform.transfer.integration.LedgerExecutionClient;
+import com.banking.platform.transfer.integration.ServiceIdentityRejectedException;
 import com.banking.platform.transfer.integration.AccountEligibilityClient;
 import com.banking.platform.transfer.integration.IdentityPrincipalClient;
 import com.banking.platform.transfer.application.port.out.RetailTransferRepository;
@@ -115,11 +116,12 @@ public class RetailTransferService {
                 request.processingBranchId(), request.amount(), "VND",
                 TransferStatus.ACCEPTED, null, correlationId, now, now);
         repository.insert(record);
-        repository.saveIdempotency(idempotencyKey, actor, businessScope,
-                OPERATION, payloadHash, actorUserId, transferId);
         repository.audit(transferId, actor, "RETAIL_SUBMIT", "ACCEPTED", correlationId);
 
         try {
+            repository.saveIdempotency(idempotencyKey, actor, businessScope,
+                    OPERATION, payloadHash, actorUserId, transferId);
+            ledger.verifyServiceIdentity();
             repository.updateStatus(transferId, TransferStatus.PROCESSING, null);
             UUID journalId = ledger.postInternalJournal(
                     transactionId, request.sourceAccountId(),
@@ -128,6 +130,11 @@ public class RetailTransferService {
             repository.updateStatus(transferId, TransferStatus.SETTLED, journalId);
             repository.audit(transferId, actor, "LEDGER_POST", "SETTLED", correlationId);
             return repository.find(transferId).orElseThrow();
+        } catch (ServiceIdentityRejectedException exception) {
+            LOGGER.error("Ledger rejected service identity; failing fast without ambiguous state, "
+                    + "transferId={}, correlationId={}, upstreamStatus={}",
+                    transferId, correlationId, exception.statusCode(), exception);
+            throw exception;
         } catch (HttpClientErrorException.UnprocessableEntity exception) {
             return fail(transferId, transactionId, actorUserId, "INSUFFICIENT_FUNDS",
                     true, actor, "LEDGER_POST", correlationId);
@@ -135,12 +142,12 @@ public class RetailTransferService {
             return fail(transferId, transactionId, actorUserId, "LEDGER_REJECTED",
                     false, actor, "LEDGER_POST", correlationId);
         } catch (ResourceAccessException | HttpServerErrorException exception) {
-            keepProcessing(transferId, actor, "LEDGER_POST", correlationId, exception);
+            markUnknown(transferId, actor, "LEDGER_POST", correlationId, exception);
             return repository.find(transferId).orElseThrow();
         } catch (DuplicateKeyException exception) {
             return repository.find(transferId).orElseThrow();
         } catch (RestClientException exception) {
-            keepProcessing(transferId, actor, "LEDGER_POST", correlationId, exception);
+            markUnknown(transferId, actor, "LEDGER_POST", correlationId, exception);
             return repository.find(transferId).orElseThrow();
         }
     }
@@ -159,7 +166,7 @@ public class RetailTransferService {
     @Transactional
     public RetailTransferRecord reconcile(UUID transferId, String actor, String correlationId) {
         RetailTransferRecord transfer = get(transferId);
-        if (transfer.status() != TransferStatus.PROCESSING) {
+        if (transfer.status() != TransferStatus.PROCESSING && transfer.status() != TransferStatus.UNKNOWN) {
             return transfer;
         }
         if (ledger == null) {
@@ -228,12 +235,13 @@ public class RetailTransferService {
         return get(transferId);
     }
 
-    private void keepProcessing(UUID transferId, String actor, String action,
+    private void markUnknown(UUID transferId, String actor, String action,
                                 String correlationId, RuntimeException exception) {
-        repository.updateStatus(transferId, TransferStatus.PROCESSING, null);
-        repository.audit(transferId, actor, action, "PROCESSING", correlationId);
-        LOGGER.warn("Ledger outcome is ambiguous; transfer remains PROCESSING, transferId={}",
-                transferId, exception);
+        repository.updateStatus(transferId, TransferStatus.UNKNOWN, null);
+        repository.audit(transferId, actor, action, "UNKNOWN", correlationId);
+        LOGGER.warn("Ledger outcome is ambiguous; transfer marked UNKNOWN, "
+                + "transferId={}, correlationId={}",
+                transferId, correlationId, exception);
     }
 
     private RetailTransferRecord settle(UUID transferId, UUID journalId,

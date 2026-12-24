@@ -1,4 +1,11 @@
 spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  http:
+    client:
+      connect-timeout: 2s
+      read-timeout: 3s
   config:
     import:
       - optional:file:./.env[.properties]
@@ -41,6 +48,9 @@ transfer:
     issuer-uri: ${KEYCLOAK_ISSUER_URI}
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
     audience: ${TRANSFER_TOKEN_AUDIENCE}
+  reconcile:
+    enabled: false
+    delay-ms: 60000
   identity:
     base-url: ${TRANSFER_IDENTITY_BASE_URL:${IDENTITY_SERVICE_BASE_URL:}}
     allow-http: false
@@ -65,6 +75,9 @@ server:
   port: ${SERVER_PORT:8085}
 
 management:
+  tracing:
+    propagation:
+      type: w3c
   endpoints:
     web:
       exposure:

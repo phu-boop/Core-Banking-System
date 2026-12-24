@@ -1,4 +1,11 @@
 spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  http:
+    client:
+      connect-timeout: 2s
+      read-timeout: 3s
   config:
     import:
       - optional:file:./.env[.properties]
@@ -27,6 +34,9 @@ server:
   shutdown: graceful
 
 management:
+  tracing:
+    propagation:
+      type: w3c
   endpoints:
     web:
       exposure:
