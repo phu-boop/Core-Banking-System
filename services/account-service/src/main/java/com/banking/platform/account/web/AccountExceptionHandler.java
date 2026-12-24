@@ -5,12 +5,14 @@ import com.banking.platform.account.integration.IdentityServiceUnavailableExcept
 import com.banking.platform.account.integration.LedgerBalanceClient;
 import com.banking.platform.account.integration.PartyReferenceClient;
 import com.banking.platform.error.contract.BankingProblems;
+import com.banking.platform.error.contract.ErrorCodes;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -72,6 +74,13 @@ public class AccountExceptionHandler {
             AccountService.AccountOwnerNotEligibleException exception, HttpServletRequest request) {
         return BankingProblems.response(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT.OWNER_NOT_ELIGIBLE",
                 "Account owner not eligible", "The referenced party is not an eligible active owner.", request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> accessDenied(AccessDeniedException exception,
+                                                      HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.FORBIDDEN, ErrorCodes.ACCESS_DENIED,
+                "Forbidden", "Access to this operation is denied.", request);
     }
 
     @ExceptionHandler(IdentityServiceUnavailableException.class)

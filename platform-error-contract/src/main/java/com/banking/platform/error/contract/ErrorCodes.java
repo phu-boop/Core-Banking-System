@@ -14,6 +14,7 @@ public final class ErrorCodes {
     public static final String INTERNAL_ERROR = "COMMON.INTERNAL_ERROR";
     public static final String INVALID_TOKEN = "AUTH.INVALID_TOKEN";
     public static final String ACCESS_DENIED = "AUTH.ACCESS_DENIED";
+    public static final String IDENTITY_NOT_PROVISIONED = "AUTH.IDENTITY_NOT_PROVISIONED";
     public static final String SERVICE_IDENTITY_REJECTED = "INTERNAL.SERVICE_IDENTITY_REJECTED";
     public static final String DEPENDENCY_UNAVAILABLE = "INTERNAL.DEPENDENCY_UNAVAILABLE";
     public static final String OUTCOME_UNKNOWN = "INTERNAL.OUTCOME_UNKNOWN";
