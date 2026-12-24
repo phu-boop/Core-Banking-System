@@ -6,10 +6,12 @@ import com.banking.platform.branch.application.BranchService.InvalidBranchExcept
 import com.banking.platform.branch.application.BranchService.InvalidPageRequestException;
 import com.banking.platform.branch.integration.IdentityServiceUnavailableException;
 import com.banking.platform.error.contract.BankingProblems;
+import com.banking.platform.error.contract.ErrorCodes;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -49,6 +51,13 @@ public class BranchExceptionHandler {
             MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
         return BankingProblems.response(HttpStatus.BAD_REQUEST, "BRANCH.INVALID_FILTER",
                 "Invalid filter", "Invalid value for " + exception.getName(), request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> accessDenied(AccessDeniedException exception,
+                                                      HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.FORBIDDEN, ErrorCodes.ACCESS_DENIED,
+                "Forbidden", "Access to this operation is denied.", request);
     }
 
     @ExceptionHandler(IdentityServiceUnavailableException.class)

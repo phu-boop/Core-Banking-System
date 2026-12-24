@@ -405,6 +405,28 @@ class AccountEndpointIntegrationTests {
     }
 
     @Test
+    void returnsAccessDeniedWhenIdentityMappingIsMissing() throws Exception {
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        when(identityPrincipalClient.currentPrincipal("test-token"))
+                .thenThrow(new org.springframework.security.access.AccessDeniedException(
+                        "Identity mapping is not active"));
+
+        var response = rest.exchange(
+                "/v1/accounts",
+                org.springframework.http.HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getHeaders().getContentType()).isNotNull();
+        assertThat(response.getHeaders().getContentType().toString())
+                .contains("application/problem+json");
+        assertThat(new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(response.getBody()).path("code").asText())
+                .isEqualTo("AUTH.ACCESS_DENIED");
+    }
+
+    @Test
     void accountListFailsClosedWhenIdentityServiceIsUnavailable() {
         when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
         when(identityPrincipalClient.currentPrincipal("test-token"))

@@ -86,6 +86,14 @@ public final class BankingProblems {
                 request == null ? null : request.getRequestURI(), retryable, List.of());
     }
 
+    /** Convenience factory for AUTH.IDENTITY_NOT_PROVISIONED (HTTP 403). */
+    public static ResponseEntity<ProblemDetail> identityNotProvisioned(HttpServletRequest request) {
+        return response(HttpStatus.FORBIDDEN, ErrorCodes.IDENTITY_NOT_PROVISIONED,
+                "Identity not provisioned",
+                "The authenticated identity does not have an active mapping.",
+                request);
+    }
+
     /** Adds correlation/trace extensions to ProblemDetail created by Spring's MVC handlers. */
     public static ProblemDetail enrich(ProblemDetail problem) {
         problem.setProperty("code", problem.getType() != null

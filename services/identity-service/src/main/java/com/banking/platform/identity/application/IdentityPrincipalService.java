@@ -36,7 +36,7 @@ public class IdentityPrincipalService {
                     resourceId,
                     "DENIED",
                     correlationId);
-            throw new AccessDeniedException("Identity mapping is not active");
+            throw new IdentityNotProvisionedException("Identity mapping is not active");
         }
 
         IdentityMapping active = mapping.get();
@@ -56,7 +56,7 @@ public class IdentityPrincipalService {
     public PrivateIdentityPrincipalResponse resolveReference(String issuer, String subject) {
         var mapping = identityMappingRepository.findByIssuerAndSubject(issuer, subject);
         if (mapping.isEmpty() || mapping.get().status() != IdentityStatus.ACTIVE) {
-            throw new AccessDeniedException("Identity mapping is not active");
+            throw new IdentityNotProvisionedException("Identity mapping is not active");
         }
         return new PrivateIdentityPrincipalResponse(
                 mapping.get().userId(),
@@ -67,7 +67,7 @@ public class IdentityPrincipalService {
     public PrivateIdentityPrincipalResponse resolveReference(UUID userId) {
         var mapping = identityMappingRepository.findByUserId(userId);
         if (mapping.isEmpty() || mapping.get().status() != IdentityStatus.ACTIVE) {
-            throw new AccessDeniedException("Identity mapping is not active");
+            throw new IdentityNotProvisionedException("Identity mapping is not active");
         }
         return new PrivateIdentityPrincipalResponse(
                 mapping.get().userId(),

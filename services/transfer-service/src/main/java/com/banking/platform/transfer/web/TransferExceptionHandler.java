@@ -1,6 +1,7 @@
 package com.banking.platform.transfer.web;
 
 import com.banking.platform.error.contract.BankingProblems;
+import com.banking.platform.error.contract.ErrorCodes;
 import com.banking.platform.transfer.application.TransferExceptions;
 import com.banking.platform.transfer.integration.IdentityServiceUnavailableException;
 import com.banking.platform.transfer.integration.ServiceIdentityRejectedException;
@@ -10,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -53,6 +55,13 @@ public class TransferExceptionHandler {
                                               HttpServletRequest request) {
         return BankingProblems.response(HttpStatus.CONFLICT, "TRANSFER.UNSUPPORTED_OPERATION",
                 "Unsupported operation", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ResponseEntity<ProblemDetail> accessDenied(AccessDeniedException ex,
+                                               HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.FORBIDDEN, ErrorCodes.ACCESS_DENIED,
+                "Forbidden", "Access to this operation is denied.", request);
     }
 
     @ExceptionHandler(IdentityServiceUnavailableException.class)
