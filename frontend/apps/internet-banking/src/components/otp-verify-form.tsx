@@ -86,7 +86,7 @@ export function OtpVerifyForm({
             setFieldError(null);
           }}
           placeholder="123456"
-          style={{ letterSpacing: "0.3em", fontSize: "1.5rem", textAlign: "center" }}
+          className="otp-input"
         />
       </label>
 
@@ -94,7 +94,7 @@ export function OtpVerifyForm({
 
       <div className="form-actions">
         <button className="bank-button" disabled={busy} type="submit">
-          {busy ? "Đang xác nhận…" : "Xác nhận mã OTP"}
+          {busy ? "Đang xác nhận…" : "Xác nhận mã OTP — Hoàn tất đăng ký"}
         </button>
       </div>
 

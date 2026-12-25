@@ -16,10 +16,10 @@ export default async function VerifyOtpPage({
   if (!requestId || !email) redirect("/register");
 
   return (
-    <main className="login-screen">
-      <section className="login-card" aria-labelledby="verify-title">
-        <div className="login-brand">
-          <span className="channel-brand-mark" aria-hidden="true">
+    <div className="public-screen">
+      <div className="public-shell">
+        <div className="public-brand" aria-hidden="true">
+          <span className="channel-brand-mark">
             <span />
             <span />
             <span />
@@ -29,15 +29,30 @@ export default async function VerifyOtpPage({
             <small>INTERNET BANKING</small>
           </span>
         </div>
-        <p className="eyebrow">XÁC NHẬN EMAIL</p>
-        <h1 id="verify-title">Nhập mã OTP</h1>
-        <OtpVerifyForm requestId={requestId} maskedEmail={decodeURIComponent(email)} />
-        <p className="muted-note" style={{ marginTop: 16 }}>
-          <Link className="link-button" href="/register">
-            Quay lại
-          </Link>
+
+        <header className="page-heading">
+          <div>
+            <p className="eyebrow">XÁC NHẬN EMAIL</p>
+            <h1>Nhập mã OTP</h1>
+            <p>
+              Mã OTP gồm 6 chữ số đã được gửi đến email bạn đăng ký. Mã có hiệu lực
+              trong 15 phút và chỉ dùng được một lần.
+            </p>
+          </div>
+        </header>
+
+        <section className="bank-panel public-card" aria-labelledby="verify-form-title">
+          <div className="panel-heading">
+            <h2 id="verify-form-title">Mã xác nhận</h2>
+            <span className="muted-note">Bước 2 / 2 — Xác nhận OTP</span>
+          </div>
+          <OtpVerifyForm requestId={requestId} maskedEmail={decodeURIComponent(email)} />
+        </section>
+
+        <p className="muted-note">
+          <Link className="link-button" href="/register">Quay lại bước nhập thông tin</Link>
         </p>
-      </section>
-    </main>
+      </div>
+    </div>
   );
 }
