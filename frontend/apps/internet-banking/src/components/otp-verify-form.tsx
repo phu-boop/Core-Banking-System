@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { toastForError } from "@/lib/api-error";
+import { parseProblem, toastForError } from "@/lib/api-error";
 
 export function OtpVerifyForm({
   requestId,
@@ -48,8 +48,16 @@ export function OtpVerifyForm({
       const payload: unknown = await response.json().catch(() => null);
 
       if (!response.ok) {
-        const error = (payload as { error?: string } | null)?.error ?? "unavailable";
-        toastForError(error, payload as Parameters<typeof toastForError>[1], {
+        const problem = parseProblem(payload);
+        const legacyError = (payload as { error?: string } | null)?.error;
+        const errorToken = problem?.code ?? legacyError ?? "unavailable";
+        toastForError(errorToken, problem, {
+          "REGISTRATION.OTP_INVALID": "Mã OTP không đúng. Vui lòng kiểm tra lại.",
+          "REGISTRATION.OTP_EXPIRED": "Mã OTP đã hết hạn. Vui lòng đăng ký lại.",
+          "REGISTRATION.OTP_MAX_ATTEMPTS": "Đã nhập sai quá nhiều lần. Yêu cầu bị từ chối.",
+          "REGISTRATION.DUPLICATE": "Username hoặc email đã được đăng ký",
+          "CONFIGURATION_MISSING": "Đăng ký trực tuyến chưa được bật ở môi trường này.",
+          "INTERNAL.DEPENDENCY_UNAVAILABLE": "Dịch vụ tạm thời không khả dụng, vui lòng thử lại.",
           "OTP_INVALID": "Mã OTP không đúng. Vui lòng kiểm tra lại.",
           "OTP_EXPIRED": "Mã OTP đã hết hạn. Vui lòng đăng ký lại.",
           "OTP_MAX_ATTEMPTS": "Đã nhập sai quá nhiều lần. Yêu cầu bị từ chối.",

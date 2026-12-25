@@ -15,8 +15,11 @@ export type ApiError = {
 export function parseProblem(payload: unknown): ApiProblem | undefined {
   if (typeof payload !== "object" || payload === null) return undefined;
   const p = payload as Record<string, unknown>;
-  if (typeof p["problem"] !== "object" || p["problem"] === null) return undefined;
-  const problem = p["problem"] as Record<string, unknown>;
+  const source = (typeof p["problem"] === "object" && p["problem"] !== null)
+    ? (p["problem"] as Record<string, unknown>)
+    : p["code"] ?? p["type"] ? p : null;
+  if (source === null) return undefined;
+  const problem = source as Record<string, unknown>;
   const result: ApiProblem = {};
   if (typeof problem["code"] === "string") result.code = problem["code"];
   if (typeof problem["detail"] === "string") result.detail = problem["detail"];
@@ -32,6 +35,13 @@ export function toastForError(
 ): void {
   const correlationId = problem?.correlationId;
   const description = correlationId ? `Mã tra cứu: ${correlationId}` : undefined;
+  // Prefer a message registered for the machine-readable problem code.
+  const codeMessage = problem?.code ? fallbacks[problem.code] : undefined;
+  if (codeMessage) {
+    if (problem?.retryable === true) toast.error(codeMessage, { description });
+    else toast.warning(codeMessage, { description });
+    return;
+  }
 
   switch (error) {
     case "unauthorized":

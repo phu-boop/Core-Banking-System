@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { toastForError } from "@/lib/api-error";
+import { parseProblem, toastForError } from "@/lib/api-error";
 
 type RequestType = "NEW_CUSTOMER" | "LINK_EXISTING_PARTY";
 
@@ -110,8 +110,15 @@ export function RegistrationForm() {
       const payload: unknown = await response.json().catch(() => null);
 
       if (!response.ok) {
-        const error = (payload as { error?: string } | null)?.error ?? "unavailable";
-        toastForError(error, payload as Parameters<typeof toastForError>[1], {
+        const problem = parseProblem(payload);
+        const legacyError = (payload as { error?: string } | null)?.error;
+        const errorToken = problem?.code ?? legacyError ?? "unavailable";
+        toastForError(errorToken, problem, {
+          "REGISTRATION.DUPLICATE": "Username hoặc email đã được đăng ký",
+          "REGISTRATION.RATE_LIMITED": "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút.",
+          "COMMON.VALIDATION_FAILED": "Thông tin đăng ký không hợp lệ",
+          "CONFIGURATION_MISSING": "Đăng ký trực tuyến chưa được bật ở môi trường này. Vui lòng thử lại sau.",
+          "INTERNAL.DEPENDENCY_UNAVAILABLE": "Dịch vụ tạm thời không khả dụng, vui lòng thử lại",
           "conflict": "Username hoặc email đã được đăng ký",
           "validation-failed": "Thông tin đăng ký không hợp lệ",
           "unavailable": "Dịch vụ tạm thời không khả dụng, vui lòng thử lại",
