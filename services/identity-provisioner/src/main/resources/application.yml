@@ -17,6 +17,11 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
       
   
 
@@ -56,6 +61,15 @@ provisioner:
     branch-service-url: ${PROVISIONER_UP_BRANCH_SERVICE_URL:${BRANCH_SERVICE_BASE_URL:http://localhost:8082}}
     branch-client-id: ${PROVISIONER_UP_BRANCH_CLIENT_ID:}
     branch-client-secret: ${PROVISIONER_UP_BRANCH_CLIENT_SECRET:}
+  registration-otp:
+    kafka:
+      enabled: ${PROVISIONER_REGISTRATION_OTP_KAFKA_ENABLED:true}
+      topic: ${REGISTRATION_OTP_EVENTS_TOPIC:banking.user-registration.otp.v1}
+  self-registration:
+    default-branch-id: ${SELF_REGISTRATION_DEFAULT_BRANCH_ID:}
+    rate-limit:
+      max-attempts: ${SELF_REGISTRATION_RATE_LIMIT_MAX:5}
+      window-minutes: ${SELF_REGISTRATION_RATE_LIMIT_WINDOW_MINUTES:15}
 
 server:
   port: ${SERVER_PORT:8084}

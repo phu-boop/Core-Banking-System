@@ -18,6 +18,11 @@ public final class ErrorCodes {
     public static final String SERVICE_IDENTITY_REJECTED = "INTERNAL.SERVICE_IDENTITY_REJECTED";
     public static final String DEPENDENCY_UNAVAILABLE = "INTERNAL.DEPENDENCY_UNAVAILABLE";
     public static final String OUTCOME_UNKNOWN = "INTERNAL.OUTCOME_UNKNOWN";
+    public static final String RATE_LIMITED = "REGISTRATION.RATE_LIMITED";
+    public static final String OTP_INVALID = "REGISTRATION.OTP_INVALID";
+    public static final String OTP_EXPIRED = "REGISTRATION.OTP_EXPIRED";
+    public static final String OTP_MAX_ATTEMPTS = "REGISTRATION.OTP_MAX_ATTEMPTS";
+    public static final String REGISTRATION_DUPLICATE = "REGISTRATION.DUPLICATE";
 
     private ErrorCodes() {}
 }
