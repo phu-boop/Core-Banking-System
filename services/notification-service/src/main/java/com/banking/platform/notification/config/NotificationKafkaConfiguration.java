@@ -21,24 +21,36 @@ import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 @ConditionalOnProperty(name = "notification.kafka.enabled", havingValue = "true",
         matchIfMissing = true)
 public class NotificationKafkaConfiguration {
+
+    /**
+     * Single error handler for all Kafka consumers. Routes dead letters per topic:
+     * DLT topic = original topic name + ".DLT".
+     */
     @Bean
     CommonErrorHandler notificationKafkaErrorHandler(
             KafkaTemplate<Object, Object> kafkaTemplate,
             MeterRegistry meterRegistry,
-            @Value("${notification.kafka.dead-letter-topic:banking.transfer.events.v1.DLT}")
-            String deadLetterTopic,
             @Value("${notification.kafka.retry-attempts:9}") int retryAttempts,
             @Value("${notification.kafka.initial-backoff-ms:1000}") long initialBackoffMs,
             @Value("${notification.kafka.max-backoff-ms:60000}") long maxBackoffMs) {
+        return buildErrorHandler(kafkaTemplate, meterRegistry,
+                retryAttempts, initialBackoffMs, maxBackoffMs);
+    }
+
+    private static CommonErrorHandler buildErrorHandler(
+            KafkaTemplate<Object, Object> kafkaTemplate,
+            MeterRegistry meterRegistry,
+            int retryAttempts,
+            long initialBackoffMs,
+            long maxBackoffMs) {
         var recoverer = new DeadLetterPublishingRecoverer(kafkaTemplate,
                 (record, exception) ->
-                        new TopicPartition(deadLetterTopic, record.partition()));
+                        new TopicPartition(record.topic() + ".DLT", record.partition()));
         var backOff = new ExponentialBackOffWithMaxRetries(retryAttempts);
         backOff.setInitialInterval(initialBackoffMs);
         backOff.setMultiplier(2.0);
         backOff.setMaxInterval(maxBackoffMs);
         var handler = new DefaultErrorHandler(recoverer, backOff);
-        // Validation/poison events cannot become valid by retrying; send them straight to DLT.
         handler.addNotRetryableExceptions(
                 IllegalArgumentException.class, JsonProcessingException.class);
         handler.setRetryListeners(new RetryListener() {

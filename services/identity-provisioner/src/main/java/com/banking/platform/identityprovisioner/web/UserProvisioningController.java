@@ -1,7 +1,12 @@
 package com.banking.platform.identityprovisioner.web;
 
+import com.banking.platform.identityprovisioner.application.SelfRegistrationService;
 import com.banking.platform.identityprovisioner.application.UserProvisioningService;
 import com.banking.platform.identityprovisioner.domain.CreateUserProvisioningRequest;
+import com.banking.platform.identityprovisioner.domain.OtpVerificationRequest;
+import com.banking.platform.identityprovisioner.domain.OtpVerificationResponse;
+import com.banking.platform.identityprovisioner.domain.SelfRegistrationRequest;
+import com.banking.platform.identityprovisioner.domain.SelfRegistrationResponse;
 import com.banking.platform.identityprovisioner.domain.UserProvisioningActivateRequest;
 import com.banking.platform.identityprovisioner.domain.UserProvisioningApplyRequest;
 import com.banking.platform.identityprovisioner.domain.UserProvisioningDecisionRequest;
@@ -47,9 +52,56 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserProvisioningController {
 
     private final UserProvisioningService service;
+    private final SelfRegistrationService selfRegistrationService;
 
-    public UserProvisioningController(UserProvisioningService service) {
+    public UserProvisioningController(UserProvisioningService service,
+                                       SelfRegistrationService selfRegistrationService) {
         this.service = service;
+        this.selfRegistrationService = selfRegistrationService;
+    }
+
+    // ================================================================
+    // SELF-REGISTRATION (public — no authentication required)
+    // Bypasses staff maker-checker; uses OTP email verification instead.
+    // ================================================================
+
+    /**
+     * Submit a self-registration request. No JWT required.
+     * Sends a 6-digit OTP to the provided email address via Kafka → notification-service.
+     * Does NOT create Keycloak user, Party, or mapping at this step.
+     */
+    @PostMapping("/self-registration")
+    public ResponseEntity<SelfRegistrationResponse> register(
+            @RequestBody SelfRegistrationRequest body,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            HttpServletRequest request) {
+        String ip = extractClientIp(request);
+        SelfRegistrationResponse response = selfRegistrationService.register(
+                body, ip, idempotencyKey, correlationId(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
+     * Verify the OTP sent to the registrant's email.
+     * On success, runs the apply saga (creates Party, Keycloak user, mapping, role) and
+     * activates the user immediately. No JWT required.
+     */
+    @PostMapping("/self-registration/{requestId}/verify-otp")
+    public OtpVerificationResponse verifyOtp(
+            @PathVariable UUID requestId,
+            @RequestBody OtpVerificationRequest body,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            HttpServletRequest request) {
+        return selfRegistrationService.verifyOtp(
+                requestId, body, idempotencyKey, correlationId(request));
+    }
+
+    private static String extractClientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 
     /**
