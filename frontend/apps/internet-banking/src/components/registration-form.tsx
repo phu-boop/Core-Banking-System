@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -136,122 +135,125 @@ export function RegistrationForm() {
 
   return (
     <form className="bank-form" onSubmit={(e) => void submit(e)} noValidate>
-      <label>
-        Loại yêu cầu
-        <select
-          value={form.requestType}
-          onChange={(e) => update("requestType", e.target.value as RequestType)}
-        >
-          <option value="NEW_CUSTOMER">Khách hàng mới</option>
-          <option value="LINK_EXISTING_PARTY">Liên kết hồ sơ có sẵn</option>
-        </select>
-      </label>
+      <div className="register-grid">
+        <label className="full-row">
+          Loại yêu cầu
+          <select
+            value={form.requestType}
+            onChange={(e) => update("requestType", e.target.value as RequestType)}
+          >
+            <option value="NEW_CUSTOMER">Khách hàng mới — tạo hồ sơ và tài khoản đăng nhập</option>
+            <option value="LINK_EXISTING_PARTY">Liên kết hồ sơ có sẵn — chỉ tạo tài khoản đăng nhập</option>
+          </select>
+        </label>
 
-      <label>
-        Username <span aria-hidden="true">*</span>
-        <input
-          autoComplete="username"
-          maxLength={80}
-          required
-          value={form.username}
-          onChange={(e) => update("username", e.target.value)}
-          placeholder="Ví dụ: nguyen.van.a"
-        />
-        <small>Chỉ dùng chữ cái, số, dấu chấm, gạch ngang, gạch dưới.</small>
-      </label>
-
-      <label>
-        Email <span aria-hidden="true">*</span>
-        <input
-          autoComplete="email"
-          maxLength={320}
-          required
-          type="email"
-          value={form.email}
-          onChange={(e) => update("email", e.target.value)}
-        />
-        <small>OTP xác nhận sẽ được gửi đến email này.</small>
-      </label>
-
-      <label>
-        Họ <span aria-hidden="true">*</span>
-        <input
-          autoComplete="family-name"
-          maxLength={120}
-          required
-          value={form.lastName}
-          onChange={(e) => update("lastName", e.target.value)}
-        />
-      </label>
-
-      <label>
-        Tên <span aria-hidden="true">*</span>
-        <input
-          autoComplete="given-name"
-          maxLength={120}
-          required
-          value={form.firstName}
-          onChange={(e) => update("firstName", e.target.value)}
-        />
-      </label>
-
-      <label>
-        Ngày sinh <span aria-hidden="true">*</span>
-        <input
-          required
-          type="date"
-          value={form.dateOfBirth}
-          onChange={(e) => update("dateOfBirth", e.target.value)}
-        />
-        <small>Người đăng ký phải đủ 15 tuổi (Thông tư 17/2024/TT-NHNN).</small>
-      </label>
-
-      {form.requestType === "NEW_CUSTOMER" ? (
         <label>
-          Tên hiển thị (tùy chọn)
+          Username <span aria-hidden="true">*</span>
           <input
-            maxLength={200}
-            value={form.displayName}
-            onChange={(e) => update("displayName", e.target.value)}
-            placeholder="Để trống sẽ dùng họ tên đã nhập"
+            autoComplete="username"
+            maxLength={80}
+            required
+            value={form.username}
+            onChange={(e) => update("username", e.target.value)}
+            placeholder="Ví dụ: nguyen.van.a"
+          />
+          <small>Chỉ dùng chữ cái, số, dấu chấm, gạch ngang, gạch dưới.</small>
+        </label>
+
+        <label>
+          Email <span aria-hidden="true">*</span>
+          <input
+            autoComplete="email"
+            maxLength={320}
+            required
+            type="email"
+            value={form.email}
+            onChange={(e) => update("email", e.target.value)}
+            placeholder="ten@example.com"
+          />
+          <small>OTP xác nhận sẽ được gửi đến email này.</small>
+        </label>
+
+        <label>
+          Họ <span aria-hidden="true">*</span>
+          <input
+            autoComplete="family-name"
+            maxLength={120}
+            required
+            value={form.lastName}
+            onChange={(e) => update("lastName", e.target.value)}
           />
         </label>
-      ) : (
+
         <label>
-          Party ID (UUID) <span aria-hidden="true">*</span>
+          Tên <span aria-hidden="true">*</span>
+          <input
+            autoComplete="given-name"
+            maxLength={120}
+            required
+            value={form.firstName}
+            onChange={(e) => update("firstName", e.target.value)}
+          />
+        </label>
+
+        <label>
+          Ngày sinh <span aria-hidden="true">*</span>
+          <input
+            required
+            type="date"
+            value={form.dateOfBirth}
+            onChange={(e) => update("dateOfBirth", e.target.value)}
+          />
+          <small>Người đăng ký phải đủ 15 tuổi (Thông tư 17/2024/TT-NHNN).</small>
+        </label>
+
+        {form.requestType === "NEW_CUSTOMER" ? (
+          <label>
+            Tên hiển thị (tùy chọn)
+            <input
+              maxLength={200}
+              value={form.displayName}
+              onChange={(e) => update("displayName", e.target.value)}
+              placeholder="Để trống sẽ dùng họ tên đã nhập"
+            />
+          </label>
+        ) : (
+          <label>
+            Party ID (UUID) <span aria-hidden="true">*</span>
+            <input
+              autoComplete="off"
+              maxLength={36}
+              required
+              value={form.partyId}
+              onChange={(e) => update("partyId", e.target.value)}
+              placeholder="UUID của hồ sơ đã có"
+            />
+            <small>Party phải là INDIVIDUAL và đang hoạt động; backend sẽ kiểm tra.</small>
+          </label>
+        )}
+
+        <label>
+          Mã hash CCCD (tùy chọn)
           <input
             autoComplete="off"
-            maxLength={36}
-            required
-            value={form.partyId}
-            onChange={(e) => update("partyId", e.target.value)}
-            placeholder="UUID của hồ sơ đã có"
+            maxLength={128}
+            value={form.nationalIdHash}
+            onChange={(e) => update("nationalIdHash", e.target.value)}
+            placeholder="Hex hash 32-128 ký tự — không nhập số CCCD gốc"
           />
-          <small>Party phải là INDIVIDUAL và đang hoạt động; backend sẽ kiểm tra.</small>
+          <small>Nhập hash đã băm của số giấy tờ; không bao giờ nhập số giấy tờ gốc.</small>
         </label>
-      )}
 
-      <label>
-        Mã hash CCCD (tùy chọn)
-        <input
-          autoComplete="off"
-          maxLength={128}
-          value={form.nationalIdHash}
-          onChange={(e) => update("nationalIdHash", e.target.value)}
-          placeholder="Hex hash 32-128 ký tự — không nhập số CCCD gốc"
-        />
-        <small>Nhập hash đã băm của số giấy tờ; không bao giờ nhập số giấy tờ gốc.</small>
-      </label>
-
-      <label>
-        Ghi chú (tùy chọn)
-        <textarea
-          maxLength={500}
-          rows={2}
-          value={form.note}
-          onChange={(e) => update("note", e.target.value)}
-        />
-      </label>
+        <label className="full-row">
+          Ghi chú (tùy chọn)
+          <textarea
+            maxLength={500}
+            rows={3}
+            value={form.note}
+            onChange={(e) => update("note", e.target.value)}
+          />
+        </label>
+      </div>
 
       {fieldError ? <p className="field-error" role="alert">{fieldError}</p> : null}
 
@@ -259,12 +261,15 @@ export function RegistrationForm() {
         <button className="bank-button" disabled={busy} type="submit">
           {busy ? "Đang gửi…" : "Tiếp tục — Nhận mã OTP qua email"}
         </button>
+        <button
+          className="bank-button secondary"
+          disabled={busy}
+          onClick={() => { setForm(EMPTY); setFieldError(null); }}
+          type="button"
+        >
+          Xóa biểu mẫu
+        </button>
       </div>
-
-      <p className="muted-note">
-        Đã có tài khoản?{" "}
-        <Link className="link-button" href="/login">Đăng nhập</Link>
-      </p>
     </form>
   );
 }

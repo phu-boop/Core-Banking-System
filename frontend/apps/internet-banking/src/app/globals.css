@@ -13,3 +13,77 @@
 @media (max-width: 600px) {
   .notification-details div { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* ---- Public (unauthenticated) register flow ---- */
+.public-screen {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 34px 24px 44px;
+  background: var(--bank-canvas);
+}
+.public-shell {
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: 22px;
+}
+.public-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.public-brand .channel-brand-mark {
+  color: #fff;
+  background: var(--bank-navy);
+}
+.public-brand > span:last-child {
+  display: grid;
+  gap: 4px;
+}
+.public-brand strong { color: var(--bank-ink); font-size: 15px; font-weight: 650; }
+.public-brand small { color: var(--bank-muted); font-size: 9px; font-weight: 650; letter-spacing: 1px; }
+.public-card {
+  padding: 8px 0 4px;
+}
+.register-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.register-grid .full-row { grid-column: 1 / -1; }
+.register-grid textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 1px solid #b9c8d3;
+  border-radius: 8px;
+  background: white;
+  color: var(--bank-ink);
+  font: inherit;
+}
+.otp-input {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid #b9c8d3;
+  border-radius: 8px;
+  background: white;
+  color: var(--bank-navy);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: .35em;
+  text-align: center;
+}
+.public-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 0 22px 20px;
+}
+@media (max-width: 640px) {
+  .register-grid { grid-template-columns: 1fr; }
+  .register-grid .full-row { grid-column: auto; }
+  .public-screen { padding: 20px 14px 32px; }
+}
