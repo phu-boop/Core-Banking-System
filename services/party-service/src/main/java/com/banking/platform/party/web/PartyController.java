@@ -34,13 +34,13 @@ public class PartyController {
 
     @PostMapping
     @PreAuthorize("hasAuthority('party:create')")
-    public ResponseEntity<PartyResponse> create(
+    public ResponseEntity<?> create(
             @RequestBody CreatePartyRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @AuthenticationPrincipal Jwt jwt,
             HttpServletRequest servletRequest) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            throw new IllegalArgumentException("Idempotency-Key is required");
         }
         String correlationId = correlationId(servletRequest);
         PartyResponse response = partyService.create(request, actor(jwt),
