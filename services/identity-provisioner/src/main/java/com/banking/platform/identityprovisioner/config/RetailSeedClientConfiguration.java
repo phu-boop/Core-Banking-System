@@ -20,6 +20,7 @@ import org.springframework.web.client.RestClient;
 @ConditionalOnProperty(prefix = "provisioner.retail-seed", name = "enabled", havingValue = "true")
 public class RetailSeedClientConfiguration {
     @Bean
+    @Qualifier("retailSeedClientRegistrations")
     ClientRegistrationRepository retailSeedClientRegistrations(
             ProvisionerRetailSeedProperties properties) {
         return new InMemoryClientRegistrationRepository(List.of(
@@ -32,14 +33,19 @@ public class RetailSeedClientConfiguration {
     }
 
     @Bean
+    @Qualifier("retailSeedAuthorizedClientService")
     OAuth2AuthorizedClientService retailSeedAuthorizedClientService(
+            @Qualifier("retailSeedClientRegistrations")
             ClientRegistrationRepository retailSeedClientRegistrations) {
         return new InMemoryOAuth2AuthorizedClientService(retailSeedClientRegistrations);
     }
 
     @Bean
+    @Qualifier("retailSeedAuthorizedClientManager")
     OAuth2AuthorizedClientManager retailSeedAuthorizedClientManager(
+            @Qualifier("retailSeedClientRegistrations")
             ClientRegistrationRepository retailSeedClientRegistrations,
+            @Qualifier("retailSeedAuthorizedClientService")
             OAuth2AuthorizedClientService retailSeedAuthorizedClientService) {
         var manager = new AuthorizedClientServiceOAuth2AuthorizedClientManager(
                 retailSeedClientRegistrations, retailSeedAuthorizedClientService);
