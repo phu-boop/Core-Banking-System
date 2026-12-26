@@ -37,7 +37,8 @@ public interface SelfRegistrationRepository {
 
     int incrementOtpAttemptCount(UUID requestId);
 
-    void markOtpRedeemed(UUID requestId);
+    /** Redeem the OTP exactly once. Returns false when it was already redeemed. */
+    boolean markOtpRedeemed(UUID requestId);
 
     // ================================================================
     // IDENTITY MAPPING

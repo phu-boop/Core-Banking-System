@@ -7,8 +7,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class JdbcSelfRegistrationRepository implements SelfRegistrationRepository {
@@ -102,8 +100,6 @@ public class JdbcSelfRegistrationRepository implements SelfRegistrationRepositor
                 requestId).stream().findFirst();
     }
 
-    @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int incrementOtpAttemptCount(UUID requestId) {
         jdbc.update("""
                 UPDATE identity_schema.user_provisioning_request
@@ -118,12 +114,13 @@ public class JdbcSelfRegistrationRepository implements SelfRegistrationRepositor
         return count != null ? count : 1;
     }
 
-    public void markOtpRedeemed(UUID requestId) {
-        jdbc.update("""
+    public boolean markOtpRedeemed(UUID requestId) {
+        int redeemed = jdbc.update("""
                 UPDATE identity_schema.user_provisioning_request
                 SET otp_redeemed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-                WHERE request_id = ?
+                WHERE request_id = ? AND otp_redeemed_at IS NULL
                 """, requestId);
+        return redeemed > 0;
     }
 
     // ================================================================
