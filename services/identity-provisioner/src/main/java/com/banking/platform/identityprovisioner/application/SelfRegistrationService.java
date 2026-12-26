@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.time.format.DateTimeParseException;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -33,6 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class SelfRegistrationService {
+
+    private static final org.slf4j.Logger log =
+            org.slf4j.LoggerFactory.getLogger(SelfRegistrationService.class);
 
     /** System UUID used as initiator for self-registration requests (no real user). */
     static final UUID SYSTEM_USER_ID =
@@ -173,7 +177,13 @@ public class SelfRegistrationService {
     // VERIFY OTP
     // ================================================================
 
-    @Transactional
+    /**
+     * Runs without an outer transaction on purpose: OTP counters, terminal
+     * REJECTED statuses, and saga step updates must persist even when a later
+     * step throws. Concurrency safety comes from guarded SQL (redeem-once OTP,
+     * party_id/keycloak_user_id set only when NULL, identity mapping upsert)
+     * instead of a long-held row lock.
+     */
     public OtpVerificationResponse verifyOtp(UUID requestId, OtpVerificationRequest body,
                                               String idempotencyKey, String correlationId) {
         if (body == null || body.otpCode() == null || body.otpCode().isBlank()
@@ -190,11 +200,15 @@ public class SelfRegistrationService {
             return deserializeOtpResponse(existing.get().responseBody());
         }
 
-        UserProvisioningRequest req = repository.findById(requestId, true)
+        UserProvisioningRequest req = repository.findById(requestId, false)
                 .orElseThrow(() -> failure(HttpStatus.NOT_FOUND, ErrorCodes.NOT_FOUND,
                         "Registration request not found"));
 
-        if (!"PENDING_OTP_VERIFICATION".equals(req.status())) {
+        // PENDING_OTP_VERIFICATION is a fresh verify; PARTIAL / OTP_VERIFIED are
+        // resumable states after a transient dependency failure mid-saga, where
+        // the OTP was already accepted and only the remaining steps need retry.
+        if (!List.of("PENDING_OTP_VERIFICATION", "PARTIAL", "OTP_VERIFIED")
+                .contains(req.status())) {
             if ("COMPLETED".equals(req.status())) {
                 // Already completed — idempotent replay
                 OtpVerificationResponse resp = new OtpVerificationResponse(
@@ -203,6 +217,10 @@ public class SelfRegistrationService {
                         "SELF_REGISTRATION_VERIFY", normKey, payloadHash(body),
                         serializeOtpResponse(resp));
                 return resp;
+            }
+            if ("REJECTED".equals(req.status()) || "CANCELLED".equals(req.status())) {
+                throw failure(HttpStatus.CONFLICT, "REQUEST_STATUS_INVALID",
+                        "Registration was rejected and cannot be verified");
             }
             throw failure(HttpStatus.CONFLICT, "REQUEST_STATUS_INVALID",
                     "Request is not in PENDING_OTP_VERIFICATION status");
@@ -213,20 +231,22 @@ public class SelfRegistrationService {
                 .orElseThrow(() -> failure(HttpStatus.CONFLICT, ErrorCodes.OTP_EXPIRED,
                         "OTP not found or already redeemed"));
 
-        // Check expiry
-        if (otpData.expiresAt().isBefore(Instant.now())) {
-            repository.updateStatusNewTransaction(requestId, "REJECTED");
-            throw failure(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCodes.OTP_EXPIRED,
-                    "OTP has expired. Please start a new registration.");
-        }
+        if (otpData.redeemedAt() == null) {
+            // Fresh verification: validate and redeem the OTP exactly once.
+            // Check expiry
+            if (otpData.expiresAt().isBefore(Instant.now())) {
+                repository.updateStatus(requestId, "REJECTED");
+                throw failure(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCodes.OTP_EXPIRED,
+                        "OTP has expired. Please start a new registration.");
+            }
 
-        // Check attempt count
-        int attemptCount = selfRegRepository.incrementOtpAttemptCount(requestId);
-        if (attemptCount > MAX_OTP_ATTEMPTS) {
-            repository.updateStatusNewTransaction(requestId, "REJECTED");
-            throw failure(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCodes.OTP_MAX_ATTEMPTS,
-                    "Too many incorrect OTP attempts. Registration has been rejected.");
-        }
+            // Check attempt count
+            int attemptCount = selfRegRepository.incrementOtpAttemptCount(requestId);
+            if (attemptCount > MAX_OTP_ATTEMPTS) {
+                repository.updateStatus(requestId, "REJECTED");
+                throw failure(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCodes.OTP_MAX_ATTEMPTS,
+                        "Too many incorrect OTP attempts. Registration has been rejected.");
+            }
 
         // Verify OTP (constant-time comparison)
         String computedHash = hashOtp(otpData.salt(), body.otpCode());
@@ -237,9 +257,14 @@ public class SelfRegistrationService {
                     "Invalid OTP code. " + (MAX_OTP_ATTEMPTS - attemptCount) + " attempts remaining.");
         }
 
-        // OTP valid — mark redeemed
-        selfRegRepository.markOtpRedeemed(requestId);
+        // OTP valid — redeem exactly once; a lost race means another verify call
+        // already consumed this OTP.
+        if (!selfRegRepository.markOtpRedeemed(requestId)) {
+            throw failure(HttpStatus.CONFLICT, ErrorCodes.OTP_EXPIRED,
+                    "OTP was already redeemed. Please start a new registration.");
+        }
         repository.updateStatus(requestId, "OTP_VERIFIED");
+        }
 
         // Run apply saga inline (Party → Keycloak → mapping → role)
         runApplySaga(req, correlationId);
@@ -272,30 +297,51 @@ public class SelfRegistrationService {
                 partyId = partyClient.createParty(req.requestId(), req.branchId(),
                         partyInfo, correlationId);
                 repository.setPartyId(req.requestId(), partyId);
+            } catch (ProvisioningException e) {
+                // Surface the Party client's own code (e.g.
+                // PARTY_CLIENT_NOT_CONFIGURED, PARTY_SERVICE_UNAVAILABLE,
+                // INVALID_PARTY) instead of masking it behind a generic 503.
+                repository.updateStatus(req.requestId(), "PARTIAL");
+                log.warn("Party creation failed during self-registration apply: requestId={} code={} correlationId={}",
+                        req.requestId(), e.code(), correlationId);
+                throw e;
             } catch (Exception e) {
                 repository.updateStatus(req.requestId(), "PARTIAL");
+                log.error("Unexpected Party creation failure during self-registration apply: requestId={} correlationId={}",
+                        req.requestId(), correlationId, e);
                 throw failure(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodes.DEPENDENCY_UNAVAILABLE,
                         "Could not create Party. Please retry.");
             }
         }
         if (partyId == null) {
             // Fail closed instead of handing a null partyId to the Keycloak client.
-            repository.updateStatusNewTransaction(req.requestId(), "REJECTED");
+            repository.updateStatus(req.requestId(), "REJECTED");
             throw failure(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_REQUIRED",
                     "Registration is missing a Party reference and cannot be applied.");
         }
 
-        // Keycloak user step
-        UUID keycloakUserId;
-        try {
-            keycloakUserId = keycloakClient.createDisabledUser(new CreateKeycloakUserRequest(
-                    req.username(), req.email(), req.firstName(), req.lastName(),
-                    partyId, req.requestId()));
-            repository.setKeycloakUserId(req.requestId(), keycloakUserId);
-        } catch (UserProvisioningKeycloakClient.ProvisioningKeycloakException e) {
-            repository.updateStatus(req.requestId(), "PARTIAL");
-            throw failure(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodes.DEPENDENCY_UNAVAILABLE,
-                    "Could not create Keycloak user. Please retry.");
+        // Keycloak user step. Reuse an already-created user when resuming a
+        // partially applied registration, so retries never duplicate the create.
+        UUID keycloakUserId = selfRegRepository.findKeycloakUserId(req.requestId());
+        if (keycloakUserId == null) {
+            try {
+                keycloakUserId = keycloakClient.createDisabledUser(new CreateKeycloakUserRequest(
+                        req.username(), req.email(), req.firstName(), req.lastName(),
+                        partyId, req.requestId()));
+                repository.setKeycloakUserId(req.requestId(), keycloakUserId);
+            } catch (UserProvisioningKeycloakClient.ProvisioningKeycloakException e) {
+                repository.updateStatus(req.requestId(), "PARTIAL");
+                log.warn("Keycloak user creation failed during self-registration apply: requestId={} code={} correlationId={}",
+                        req.requestId(), e.code(), correlationId);
+                throw failure(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodes.DEPENDENCY_UNAVAILABLE,
+                        "Could not create Keycloak user (" + e.code() + "). Please retry.");
+            } catch (Exception e) {
+                repository.updateStatus(req.requestId(), "PARTIAL");
+                log.error("Unexpected Keycloak failure during self-registration apply: requestId={} correlationId={}",
+                        req.requestId(), correlationId, e);
+                throw failure(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodes.DEPENDENCY_UNAVAILABLE,
+                        "Could not create Keycloak user. Please retry.");
+            }
         }
 
         // Identity mapping step
@@ -314,10 +360,20 @@ public class SelfRegistrationService {
             if (!info.enabled()) {
                 keycloakClient.enableUser(info.keycloakUserId());
             }
+        } catch (UserProvisioningKeycloakClient.ProvisioningKeycloakException e) {
+            // Fail closed: keep the request in READY_TO_ACTIVATE so a later verify
+            // retry (same OTP) can complete activation instead of reporting a
+            // completed user that cannot log in.
+            log.warn("Keycloak activation failed during self-registration: requestId={} code={} correlationId={}",
+                    req.requestId(), e.code(), correlationId);
+            throw failure(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodes.DEPENDENCY_UNAVAILABLE,
+                    "Could not activate the Keycloak user (" + e.code() + "). Please retry.");
         } catch (Exception e) {
             // Fail closed: keep the request in READY_TO_ACTIVATE so a later verify
             // retry (same OTP) can complete activation instead of reporting a
             // completed user that cannot log in.
+            log.error("Unexpected Keycloak activation failure during self-registration: requestId={} correlationId={}",
+                    req.requestId(), correlationId, e);
             throw failure(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodes.DEPENDENCY_UNAVAILABLE,
                     "Could not activate the Keycloak user. Please retry.");
         }

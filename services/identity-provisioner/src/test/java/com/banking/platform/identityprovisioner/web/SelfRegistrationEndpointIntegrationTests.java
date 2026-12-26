@@ -274,6 +274,67 @@ class SelfRegistrationEndpointIntegrationTests {
                 """, Integer.class, ISSUER)).isZero();
     }
 
+    @Test
+    void partyDependencyFailureSurfacesItsOwnCodeAndRetryCompletesTheRegistration() {
+        org.mockito.Mockito.when(partyClient.createParty(any(UUID.class), any(UUID.class), any(),
+                        org.mockito.ArgumentMatchers.anyString()))
+                .thenThrow(new com.banking.platform.identityprovisioner.application.ProvisioningException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "PARTY_CLIENT_NOT_CONFIGURED",
+                        "No party service client is configured for user provisioning."))
+                .thenReturn(PARTY_ID);
+
+        ResponseEntity<String> registered = post(
+                "/v1/user-provisioning/self-registration", """
+                        {"requestType":"NEW_CUSTOMER","username":"self.reg.retry",
+                         "email":"self.retry@example.test",
+                         "firstName":"Van","lastName":"Nguyen",
+                         "displayName":"Nguyen Van",
+                         "dateOfBirth":"1990-01-01"}
+                        """,
+                "self-reg-3001");
+        assertThat(registered.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String requestId = field(registered, "requestId");
+        String otpCode = publishedOtp.get();
+
+        ResponseEntity<String> failed = post(
+                "/v1/user-provisioning/self-registration/" + requestId + "/verify-otp",
+                "{\"otpCode\":\"" + otpCode + "\"}",
+                "self-reg-verify-3001");
+        assertThat(failed.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(failed.getBody()).contains("PARTY_CLIENT_NOT_CONFIGURED");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT status FROM identity_schema.user_provisioning_request
+                WHERE request_id = ?::uuid
+                """, String.class, requestId)).isEqualTo("PARTIAL");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.user_identity
+                WHERE issuer = ?
+                """, Integer.class, ISSUER)).isZero();
+
+        // Retry the same request with a new idempotency key resumes the saga:
+        // Party is created now, Keycloak user is created exactly once overall,
+        // and the identity mapping lands with the Party reference.
+        ResponseEntity<String> retried = post(
+                "/v1/user-provisioning/self-registration/" + requestId + "/verify-otp",
+                "{\"otpCode\":\"" + otpCode + "\"}",
+                "self-reg-verify-3002");
+        assertThat(retried.getStatusCode())
+                .withFailMessage("Retry response: %s", retried.getBody())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(field(retried, "status")).isEqualTo("COMPLETED");
+        verify(keycloakClient, times(1))
+                .createDisabledUser(any(CreateKeycloakUserRequest.class));
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT party_id::text FROM identity_schema.user_provisioning_request
+                WHERE request_id = ?::uuid
+                """, String.class, requestId)).isEqualTo(PARTY_ID.toString());
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM identity_schema.user_identity
+                WHERE issuer = ? AND subject = ? AND party_id = ? AND status = 'ACTIVE'
+                """, Integer.class, ISSUER, KC_USER_ID.toString(), PARTY_ID)).isEqualTo(1);
+    }
+
     private ResponseEntity<String> post(String path, String body, String idempotencyKey) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
