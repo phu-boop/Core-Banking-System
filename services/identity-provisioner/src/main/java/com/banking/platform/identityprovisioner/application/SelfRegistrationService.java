@@ -307,7 +307,11 @@ public class SelfRegistrationService {
                 keycloakClient.enableUser(info.keycloakUserId());
             }
         } catch (Exception e) {
-            // Don't fail hard — user can be manually activated
+            // Fail closed: keep the request in READY_TO_ACTIVATE so a later verify
+            // retry (same OTP) can complete activation instead of reporting a
+            // completed user that cannot log in.
+            throw failure(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodes.DEPENDENCY_UNAVAILABLE,
+                    "Could not activate the Keycloak user. Please retry.");
         }
         repository.recordActivated(req.requestId(), SYSTEM_USER_ID, SYSTEM_ACTOR,
                 "SELF_REGISTRATION_OTP_VERIFIED");
