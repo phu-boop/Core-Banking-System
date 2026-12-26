@@ -38,7 +38,7 @@ public class JdbcSelfRegistrationRepository implements SelfRegistrationRepositor
         jdbc.update("""
                 INSERT INTO identity_schema.user_provisioning_idempotency_record
                     (actor, operation, idempotency_key, payload_hash, response_body)
-                VALUES (?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?::jsonb)
                 ON CONFLICT (actor, operation, idempotency_key) DO NOTHING
                 """, actor, operation, key, payloadHash, responseBody);
     }
