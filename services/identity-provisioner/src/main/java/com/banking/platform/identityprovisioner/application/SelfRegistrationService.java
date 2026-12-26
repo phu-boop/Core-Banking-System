@@ -215,7 +215,7 @@ public class SelfRegistrationService {
 
         // Check expiry
         if (otpData.expiresAt().isBefore(Instant.now())) {
-            repository.updateStatus(requestId, "REJECTED");
+            repository.updateStatusNewTransaction(requestId, "REJECTED");
             throw failure(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCodes.OTP_EXPIRED,
                     "OTP has expired. Please start a new registration.");
         }
@@ -223,7 +223,7 @@ public class SelfRegistrationService {
         // Check attempt count
         int attemptCount = selfRegRepository.incrementOtpAttemptCount(requestId);
         if (attemptCount > MAX_OTP_ATTEMPTS) {
-            repository.updateStatus(requestId, "REJECTED");
+            repository.updateStatusNewTransaction(requestId, "REJECTED");
             throw failure(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCodes.OTP_MAX_ATTEMPTS,
                     "Too many incorrect OTP attempts. Registration has been rejected.");
         }
@@ -262,9 +262,11 @@ public class SelfRegistrationService {
     // ================================================================
 
     private void runApplySaga(UserProvisioningRequest req, String correlationId) {
-        // Party step
+        // Party step. Self-registration rows are stored with request_type
+        // SELF_REGISTRATION, so the Party step must branch on the persisted state
+        // (missing party_id plus party payload) rather than on request_type.
         UUID partyId = req.partyId();
-        if ("NEW_CUSTOMER".equals(req.requestType()) && partyId == null) {
+        if (partyId == null && req.partyDataJson() != null) {
             try {
                 var partyInfo = parsePartyInfo(req.partyDataJson());
                 partyId = partyClient.createParty(req.requestId(), req.branchId(),
@@ -275,6 +277,12 @@ public class SelfRegistrationService {
                 throw failure(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodes.DEPENDENCY_UNAVAILABLE,
                         "Could not create Party. Please retry.");
             }
+        }
+        if (partyId == null) {
+            // Fail closed instead of handing a null partyId to the Keycloak client.
+            repository.updateStatusNewTransaction(req.requestId(), "REJECTED");
+            throw failure(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_REQUIRED",
+                    "Registration is missing a Party reference and cannot be applied.");
         }
 
         // Keycloak user step

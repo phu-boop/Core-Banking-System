@@ -106,6 +106,17 @@ public class JdbcUserProvisioningRepository implements UserProvisioningRepositor
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void updateStatusNewTransaction(UUID requestId, String status) {
+        jdbcTemplate.update("""
+                UPDATE identity_schema.user_provisioning_request
+                SET status = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE request_id = ?
+                """, status, requestId);
+    }
+
+    @Override
     public void recordDecision(UUID requestId, String status, String decision,
                                String decisionReason, UUID decidedByUserId, String decidedByActor) {
         jdbcTemplate.update("""

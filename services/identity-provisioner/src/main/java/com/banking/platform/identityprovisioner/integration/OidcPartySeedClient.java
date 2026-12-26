@@ -27,6 +27,7 @@ public class OidcPartySeedClient implements PartySeedClient {
             LoggerFactory.getLogger(OidcPartySeedClient.class);
 
     public OidcPartySeedClient(
+            @Qualifier("retailSeedAuthorizedClientManager")
             OAuth2AuthorizedClientManager authorizedClientManager,
             @Qualifier("retailSeedPartyRestClient") RestClient restClient,
             ObjectMapper objectMapper) {

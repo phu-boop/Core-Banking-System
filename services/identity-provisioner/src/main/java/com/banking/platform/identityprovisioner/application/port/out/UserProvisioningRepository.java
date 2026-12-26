@@ -25,6 +25,14 @@ public interface UserProvisioningRepository {
     /** Update status and updated_at. */
     void updateStatus(UUID requestId, String status);
 
+    /**
+     * Update status in a new independent transaction.
+     * Use this when the outer transaction will be rolled back due to an exception,
+     * but the terminal status still needs to be persisted (e.g. self-registration
+     * OTP rejections).
+     */
+    void updateStatusNewTransaction(UUID requestId, String status);
+
     /** Update status and decision fields atomically. */
     void recordDecision(
             UUID requestId,

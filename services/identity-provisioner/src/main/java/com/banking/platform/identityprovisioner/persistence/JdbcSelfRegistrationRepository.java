@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class JdbcSelfRegistrationRepository implements SelfRegistrationRepository {
@@ -100,6 +102,8 @@ public class JdbcSelfRegistrationRepository implements SelfRegistrationRepositor
                 requestId).stream().findFirst();
     }
 
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int incrementOtpAttemptCount(UUID requestId) {
         jdbc.update("""
                 UPDATE identity_schema.user_provisioning_request
