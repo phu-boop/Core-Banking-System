@@ -364,7 +364,7 @@ class ProvisioningEndpointIntegrationTests {
                 .locations("filesystem:" + identityServiceDirectory + "/src/main/resources/db/migration")
                 .load()
                 .migrate();
-        assertThat(currentFlywayVersion()).isEqualTo("17");
+        assertThat(currentFlywayVersion()).isEqualTo("18");
 
         try (Connection connection = migratorConnection();
                 var insert = connection.prepareStatement("""

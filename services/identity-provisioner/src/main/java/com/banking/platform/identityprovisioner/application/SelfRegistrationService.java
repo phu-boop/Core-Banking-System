@@ -152,16 +152,19 @@ public class SelfRegistrationService {
         // Store OTP
         selfRegRepository.storeOtp(requestId, otpHash, salt, otpExpiresAt);
 
-        // Publish OTP event to Kafka → notification-service → email
-        otpPublisher.publishOtpEvent(requestId, body.email(), otpCode, otpExpiresAt, correlationId);
-
         SelfRegistrationResponse response = new SelfRegistrationResponse(
                 requestId, "PENDING_OTP_VERIFICATION",
                 maskEmail(body.email()), otpExpiresAt);
 
-        // Store idempotency record
+        // Store idempotency record BEFORE publishing, so a failing DB write
+        // cannot leave an OTP email sent for a rolled-back request.
         selfRegRepository.insertIdempotency(ipAddress, "SELF_REGISTRATION", normKey,
                 payloadHash, serializeSelfRegResponse(response));
+
+        // Publish OTP event to Kafka → notification-service → email.
+        // PRODUCTION-GAP: publish-inside-transaction; move to transactional
+        // outbox before production use.
+        otpPublisher.publishOtpEvent(requestId, body.email(), otpCode, otpExpiresAt, correlationId);
 
         return response;
     }
