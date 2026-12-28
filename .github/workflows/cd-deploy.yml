@@ -1,0 +1,95 @@
+name: CD deploy to local Kubernetes
+
+# Chỉ chạy tay (workflow_dispatch) trên self-hosted runner của Developer,
+# qua GitHub Environment "local-minikube" (cấu hình required reviewers + secrets).
+# KHÔNG trigger từ pull_request / fork; KHÔNG auto migration; KHÔNG auto rollback DB.
+on:
+  workflow_dispatch:
+    inputs:
+      publish_run_id:
+        description: "Run ID của workflow 'Publish images to GHCR' (để trống = lấy run success gần nhất)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: local-minikube-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, local-k8s]
+    environment: local-minikube
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Resolve verified publish run
+        id: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_RUN_ID: ${{ inputs.publish_run_id }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$INPUT_RUN_ID" ]]; then
+            run_id="$INPUT_RUN_ID"
+          else
+            run_id="$(gh run list --workflow publish.yml --status success --limit 1 \
+              --json databaseId --jq '.[0].databaseId // empty')"
+          fi
+          if [[ -z "$run_id" ]]; then
+            echo "::error::No successful publish run found. Run publish.yml first." >&2
+            exit 1
+          fi
+          echo "run_id=${run_id}" >> "$GITHUB_OUTPUT"
+          echo "Using publish run ${run_id}"
+
+      - name: Download image-digests.json from publish run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/digests"
+          gh run download "${{ steps.publish.outputs.run_id }}" \
+            --repo "${{ github.repository }}" \
+            --name image-digests \
+            --dir "$RUNNER_TEMP/digests"
+
+      - name: Verify ghcr-pull Secret exists in cluster
+        run: |
+          set -euo pipefail
+          namespace="${NAMESPACE:-core-banking}"
+          kubectl get secret ghcr-pull -n "$namespace" >/dev/null
+          echo "ghcr-pull Secret present in ${namespace}."
+
+      - name: Deploy immutable digests (no automatic rollback)
+        run: |
+          bash deploy/local/deploy-digests.sh "$RUNNER_TEMP/digests/image-digests.json"
+
+      - name: Cluster smoke test (require immutable refs)
+        run: |
+          bash deploy/local/k8s-smoke.sh --require-immutable
+
+      - name: Write audit summary
+        if: always()
+        run: |
+          {
+            echo "### Local Kubernetes CD"
+            echo ""
+            echo "- Actor: \`${{ github.actor }}\`"
+            echo "- Publish run: \`${{ steps.publish.outputs.run_id }}\`"
+            echo "- Environment: \`local-minikube\`"
+            echo "- Status: \`${{ job.status }}\`"
+            if [[ -f "$RUNNER_TEMP/digests/image-digests.json" ]]; then
+              echo "- Digests:"
+              python3 - "$RUNNER_TEMP/digests/image-digests.json" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1], encoding="utf-8"))
+          for svc, v in sorted(d.get("images", {}).items()):
+              print(f"  - `{svc}`: `{v['immutable_ref']}`")
+          PY
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

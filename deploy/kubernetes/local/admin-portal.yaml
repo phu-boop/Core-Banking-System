@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: admin-portal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: admin-portal
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: admin-portal
+    spec:
+      serviceAccountName: core-banking-app
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: admin-portal
+          image: core-banking/admin-portal:ci
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: core-banking-frontend
+          env:
+            - name: AUTH_URL
+              value: https://admin.example.com
+            - name: AUTH_KEYCLOAK_ID
+              value: core-banking-admin
+            - name: AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-auth-secrets
+                  key: auth-secret
+            - name: USER_PROVISIONING_BRANCH_ID
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-auth-secrets
+                  key: user_provisioning_branch_id
+          ports:
+            - name: http
+              containerPort: 3001
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 384Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: admin-portal
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: admin-portal
+  ports:
+    - name: http
+      port: 3001
+      targetPort: http
