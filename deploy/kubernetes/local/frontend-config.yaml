@@ -1,0 +1,14 @@
+# Config không chứa secret cho 3 frontend.
+# AUTH_URL / AUTH_KEYCLOAK_ISSUER dùng HTTPS placeholder: validateSecureUrl() trong
+# frontend/packages/auth-utils/src/secure-url.mjs chặn HTTP khi NODE_ENV=production.
+# Phải cập nhật sang hostname thật + KC_HOSTNAME/redirectUris sau khi duyệt D6/D7.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: core-banking-frontend
+data:
+  AUTH_KEYCLOAK_ISSUER: https://auth.example.com/realms/core-banking
+  ACCOUNT_API_BASE_URL: http://account-service:8085
+  TRANSFER_API_BASE_URL: http://transfer-service:8085
+  NOTIFICATION_API_BASE_URL: http://notification-service:8088
+  IDENTITY_PROVISIONER_API_BASE_URL: http://identity-provisioner:8084

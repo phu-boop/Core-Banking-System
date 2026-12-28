@@ -1,4 +1,11 @@
 spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  http:
+    client:
+      connect-timeout: 2s
+      read-timeout: 3s
   config:
     import:
       - optional:file:./.env[.properties]
@@ -22,6 +29,14 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
     listener:
       ack-mode: record
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
   flyway:
     enabled: true
     schemas: notification_schema
@@ -44,6 +59,15 @@ notification:
     retry-attempts: ${NOTIFICATION_KAFKA_RETRY_ATTEMPTS:9}
     initial-backoff-ms: ${NOTIFICATION_KAFKA_INITIAL_BACKOFF_MS:1000}
     max-backoff-ms: ${NOTIFICATION_KAFKA_MAX_BACKOFF_MS:60000}
+  registration-otp:
+    kafka:
+      enabled: ${NOTIFICATION_REGISTRATION_OTP_KAFKA_ENABLED:true}
+      topic: ${REGISTRATION_OTP_EVENTS_TOPIC:banking.user-registration.otp.v1}
+      dead-letter-topic: ${NOTIFICATION_REGISTRATION_OTP_DLT_TOPIC:banking.user-registration.otp.v1.DLT}
+  mail:
+    from: ${NOTIFICATION_MAIL_FROM:noreply@banking.local}
+    otp-subject: ${NOTIFICATION_MAIL_OTP_SUBJECT:Mã xác nhận đăng ký tài khoản}
+    enabled: ${NOTIFICATION_MAIL_ENABLED:${SMTP_ENABLED:false}}
   outbox:
     enabled: ${NOTIFICATION_OUTBOX_ENABLED:true}
     poll-delay-ms: ${NOTIFICATION_OUTBOX_POLL_DELAY_MS:1000}
@@ -53,6 +77,9 @@ server:
   port: ${SERVER_PORT:8088}
 
 management:
+  tracing:
+    propagation:
+      type: w3c
   endpoints:
     web:
       exposure:

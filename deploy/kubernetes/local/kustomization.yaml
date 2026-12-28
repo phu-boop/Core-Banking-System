@@ -1,9 +1,16 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: core-banking
 resources:
+  - namespace.yaml
+  - service-account.yaml
+  - cd-rbac.yaml
+  - network-policy.yaml
   - runtime-config.yaml
+  - frontend-config.yaml
   - external-infrastructure.yaml
   - identity-service.yaml
+  - identity-provisioner.yaml
   - party-service.yaml
   - branch-service.yaml
   - corporate-service.yaml
@@ -15,3 +22,9 @@ resources:
   - notification-service.yaml
   - reporting-service.yaml
   - api-docs-service.yaml
+  - internet-banking.yaml
+  - admin-portal.yaml
+  - teller-portal.yaml
+  # Bật CẢ HAI cùng lúc sau khi duyệt D6/D7 + tạo Secret cloudflare-tunnel-token:
+  # - cloudflared.yaml
+  # - cloudflared-network-policy.yaml

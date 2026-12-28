@@ -43,6 +43,7 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
                     (idempotency_key, actor_subject, business_scope, operation, payload_hash,
                      actor_user_id, transfer_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (idempotency_key, actor_subject, business_scope, operation) DO NOTHING
                 """, key, actor, businessScope, operation, payloadHash, actorUserId, transferId);
     }
 
@@ -95,7 +96,7 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
         return jdbc.update("""
                 UPDATE transfer_schema.retail_transfer
                 SET status = 'FAILED', ledger_journal_id = NULL, failure_code = ?, updated_at = ?
-                WHERE transfer_id = ? AND status IN ('ACCEPTED', 'PROCESSING')
+                WHERE transfer_id = ? AND status IN ('ACCEPTED', 'PROCESSING', 'UNKNOWN')
                 """, failureCode, Timestamp.from(Instant.now()), transferId) == 1;
     }
 
@@ -162,6 +163,33 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
                         ? Optional.of(rs.getString("idempotency_key"))
                         : Optional.empty(),
                 transferId);
+    }
+
+    @Override
+    public Optional<RetailIdempotencyRecord> findIdempotencyForUpdate(
+            String key, String actor, String scope, String operation) {
+        return jdbc.query("""
+                SELECT transfer_id, payload_hash
+                FROM transfer_schema.retail_transfer_idempotency
+                WHERE idempotency_key = ? AND actor_subject = ?
+                  AND business_scope = ? AND operation = ?
+                FOR UPDATE SKIP LOCKED
+                """, rs -> rs.next()
+                        ? Optional.of(new RetailIdempotencyRecord(
+                                UUID.fromString(rs.getString("transfer_id")),
+                                rs.getString("payload_hash")))
+                        : Optional.empty(),
+                key, actor, scope, operation);
+    }
+
+    @Override
+    public java.util.List<UUID> findUnknownTransfersOlderThan(java.time.Duration age) {
+        return jdbc.query("""
+                SELECT transfer_id FROM transfer_schema.retail_transfer
+                WHERE status = 'UNKNOWN' AND updated_at < now() - ?::interval
+                """,
+                (rs, rowNum) -> rs.getObject("transfer_id", UUID.class),
+                age.toSeconds() + " seconds");
     }
 
     private RetailTransferRecord map(java.sql.ResultSet rs) throws java.sql.SQLException {

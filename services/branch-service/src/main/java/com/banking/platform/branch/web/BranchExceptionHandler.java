@@ -5,62 +5,66 @@ import com.banking.platform.branch.application.BranchService.DuplicateBranchCode
 import com.banking.platform.branch.application.BranchService.InvalidBranchException;
 import com.banking.platform.branch.application.BranchService.InvalidPageRequestException;
 import com.banking.platform.branch.integration.IdentityServiceUnavailableException;
+import com.banking.platform.error.contract.BankingProblems;
+import com.banking.platform.error.contract.ErrorCodes;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class BranchExceptionHandler {
     @ExceptionHandler(BranchNotFoundException.class)
-    public ResponseEntity<Map<String, Object>> notFound(BranchNotFoundException exception,
-                                                        HttpServletRequest request) {
-        return error(HttpStatus.NOT_FOUND, "BRANCH_NOT_FOUND", exception.getMessage(), request);
+    public ResponseEntity<ProblemDetail> notFound(BranchNotFoundException exception,
+                                                  HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.NOT_FOUND, "BRANCH.NOT_FOUND",
+                "Branch not found", "The requested branch does not exist.", request);
     }
 
     @ExceptionHandler(InvalidBranchException.class)
-    public ResponseEntity<Map<String, Object>> invalid(InvalidBranchException exception,
-                                                       HttpServletRequest request) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_BRANCH", exception.getMessage(), request);
+    public ResponseEntity<ProblemDetail> invalid(InvalidBranchException exception,
+                                                 HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.UNPROCESSABLE_ENTITY, "BRANCH.INVALID_BRANCH",
+                "Invalid branch", exception.getMessage(), request);
     }
 
     @ExceptionHandler(DuplicateBranchCodeException.class)
-    public ResponseEntity<Map<String, Object>> duplicate(DuplicateBranchCodeException exception,
-                                                         HttpServletRequest request) {
-        return error(HttpStatus.CONFLICT, "BRANCH_CODE_EXISTS", exception.getMessage(), request);
+    public ResponseEntity<ProblemDetail> duplicate(DuplicateBranchCodeException exception,
+                                                   HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.CONFLICT, "BRANCH.CODE_EXISTS",
+                "Branch code exists", "A branch with this code already exists.", request);
     }
 
     @ExceptionHandler(InvalidPageRequestException.class)
-    public ResponseEntity<Map<String, Object>> invalidPage(InvalidPageRequestException exception,
-                                                           HttpServletRequest request) {
-        return error(HttpStatus.BAD_REQUEST, "INVALID_PAGE", exception.getMessage(), request);
+    public ResponseEntity<ProblemDetail> invalidPage(InvalidPageRequestException exception,
+                                                     HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.BAD_REQUEST, "BRANCH.INVALID_PAGE",
+                "Invalid page request", "page must be >= 0 and size between 1 and 100.", request);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<Map<String, Object>> invalidFilter(
+    public ResponseEntity<ProblemDetail> invalidFilter(
             MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
-        return error(HttpStatus.BAD_REQUEST, "INVALID_FILTER",
-                "Invalid value for " + exception.getName(), request);
+        return BankingProblems.response(HttpStatus.BAD_REQUEST, "BRANCH.INVALID_FILTER",
+                "Invalid filter", "Invalid value for " + exception.getName(), request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> accessDenied(AccessDeniedException exception,
+                                                      HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.FORBIDDEN, ErrorCodes.ACCESS_DENIED,
+                "Forbidden", "Access to this operation is denied.", request);
     }
 
     @ExceptionHandler(IdentityServiceUnavailableException.class)
-    public ResponseEntity<Map<String, Object>> identityUnavailable(
+    public ResponseEntity<ProblemDetail> identityUnavailable(
             IdentityServiceUnavailableException exception, HttpServletRequest request) {
-        return error(HttpStatus.SERVICE_UNAVAILABLE, "IDENTITY_AUTHORIZATION_UNAVAILABLE",
-                exception.getMessage(), request);
-    }
-
-    private ResponseEntity<Map<String, Object>> error(HttpStatus status, String code,
-                                                      String message, HttpServletRequest request) {
-        String correlationId = request.getHeader("X-Correlation-Id");
-        return ResponseEntity.status(status).body(Map.of(
-                "code", code,
-                "message", message,
-                "correlationId", correlationId == null ? "" : correlationId,
-                "details", List.of()));
+        return BankingProblems.response(HttpStatus.SERVICE_UNAVAILABLE,
+                "AUTH.IDENTITY_AUTHORIZATION_UNAVAILABLE", "Service Unavailable",
+                "Identity authorization validation is temporarily unavailable.", request, true);
     }
 }

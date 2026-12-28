@@ -1,0 +1,296 @@
+name: Publish images to GHCR
+
+# Chỉ publish sau khi workflow "CI" chạy thành công trên main, hoặc khi chạy tay.
+# Không deploy lên cluster; không dùng :latest / :ci làm deployment identity.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-ghcr
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # 13 service backend có Dockerfile + service-template (CI build verification).
+        service:
+          - account-service
+          - api-docs-service
+          - audit-service
+          - branch-service
+          - corporate-service
+          - identity-provisioner
+          - identity-service
+          - ledger-service
+          - notification-service
+          - party-service
+          - payment-service
+          - reporting-service
+          - service-template
+          - transfer-service
+    steps:
+      - name: Check out CI-verified commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Install shared error contract
+        run: ./mvnw -B -ntp -f platform-error-contract/pom.xml install
+
+      - name: Build prebuilt JAR (tests already passed in CI)
+        run: ./mvnw -B -ntp -f services/${{ matrix.service }}/pom.xml package -DskipTests
+
+      - name: Compute image coordinates and OCI metadata
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          short_sha="${GITHUB_SHA::12}"
+          created="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "IMAGE=ghcr.io/${owner}/${{ matrix.service }}" >> "$GITHUB_ENV"
+          echo "TAG=sha-${short_sha}" >> "$GITHUB_ENV"
+          echo "OCI_CREATED=${created}" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image (no push) for Trivy gate
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: services/${{ matrix.service }}
+          push: false
+          load: true
+          tags: ${{ env.IMAGE }}:${{ env.TAG }}
+          build-args: |
+            OCI_SOURCE=${{ github.server_url }}/${{ github.repository }}
+            OCI_REVISION=${{ github.sha }}
+            OCI_CREATED=${{ env.OCI_CREATED }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trivy image scan (HIGH/CRITICAL blocks publish)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ env.TAG }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL,HIGH"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push immutable SHA tag and capture digest
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          set -euo pipefail
+          docker push "${IMAGE}:${TAG}"
+          digest="$(docker inspect --format='{{range .RepoDigests}}{{println .}}{{end}}' "${IMAGE}:${TAG}" \
+            | grep "^${IMAGE}@" | head -n 1 | cut -d@ -f2)"
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not capture a valid digest for ${IMAGE}:${TAG}"
+            exit 1
+          fi
+          mkdir -p digests
+          python3 - "$SERVICE" "$IMAGE" "$TAG" "$digest" "$GITHUB_SHA" <<'PY'
+          import json, sys
+          service, image, tag, digest, sha = sys.argv[1:6]
+          record = {
+              service: {
+                  "image": image,
+                  "tag": tag,
+                  "digest": digest,
+                  "immutable_ref": f"{image}@{digest}",
+                  "git_sha": sha,
+              }
+          }
+          with open(f"digests/{service}.json", "w", encoding="utf-8") as f:
+              json.dump(record, f, indent=2)
+              f.write("\n")
+          PY
+          echo "Published ${IMAGE}:${TAG}@${digest}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload per-service digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.service }}
+          path: digests/${{ matrix.service }}.json
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-frontend:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - internet-banking
+          - admin-portal
+          - teller-portal
+    steps:
+      - name: Check out CI-verified commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
+
+      - name: Compute image coordinates and OCI metadata
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          short_sha="${GITHUB_SHA::12}"
+          echo "IMAGE=ghcr.io/${owner}/${{ matrix.app }}" >> "$GITHUB_ENV"
+          echo "TAG=sha-${short_sha}" >> "$GITHUB_ENV"
+          echo "OCI_CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build frontend image (no push) for Trivy gate
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          file: frontend/apps/${{ matrix.app }}/Dockerfile
+          push: false
+          load: true
+          tags: ${{ env.IMAGE }}:${{ env.TAG }}
+          build-args: |
+            APP=${{ matrix.app }}
+            OCI_SOURCE=${{ github.server_url }}/${{ github.repository }}
+            OCI_REVISION=${{ github.sha }}
+            OCI_CREATED=${{ env.OCI_CREATED }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trivy image scan (HIGH/CRITICAL blocks publish)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ env.TAG }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL,HIGH"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push immutable SHA tag and capture digest
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          docker push "${IMAGE}:${TAG}"
+          digest="$(docker inspect --format='{{range .RepoDigests}}{{println .}}{{end}}' "${IMAGE}:${TAG}" \
+            | grep "^${IMAGE}@" | head -n 1 | cut -d@ -f2)"
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not capture a valid digest for ${IMAGE}:${TAG}"
+            exit 1
+          fi
+          mkdir -p digests
+          python3 - "$APP" "$IMAGE" "$TAG" "$digest" "$GITHUB_SHA" <<'PY'
+          import json, sys
+          app, image, tag, digest, sha = sys.argv[1:6]
+          record = {
+              app: {
+                  "image": image,
+                  "tag": tag,
+                  "digest": digest,
+                  "immutable_ref": f"{image}@{digest}",
+                  "git_sha": sha,
+              }
+          }
+          with open(f"digests/{app}.json", "w", encoding="utf-8") as f:
+              json.dump(record, f, indent=2)
+              f.write("\n")
+          PY
+          echo "Published ${IMAGE}:${TAG}@${digest}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload per-app digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.app }}
+          path: digests/${{ matrix.app }}.json
+          if-no-files-found: error
+          retention-days: 30
+
+  aggregate:
+    needs: [publish, publish-frontend]
+    if: needs.publish.result == 'success' && needs.publish-frontend.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download all digests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+
+      - name: Merge into image-digests.json
+        run: |
+          python3 - <<'PY'
+          import glob, json
+          merged = {}
+          for path in sorted(glob.glob("digests/*.json")):
+              merged.update(json.load(open(path, encoding="utf-8")))
+          with open("image-digests.json", "w", encoding="utf-8") as f:
+              json.dump({"git_sha": __import__("os").environ["GITHUB_SHA"], "images": merged}, f, indent=2, sort_keys=True)
+              f.write("\n")
+          print(f"Merged {len(merged)} image digests")
+          PY
+
+      - name: Upload image-digests.json
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-digests
+          path: image-digests.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Write deployment summary
+        run: |
+          python3 - <<'PY'
+          import json
+          d = json.load(open("image-digests.json", encoding="utf-8"))
+          lines = ["### Published GHCR images", "", "| Service | Immutable ref |", "|---|---|"]
+          for svc, v in sorted(d["images"].items()):
+              lines.append(f"| {svc} | `{v['immutable_ref']}` |")
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
+          PY

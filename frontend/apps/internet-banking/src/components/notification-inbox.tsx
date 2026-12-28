@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { parseNotifications, parseNotification, type NotificationItem } from "@corebank/api-contracts";
+import { parseProblem, toastForError } from "@/lib/api-error";
+import { toast } from "sonner";
 
 type State = { status: "loading" } | { status: "ready"; notifications: NotificationItem[] } |
   { status: "unauthorized" | "forbidden" | "unavailable" | "invalid-response" };
@@ -36,7 +38,14 @@ export function NotificationInbox({ notificationId }: { notificationId?: string 
     }).catch((error: unknown) => {
       if (error instanceof TypeError) return { status: "unavailable" } as const;
       throw error;
-    }).then((result) => { if (active) setState(result); });
+    }).then((result) => {
+      if (active) {
+        if (result.status !== "ready") {
+          toastForError(result.status, undefined, {});
+        }
+        setState(result);
+      }
+    });
     return () => { active = false; };
   }, [attempt]);
 
@@ -50,6 +59,10 @@ export function NotificationInbox({ notificationId }: { notificationId?: string 
         cache: "no-store",
       });
       if (!response.ok) {
+        const payload: unknown = await response.json().catch(() => null);
+        const problem = parseProblem(payload);
+        const errorToken = response.status === 401 ? "unauthorized" : response.status === 403 ? "forbidden" : "unavailable";
+        toastForError(errorToken, problem, {});
         setState({ status: response.status === 401 ? "unauthorized" : response.status === 403 ? "forbidden" : "unavailable" });
         return;
       }
@@ -66,7 +79,10 @@ export function NotificationInbox({ notificationId }: { notificationId?: string 
         ? { status: "ready", notifications: current.notifications.map((item) => item.notificationId === id ? notification : item) }
         : current);
     } catch (error) {
-      if (error instanceof TypeError) setState({ status: "unavailable" });
+      if (error instanceof TypeError) {
+        toast.error("Không thể đánh dấu đã đọc", { description: "Dịch vụ tạm thời không khả dụng" });
+        setState({ status: "unavailable" });
+      }
       else throw error;
     } finally {
       setBusyId(null);

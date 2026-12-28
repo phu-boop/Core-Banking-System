@@ -38,6 +38,7 @@ public class OidcAccountSeedClient implements AccountSeedClient {
     private final RestClient restClient;
 
     public OidcAccountSeedClient(
+            @Qualifier("retailSeedAuthorizedClientManager")
             OAuth2AuthorizedClientManager authorizedClientManager,
             @Qualifier("retailSeedAccountRestClient") RestClient restClient) {
         this.authorizedClientManager = authorizedClientManager;

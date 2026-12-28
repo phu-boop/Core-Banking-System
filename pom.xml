@@ -11,6 +11,7 @@
     <name>core-banking-system</name>
 
     <modules>
+        <module>platform-error-contract</module>
         <module>services/service-template</module>
         <module>services/identity-service</module>
         <module>services/identity-provisioner</module>

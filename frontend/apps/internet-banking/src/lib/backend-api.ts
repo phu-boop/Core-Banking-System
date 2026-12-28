@@ -2,9 +2,19 @@ import "server-only";
 import { InvalidSecureUrlError, validateSecureUrl } from "@corebank/auth-utils/secure-url";
 import { isSameOriginMutation, isUuid, isValidTransferInput } from "@/lib/request-validation.mjs";
 
+export type BackendProblem = {
+  type?: string;
+  code?: string;
+  title?: string;
+  detail?: string;
+  correlationId?: string;
+  traceId?: string;
+  retryable?: boolean;
+};
+
 export type BackendResult =
   | { ok: true; status: number; payload: unknown }
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: string; problem?: BackendProblem };
 
 type BackendService = "ACCOUNT_API_BASE_URL" | "TRANSFER_API_BASE_URL" | "NOTIFICATION_API_BASE_URL";
 
@@ -30,7 +40,10 @@ export async function callBackend(
   }
 
   base.pathname = `${base.pathname.replace(/\/+$/, "")}${path}`;
-  const headers = new Headers({ Accept: "application/json", Authorization: `Bearer ${accessToken}` });
+  const headers = new Headers({
+    Accept: "application/json, application/problem+json",
+    Authorization: `Bearer ${accessToken}`,
+  });
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
   if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
 
@@ -52,11 +65,9 @@ export async function callBackend(
   }
 
   if (!response.ok) {
-    const status = [400, 401, 403, 404, 409, 422].includes(response.status)
-      ? response.status
-      : response.status === 502
-        ? 502
-        : 503;
+    // BFF pass-through: preserve upstream status and RFC 9457 problem identity/extension
+    // fields; never swallow or rewrite a domain error into a generic one.
+    const status = response.status;
     const error = status === 401 ? "unauthorized"
       : status === 403 ? "forbidden"
         : status === 404 ? "not_found"
@@ -64,7 +75,8 @@ export async function callBackend(
             : status === 422 ? "business_rejected"
               : status === 400 ? "validation_failed"
                 : "unavailable";
-    return { ok: false, status, error };
+    const problem = await readProblem(response);
+    return problem ? { ok: false, status, error, problem } : { ok: false, status, error };
   }
 
   try {
@@ -73,6 +85,37 @@ export async function callBackend(
     if (error instanceof SyntaxError) return { ok: false, status: 502, error: "invalid_response" };
     throw error;
   }
+}
+
+async function readProblem(response: Response): Promise<BackendProblem | undefined> {
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/problem+json") && !contentType.includes("application/json")) {
+    return undefined;
+  }
+  try {
+    const body: unknown = await response.json();
+    if (typeof body !== "object" || body === null) return undefined;
+    const raw = body as Record<string, unknown>;
+    if (typeof raw.code !== "string" && typeof raw.type !== "string") return undefined;
+    const problem: BackendProblem = {};
+    if (typeof raw.type === "string") problem.type = raw.type;
+    if (typeof raw.code === "string") problem.code = raw.code;
+    if (typeof raw.title === "string") problem.title = raw.title;
+    if (typeof raw.detail === "string") problem.detail = raw.detail;
+    const correlationId = typeof raw.correlationId === "string"
+      ? raw.correlationId : response.headers.get("X-Correlation-Id");
+    if (correlationId) problem.correlationId = correlationId;
+    if (typeof raw.traceId === "string") problem.traceId = raw.traceId;
+    if (typeof raw.retryable === "boolean") problem.retryable = raw.retryable;
+    return problem;
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
+
+export function backendErrorBody(result: Extract<BackendResult, { ok: false }>): Record<string, unknown> {
+  return result.problem ? { error: result.error, problem: result.problem } : { error: result.error };
 }
 
 export function sameOriginMutation(request: Request): boolean {
