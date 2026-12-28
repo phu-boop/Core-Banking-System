@@ -37,7 +37,7 @@ public class RetailSeedPartyController {
             throw new PartyService.InvalidPartyException("Only the approved Retail seed code is accepted");
         }
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            return ResponseEntity.badRequest().build();
+            throw new IllegalArgumentException("Idempotency-Key is required");
         }
         CreatePartyRequest party = new CreatePartyRequest(
                 PartyType.INDIVIDUAL,

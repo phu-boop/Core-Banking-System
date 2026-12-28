@@ -15,6 +15,7 @@ Các mục có trạng thái **OPEN** dưới đây chưa được chủ dự á
 | 9 | Transaction limits và business-day rules | OPEN |
 | 10 | Interbank settlement, timeout, reversal và reconciliation rules | OPEN |
 | 11 | Production external secret store và workload identity details | OPEN |
+| 12 | Error handling contract và error response format | RESOLVED — ADR-015 (2026-12-22) |
 
 ## Chi tiết quyết định
 

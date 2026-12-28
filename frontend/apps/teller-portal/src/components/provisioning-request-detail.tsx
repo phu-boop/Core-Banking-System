@@ -12,6 +12,7 @@ import {
 } from "@corebank/api-contracts/user-provisioning";
 import type { ProvisioningRequest } from "@corebank/api-contracts/user-provisioning";
 import { ProvisioningErrorNotice, type ProvisioningErrorState } from "./provisioning-error-notice";
+import { toastForError } from "@/lib/api-error";
 
 type DetailState =
   | { status: "loading" }
@@ -35,19 +36,19 @@ export function ProvisioningRequestDetail({ requestId }: { requestId: string }) 
       .then((result) => {
         if (!active) return;
         if (!result.ok) {
-          setState({
-            status: "error",
-            error: {
-              status: result.status,
-              error: result.error,
-              ...(result.code ? { code: result.code } : {}),
-            },
-          });
+          const errorState: ProvisioningErrorState = {
+            status: result.status,
+            error: result.error,
+            ...(result.code ? { code: result.code } : {}),
+          };
+          toastForError(result.error, undefined, {});
+          setState({ status: "error", error: errorState });
           return;
         }
         const raw = (result.payload as { request?: unknown } | null)?.request;
         const request = parseProvisioningResponse(raw);
         if (!request) {
+          toastForError("invalid_response", undefined, {});
           setState({ status: "error", error: { status: 502, error: "invalid_response" } });
           return;
         }
@@ -56,6 +57,7 @@ export function ProvisioningRequestDetail({ requestId }: { requestId: string }) 
       .catch((cause: unknown) => {
         if (!active) return;
         if (cause instanceof TypeError) {
+          toastForError("unavailable", undefined, {});
           setState({ status: "error", error: { status: 503, error: "unavailable" } });
           return;
         }

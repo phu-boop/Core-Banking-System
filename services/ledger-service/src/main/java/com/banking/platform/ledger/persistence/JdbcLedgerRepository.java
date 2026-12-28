@@ -105,6 +105,8 @@ public class JdbcLedgerRepository implements LedgerRepository {
     public JournalResponse reverse(UUID reversalJournalId, UUID transactionId, String operationKey,
                                    UUID originalJournalId, List<JournalEntryRequest> entries,
                                    String reasonCode, String actor, String correlationId) {
+        jdbcTemplate.queryForObject("SELECT pg_advisory_xact_lock(hashtext(?))",
+                (rs, rowNum) -> rs.getObject(1), originalJournalId.toString());
         jdbcTemplate.update("""
                 INSERT INTO ledger_schema.journal
                     (journal_id, transaction_id, operation_key, status, reversal_of_journal_id)

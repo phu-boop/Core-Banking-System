@@ -1,8 +1,5 @@
 package com.banking.platform.corporate.web;
 
-import com.banking.platform.corporate.application.OrganizationService.DuplicateOrganizationPartyException;
-import com.banking.platform.corporate.application.OrganizationService.InvalidOrganizationException;
-import com.banking.platform.corporate.application.OrganizationService.OrganizationNotFoundException;
 import com.banking.platform.corporate.application.ApprovalPolicyService.ApprovalPolicyConflictException;
 import com.banking.platform.corporate.application.ApprovalPolicyService.ApprovalPolicyNotFoundException;
 import com.banking.platform.corporate.application.ApprovalPolicyService.InvalidApprovalPolicyException;
@@ -13,120 +10,143 @@ import com.banking.platform.corporate.application.IneligibleApproverException;
 import com.banking.platform.corporate.application.MakerCheckerException;
 import com.banking.platform.corporate.application.MembershipService.MembershipNotFoundException;
 import com.banking.platform.corporate.application.MembershipService.MembershipValidationException;
+import com.banking.platform.corporate.application.OrganizationService.DuplicateOrganizationPartyException;
+import com.banking.platform.corporate.application.OrganizationService.InvalidOrganizationException;
+import com.banking.platform.corporate.application.OrganizationService.OrganizationNotFoundException;
+import com.banking.platform.corporate.integration.OidcIdentityPrincipalClient.IdentityServiceUnavailableException;
 import com.banking.platform.corporate.integration.OidcPartyReferenceClient.PartyServiceUnavailableException;
+import com.banking.platform.error.contract.BankingProblems;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class CorporateExceptionHandler {
     @ExceptionHandler(InvalidOrganizationException.class)
-    public ResponseEntity<Map<String, Object>> invalid(InvalidOrganizationException exception,
-                                                       HttpServletRequest request) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_ORGANIZATION", exception.getMessage(), request);
+    public ResponseEntity<ProblemDetail> invalid(InvalidOrganizationException exception,
+                                                 HttpServletRequest request) {
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, "CORPORATE.INVALID_ORGANIZATION",
+                "Invalid organization", exception.getMessage(), request);
     }
 
     @ExceptionHandler(DuplicateOrganizationPartyException.class)
-    public ResponseEntity<Map<String, Object>> duplicate(DuplicateOrganizationPartyException exception,
-                                                         HttpServletRequest request) {
-        return error(HttpStatus.CONFLICT, "ORGANIZATION_PARTY_ALREADY_LINKED", exception.getMessage(), request);
+    public ResponseEntity<ProblemDetail> duplicate(DuplicateOrganizationPartyException exception,
+                                                   HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, "CORPORATE.ORGANIZATION_PARTY_ALREADY_LINKED",
+                "Organization already linked", "This party is already linked to an organization.", request);
     }
 
     @ExceptionHandler(OrganizationNotFoundException.class)
-    public ResponseEntity<Map<String, Object>> notFound(OrganizationNotFoundException exception,
-                                                        HttpServletRequest request) {
-        return error(HttpStatus.NOT_FOUND, "ORGANIZATION_NOT_FOUND", exception.getMessage(), request);
+    public ResponseEntity<ProblemDetail> notFound(OrganizationNotFoundException exception,
+                                                  HttpServletRequest request) {
+        return error(HttpStatus.NOT_FOUND, "CORPORATE.ORGANIZATION_NOT_FOUND",
+                "Organization not found", "The requested organization does not exist.", request);
     }
 
     @ExceptionHandler(PartyServiceUnavailableException.class)
-    public ResponseEntity<Map<String, Object>> partyUnavailable(PartyServiceUnavailableException exception,
-                                                                HttpServletRequest request) {
-        return error(HttpStatus.SERVICE_UNAVAILABLE, "PARTY_SERVICE_UNAVAILABLE",
-                "Party reference validation is temporarily unavailable", request);
+    public ResponseEntity<ProblemDetail> partyUnavailable(PartyServiceUnavailableException exception,
+                                                          HttpServletRequest request) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "PARTY.SERVICE_UNAVAILABLE",
+                "Service Unavailable", "Party reference validation is temporarily unavailable.", request, true);
+    }
+
+    @ExceptionHandler(IdentityServiceUnavailableException.class)
+    public ResponseEntity<ProblemDetail> identityUnavailable(IdentityServiceUnavailableException exception,
+                                                             HttpServletRequest request) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "AUTH.IDENTITY_AUTHORIZATION_UNAVAILABLE",
+                "Service Unavailable", "Identity authorization validation is temporarily unavailable.", request, true);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> accessDenied(AccessDeniedException exception,
+                                                      HttpServletRequest request) {
+        return error(HttpStatus.FORBIDDEN, "AUTH.ACCESS_DENIED",
+                "Forbidden", "Access to this operation is denied.", request);
     }
 
     @ExceptionHandler(InvalidApprovalPolicyException.class)
-    public ResponseEntity<Map<String, Object>> invalidApprovalPolicy(
+    public ResponseEntity<ProblemDetail> invalidApprovalPolicy(
             InvalidApprovalPolicyException exception, HttpServletRequest request) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_APPROVAL_POLICY",
-                exception.getMessage(), request);
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, "CORPORATE.INVALID_APPROVAL_POLICY",
+                "Invalid approval policy", exception.getMessage(), request);
     }
 
     @ExceptionHandler(ApprovalPolicyConflictException.class)
-    public ResponseEntity<Map<String, Object>> approvalPolicyConflict(
+    public ResponseEntity<ProblemDetail> approvalPolicyConflict(
             ApprovalPolicyConflictException exception, HttpServletRequest request) {
-        return error(HttpStatus.CONFLICT, "APPROVAL_POLICY_CONFLICT",
-                exception.getMessage(), request);
+        return error(HttpStatus.CONFLICT, "CORPORATE.APPROVAL_POLICY_CONFLICT",
+                "Approval policy conflict", exception.getMessage(), request);
     }
 
     @ExceptionHandler(ApprovalPolicyNotFoundException.class)
-    public ResponseEntity<Map<String, Object>> approvalPolicyNotFound(
+    public ResponseEntity<ProblemDetail> approvalPolicyNotFound(
             ApprovalPolicyNotFoundException exception, HttpServletRequest request) {
-        return error(HttpStatus.NOT_FOUND, "APPROVAL_POLICY_NOT_FOUND",
-                exception.getMessage(), request);
+        return error(HttpStatus.NOT_FOUND, "CORPORATE.APPROVAL_POLICY_NOT_FOUND",
+                "Approval policy not found", "The requested approval policy does not exist.", request);
     }
 
     @ExceptionHandler(ApprovalRequestValidationException.class)
-    public ResponseEntity<Map<String, Object>> invalidApprovalRequest(
+    public ResponseEntity<ProblemDetail> invalidApprovalRequest(
             ApprovalRequestValidationException exception, HttpServletRequest request) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_APPROVAL_REQUEST",
-                exception.getMessage(), request);
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, "CORPORATE.INVALID_APPROVAL_REQUEST",
+                "Invalid approval request", exception.getMessage(), request);
     }
 
     @ExceptionHandler(ApprovalRequestConflictException.class)
-    public ResponseEntity<Map<String, Object>> approvalRequestConflict(
+    public ResponseEntity<ProblemDetail> approvalRequestConflict(
             ApprovalRequestConflictException exception, HttpServletRequest request) {
-        return error(HttpStatus.CONFLICT, "APPROVAL_REQUEST_CONFLICT",
-                exception.getMessage(), request);
+        return error(HttpStatus.CONFLICT, "CORPORATE.APPROVAL_REQUEST_CONFLICT",
+                "Approval request conflict", exception.getMessage(), request);
     }
 
     @ExceptionHandler(ApprovalRequestNotFoundException.class)
-    public ResponseEntity<Map<String, Object>> approvalRequestNotFound(
+    public ResponseEntity<ProblemDetail> approvalRequestNotFound(
             ApprovalRequestNotFoundException exception, HttpServletRequest request) {
-        return error(HttpStatus.NOT_FOUND, "APPROVAL_REQUEST_NOT_FOUND",
-                exception.getMessage(), request);
+        return error(HttpStatus.NOT_FOUND, "CORPORATE.APPROVAL_REQUEST_NOT_FOUND",
+                "Approval request not found", "The requested approval request does not exist.", request);
     }
 
     @ExceptionHandler(MakerCheckerException.class)
-    public ResponseEntity<Map<String, Object>> makerChecker(
+    public ResponseEntity<ProblemDetail> makerChecker(
             MakerCheckerException exception, HttpServletRequest request) {
-        return error(HttpStatus.FORBIDDEN, "MAKER_CHECKER_VIOLATION",
-                exception.getMessage(), request);
+        return error(HttpStatus.FORBIDDEN, "CORPORATE.MAKER_CHECKER_VIOLATION",
+                "Maker-checker violation", exception.getMessage(), request);
     }
 
     @ExceptionHandler(IneligibleApproverException.class)
-    public ResponseEntity<Map<String, Object>> ineligibleApprover(
+    public ResponseEntity<ProblemDetail> ineligibleApprover(
             IneligibleApproverException exception, HttpServletRequest request) {
-        return error(HttpStatus.FORBIDDEN, "APPROVER_NOT_ELIGIBLE",
-                exception.getMessage(), request);
+        return error(HttpStatus.FORBIDDEN, "CORPORATE.APPROVER_NOT_ELIGIBLE",
+                "Approver not eligible", exception.getMessage(), request);
     }
 
     @ExceptionHandler(MembershipValidationException.class)
-    public ResponseEntity<Map<String, Object>> invalidMembership(
+    public ResponseEntity<ProblemDetail> invalidMembership(
             MembershipValidationException exception, HttpServletRequest request) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_MEMBERSHIP",
-                exception.getMessage(), request);
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, "CORPORATE.INVALID_MEMBERSHIP",
+                "Invalid membership", exception.getMessage(), request);
     }
 
     @ExceptionHandler(MembershipNotFoundException.class)
-    public ResponseEntity<Map<String, Object>> membershipNotFound(
+    public ResponseEntity<ProblemDetail> membershipNotFound(
             MembershipNotFoundException exception, HttpServletRequest request) {
-        return error(HttpStatus.NOT_FOUND, "MEMBERSHIP_NOT_FOUND",
-                exception.getMessage(), request);
+        return error(HttpStatus.NOT_FOUND, "CORPORATE.MEMBERSHIP_NOT_FOUND",
+                "Membership not found", "The requested membership does not exist.", request);
     }
 
-    private ResponseEntity<Map<String, Object>> error(HttpStatus status, String code,
-                                                      String message, HttpServletRequest request) {
-        Object attribute = request.getAttribute(CorrelationIdFilter.CORRELATION_ID_ATTRIBUTE);
-        String correlationId = attribute instanceof String value ? value : "";
-        return ResponseEntity.status(status).body(Map.of(
-                "code", code,
-                "message", message,
-                "correlationId", correlationId,
-                "details", List.of()));
+    private ResponseEntity<ProblemDetail> error(HttpStatus status, String code,
+                                                String title, String detail,
+                                                HttpServletRequest request) {
+        return BankingProblems.response(status, code, title, detail, request);
+    }
+
+    private ResponseEntity<ProblemDetail> error(HttpStatus status, String code,
+                                                String title, String detail,
+                                                HttpServletRequest request, boolean retryable) {
+        return BankingProblems.response(status, code, title, detail, request, retryable);
     }
 }

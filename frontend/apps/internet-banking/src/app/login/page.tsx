@@ -35,6 +35,10 @@ export default async function LoginPage({
           <button className="bank-button" type="submit">Tiếp tục với Keycloak</button>
         </form>
         <p className="muted-note">Phiên được bảo vệ bằng cookie HTTP-only. Dịch vụ ngân hàng vẫn kiểm tra quyền trên tài khoản và từng giao dịch.</p>
+        <p className="muted-note">
+          Chưa có tài khoản?{" "}
+          <a className="link-button" href="/register">Đăng ký ngay</a>
+        </p>
       </section>
     </main>
   );

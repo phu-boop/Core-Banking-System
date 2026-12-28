@@ -1,7 +1,6 @@
 package com.banking.platform.transfer.integration;
 
 import java.math.BigDecimal;
-import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -37,6 +36,11 @@ public class HttpLedgerExecutionClient implements LedgerExecutionClient {
     }
 
     @Override
+    public void verifyServiceIdentity() {
+        accessToken();
+    }
+
+    @Override
     public UUID postInternalJournal(UUID transactionId, UUID sourceAccountId,
                                      UUID destinationAccountId, BigDecimal amount,
                                      String operationKey, String correlationId) {
@@ -59,9 +63,9 @@ public class HttpLedgerExecutionClient implements LedgerExecutionClient {
                     new HttpEntity<>(request, headers),
                     LedgerJournalResponse.class);
         } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden exception) {
-            throw new ResourceAccessException(
+            throw new ServiceIdentityRejectedException(
                     "Ledger service rejected the configured service identity",
-                    new IOException(exception));
+                    exception.getStatusCode().value());
         }
         if (response == null || response.journalId() == null) {
             throw new IllegalStateException("Ledger returned no journal");
@@ -79,9 +83,9 @@ public class HttpLedgerExecutionClient implements LedgerExecutionClient {
                     HttpMethod.GET, new HttpEntity<>(headers), LedgerOperationResponse.class)
                     .getBody();
         } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden exception) {
-            throw new ResourceAccessException(
+            throw new ServiceIdentityRejectedException(
                     "Ledger service rejected the configured service identity",
-                    new IOException(exception));
+                    exception.getStatusCode().value());
         }
     }
 
@@ -92,13 +96,13 @@ public class HttpLedgerExecutionClient implements LedgerExecutionClient {
                             .principal("transfer-service")
                             .build());
             if (authorizedClient == null || authorizedClient.getAccessToken() == null) {
-                throw new ResourceAccessException(
-                        "Could not obtain a Ledger service access token");
+                throw new ServiceIdentityRejectedException(
+                        "Could not obtain a Ledger service access token", 0);
             }
             return authorizedClient.getAccessToken().getTokenValue();
         } catch (OAuth2AuthorizationException exception) {
-            throw new ResourceAccessException(
-                    "Could not obtain a Ledger service access token", new IOException(exception));
+            throw new ServiceIdentityRejectedException(
+                    "Could not obtain a Ledger service access token", 0);
         }
     }
 

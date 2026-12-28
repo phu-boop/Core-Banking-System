@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { countUnread, parseNotifications, type NotificationItem } from "@corebank/api-contracts";
 import Link from "next/link";
+import { toastForError } from "@/lib/api-error";
 
 type SummaryState = { status: "loading" } | { status: "ready"; notifications: NotificationItem[] } |
   { status: "unauthorized" | "forbidden" | "unavailable" };
@@ -29,7 +30,12 @@ export function DashboardSummary() {
       if (error instanceof TypeError) return { status: "unavailable" } as const;
       throw error;
     }).then((result) => {
-      if (active) setState(result);
+      if (active) {
+        if (result.status !== "ready") {
+          toastForError(result.status, undefined, {});
+        }
+        setState(result);
+      }
     });
     return () => {
       active = false;

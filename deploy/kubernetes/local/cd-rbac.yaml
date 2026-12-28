@@ -1,0 +1,36 @@
+# Least-privilege RBAC cho ServiceAccount dùng bởi self-hosted CD runner.
+# Không cấp quyền tạo/sửa Secret (ghcr-pull phải được tạo out-of-band từ GHCR_PULL_TOKEN)
+# và không cấp cluster-admin.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: core-banking-cd
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: core-banking-cd
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["ghcr-pull"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: core-banking-cd
+subjects:
+  - kind: ServiceAccount
+    name: core-banking-cd
+roleRef:
+  kind: Role
+  name: core-banking-cd
+  apiGroup: rbac.authorization.k8s.io

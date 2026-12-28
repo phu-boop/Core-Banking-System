@@ -3,6 +3,9 @@ package com.banking.platform.transfer.integration;
 import java.util.UUID;
 
 public interface LedgerExecutionClient {
+    /** Fails fast before any financial state transition if the service identity is unusable. */
+    default void verifyServiceIdentity() {}
+
     UUID postInternalJournal(UUID transactionId, UUID sourceAccountId,
                               UUID destinationAccountId, java.math.BigDecimal amount,
                               String operationKey, String correlationId);

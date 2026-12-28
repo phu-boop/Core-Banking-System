@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseRetailTransfer } from "@corebank/api-contracts";
-import { callBackend, isUuid, isValidTransferInput, sameOriginMutation } from "@/lib/backend-api";
+import { backendErrorBody, callBackend, isUuid, isValidTransferInput, sameOriginMutation } from "@/lib/backend-api";
 import { getServerAccessToken } from "@/lib/server-session";
 
 const noStore = { "Cache-Control": "private, no-store" };
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     body,
     idempotencyKey: key,
   });
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status, headers: noStore });
+  if (!result.ok) return NextResponse.json(backendErrorBody(result), { status: result.status, headers: noStore });
   const transfer = parseRetailTransfer(result.payload);
   if (!transfer) return NextResponse.json({ error: "invalid_response" }, { status: 502, headers: noStore });
   return NextResponse.json({ transfer }, { status: result.status === 201 ? 201 : 200, headers: noStore });

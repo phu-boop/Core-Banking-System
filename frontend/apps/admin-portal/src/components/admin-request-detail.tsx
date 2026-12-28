@@ -15,6 +15,7 @@ import {
 } from "@corebank/api-contracts/user-provisioning";
 import type { ProvisioningRequest } from "@corebank/api-contracts/user-provisioning";
 import { ProvisioningErrorNotice, type ProvisioningErrorState } from "./provisioning-error-notice";
+import { toastForError } from "@/lib/api-error";
 
 type DetailState =
   | { status: "loading" }
@@ -65,11 +66,13 @@ export function AdminRequestDetail({ requestId }: { requestId: string }) {
       .then((result) => {
         if (!active) return;
         if (!result.ok) {
+          toastForError(result.error, undefined, {});
           setState({ status: "error", error: toErrorState(result) });
           return;
         }
         const request = extractRequest(result.payload);
         if (!request) {
+          toastForError("invalid_response", undefined, {});
           setState({ status: "error", error: { status: 502, error: "invalid_response" } });
           return;
         }
@@ -78,6 +81,7 @@ export function AdminRequestDetail({ requestId }: { requestId: string }) {
       .catch((cause: unknown) => {
         if (!active) return;
         if (cause instanceof TypeError) {
+          toastForError("unavailable", undefined, {});
           setState({ status: "error", error: { status: 503, error: "unavailable" } });
           return;
         }
@@ -135,11 +139,17 @@ export function AdminRequestDetail({ requestId }: { requestId: string }) {
       );
       if (!result.ok) {
         setActionError(toErrorState(result));
+        toastForError(result.error, undefined, {
+          "separation_of_duties": "Người duyệt phải khác người tạo yêu cầu",
+          "conflict": "Yêu cầu không còn ở trạng thái chờ duyệt",
+          "forbidden": "Không có quyền duyệt yêu cầu này",
+        });
         return;
       }
       const updated = extractRequest(result.payload);
       if (!updated) {
         setActionError({ status: 502, error: "invalid_response" });
+        toastForError("invalid_response", undefined, {});
         return;
       }
       setReason("");
@@ -170,11 +180,18 @@ export function AdminRequestDetail({ requestId }: { requestId: string }) {
       );
       if (!result.ok) {
         setActionError(toErrorState(result));
+        toastForError(result.error, undefined, {
+          "separation_of_duties": "Operator phải khác người tạo và người duyệt yêu cầu",
+          "request_not_approved": "Yêu cầu chưa được phê duyệt",
+          "conflict": "Yêu cầu không thể apply lại ở trạng thái hiện tại",
+          "unavailable": "Keycloak hoặc Party service chưa khả dụng, thử lại sau",
+        });
         return;
       }
       const updated = extractRequest(result.payload);
       if (!updated) {
         setActionError({ status: 502, error: "invalid_response" });
+        toastForError("invalid_response", undefined, {});
         return;
       }
       applyUpdatedRequest(
@@ -215,11 +232,17 @@ export function AdminRequestDetail({ requestId }: { requestId: string }) {
       );
       if (!result.ok) {
         setActionError(toErrorState(result));
+        toastForError(result.error, undefined, {
+          "separation_of_duties": "Operator phải khác người tạo và người duyệt yêu cầu",
+          "conflict": "Yêu cầu không thể activate ở trạng thái hiện tại",
+          "unavailable": "Keycloak chưa khả dụng, thử lại sau",
+        });
         return;
       }
       const updated = extractRequest(result.payload);
       if (!updated) {
         setActionError({ status: 502, error: "invalid_response" });
+        toastForError("invalid_response", undefined, {});
         return;
       }
       setActivationReference("");

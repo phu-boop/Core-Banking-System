@@ -28,7 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>All endpoints under {@code /internal/v1/user-provisioning} are internal only.
  * They must not be exposed directly to the Internet; access is controlled by
- * network policy and BFF/API gateway.
+ * network policy and BFF/API gateway. Public self-registration lives in
+ * {@link SelfRegistrationController} under {@code /v1/user-provisioning/self-registration}.
  *
  * <p>Authorization model:
  * <ul>

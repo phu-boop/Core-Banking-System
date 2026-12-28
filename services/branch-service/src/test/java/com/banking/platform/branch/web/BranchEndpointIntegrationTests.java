@@ -194,6 +194,9 @@ class BranchEndpointIntegrationTests {
         ResponseEntity<String> duplicate = post("admin-token", "hn-01", "Another Name");
         assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(duplicate.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(objectMapper.readTree(duplicate.getBody()).get("code").asText())
+                .isEqualTo("BRANCH.CODE_EXISTS");
         UUID branchId = UUID.fromString(objectMapper.readTree(first.getBody()).get("branchId").asText());
         when(jwtDecoder.decode("scoped-token")).thenReturn(jwt(
                 "scoped-token", "scoped-subject", List.of(), List.of(Map.of(
@@ -233,6 +236,9 @@ class BranchEndpointIntegrationTests {
                 new HttpEntity<>(headers("admin-token")), String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(objectMapper.readTree(response.getBody()).get("code").asText())
+                .isEqualTo("AUTH.IDENTITY_AUTHORIZATION_UNAVAILABLE");
+        assertThat(objectMapper.readTree(response.getBody()).get("retryable").asBoolean()).isTrue();
     }
 
     @Test

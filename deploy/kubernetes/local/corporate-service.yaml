@@ -12,6 +12,10 @@ spec:
       labels:
         app.kubernetes.io/name: corporate-service
     spec:
+      serviceAccountName: core-banking-app
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-pull
       containers:
         - name: corporate-service
           image: core-banking/corporate-service:ci
@@ -67,6 +71,13 @@ spec:
               path: /actuator/health/readiness
               port: http
             periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 300m
+              memory: 512Mi
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
