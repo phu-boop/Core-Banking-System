@@ -14,6 +14,7 @@ import com.banking.platform.transfer.domain.RetailTransferRequest;
 import com.banking.platform.transfer.domain.RetailTransferType;
 import com.banking.platform.transfer.domain.TransferStatus;
 import com.banking.platform.transfer.integration.LedgerExecutionClient;
+import com.banking.platform.transfer.integration.ServiceIdentityRejectedException;
 import com.banking.platform.transfer.integration.AccountEligibilityClient;
 import com.banking.platform.transfer.integration.IdentityPrincipalClient;
 import com.banking.platform.transfer.application.port.out.RetailTransferRepository;
@@ -186,7 +187,7 @@ class RetailTransferServiceTests {
         verify(repository, never()).updateStatus(
                 transferId, TransferStatus.SETTLED, null);
         verify(repository, never()).updateStatus(
-                transferId, TransferStatus.FAILED, null);
+                transferId, TransferStatus.UNKNOWN, null);
     }
 
     @Test
@@ -248,13 +249,31 @@ class RetailTransferServiceTests {
                     id, transactionId, RetailTransferType.INTERNAL,
                     request.sourceAccountId(), request.destinationAccountId(),
                     request.processingBranchId(), request.amount(), "VND",
-                    TransferStatus.PROCESSING, null, "corr",
+                    TransferStatus.UNKNOWN, null, "corr",
                     java.time.Instant.now(), java.time.Instant.now()));
         });
 
         RetailTransferService service = new RetailTransferService(repository, ledger);
         assertThat(service.submit(request, "idem-1", "maker", "corr").status())
-                .isEqualTo(TransferStatus.PROCESSING);
+                .isEqualTo(TransferStatus.UNKNOWN);
+    }
+
+    @Test
+    void ledgerServiceIdentityRejectionFailsFastWithoutAmbiguousProcessing() {
+        RetailTransferRequest request = validRequest();
+        when(repository.findReplay(anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        org.mockito.Mockito.doThrow(new ServiceIdentityRejectedException(
+                "Ledger service rejected the configured service identity", 403))
+                .when(ledger).verifyServiceIdentity();
+
+        RetailTransferService service = new RetailTransferService(repository, ledger);
+        assertThatThrownBy(() -> service.submit(request, "idem-1", "maker", "corr"))
+                .isInstanceOf(ServiceIdentityRejectedException.class);
+        verify(ledger, never()).postInternalJournal(any(), any(), any(), any(), anyString(), anyString());
+        verify(repository, never()).updateStatus(
+                any(), eq(TransferStatus.PROCESSING), any());
+        verify(repository, never()).markFailed(any(), anyString());
     }
 
     @Test
@@ -309,16 +328,42 @@ class RetailTransferServiceTests {
                         invocation.getArgument(0), transactionId, RetailTransferType.INTERNAL,
                         request.sourceAccountId(), request.destinationAccountId(),
                         request.processingBranchId(), request.amount(), "VND",
-                        TransferStatus.PROCESSING, null, "corr", java.time.Instant.now(),
+                        TransferStatus.UNKNOWN, null, "corr", java.time.Instant.now(),
                         java.time.Instant.now())));
 
         RetailTransferService service = new RetailTransferService(repository, ledger);
         RetailTransferRecord result = service.submit(request, "idem-1", "maker", "corr");
 
-        assertThat(result.status()).isEqualTo(TransferStatus.PROCESSING);
+        assertThat(result.status()).isEqualTo(TransferStatus.UNKNOWN);
         verify(repository, never()).markFailed(any(), anyString());
         verify(repository, never()).insertTransferFailedEvent(
                 any(), any(), any(), any(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void concurrentSameKeyDoesNotLeakBothIdempotencySlots() {
+        RetailTransferRequest request = validRequest();
+        UUID existingTransferId = UUID.randomUUID();
+        UUID transactionId = UUID.randomUUID();
+        RetailTransferRecord acceptedRecord = new RetailTransferRecord(
+                existingTransferId, transactionId, RetailTransferType.INTERNAL,
+                request.sourceAccountId(), request.destinationAccountId(),
+                request.processingBranchId(), request.amount(), "VND",
+                TransferStatus.ACCEPTED, null, "corr",
+                java.time.Instant.now(), java.time.Instant.now());
+        when(repository.findReplay(anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DuplicateKeyException("duplicate idempotency key"))
+                .when(repository).saveIdempotency(anyString(), anyString(), anyString(),
+                        anyString(), anyString(), any(), any());
+        when(repository.find(any())).thenReturn(Optional.of(acceptedRecord));
+
+        RetailTransferService service = new RetailTransferService(repository, ledger);
+        RetailTransferRecord result = service.submit(request, "idem-1", "maker", "corr");
+
+        assertThat(result).isNotNull();
+        assertThat(result.status()).isEqualTo(TransferStatus.ACCEPTED);
+        verify(ledger, never()).postInternalJournal(any(), any(), any(), any(), anyString(), anyString());
     }
 
     private RetailTransferRequest validRequest() {

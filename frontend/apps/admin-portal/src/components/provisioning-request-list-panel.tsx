@@ -13,6 +13,7 @@ import {
 } from "@corebank/api-contracts/user-provisioning";
 import type { ProvisioningList } from "@corebank/api-contracts/user-provisioning";
 import { ProvisioningErrorNotice, type ProvisioningErrorState } from "./provisioning-error-notice";
+import { toastForError } from "@/lib/api-error";
 
 const STATUS_FILTERS = [
   "PENDING_APPROVAL",
@@ -59,6 +60,7 @@ export function ProvisioningRequestListPanel({
       .then((result) => {
         if (!active) return;
         if (!result.ok) {
+          toastForError(result.error, undefined, {});
           setState({
             status: "error",
             error: {
@@ -71,6 +73,7 @@ export function ProvisioningRequestListPanel({
         }
         const list = parseProvisioningListResponse(result.payload);
         if (!list) {
+          toastForError("invalid_response", undefined, {});
           setState({ status: "error", error: { status: 502, error: "invalid_response" } });
           return;
         }
@@ -84,6 +87,7 @@ export function ProvisioningRequestListPanel({
       .catch((cause: unknown) => {
         if (!active) return;
         if (cause instanceof TypeError) {
+          toastForError("unavailable", undefined, {});
           setState({ status: "error", error: { status: 503, error: "unavailable" } });
           return;
         }

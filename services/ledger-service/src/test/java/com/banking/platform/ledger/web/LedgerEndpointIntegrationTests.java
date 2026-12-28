@@ -217,6 +217,46 @@ class LedgerEndpointIntegrationTests {
     }
 
     @Test
+    void attemptToPostAnUnbalancedJournalIsRejectedByTheDatabase() throws Exception {
+        UUID journalId = UUID.randomUUID();
+        UUID transactionId = UUID.randomUUID();
+        jdbcTemplate.update(
+            "INSERT INTO ledger_schema.journal (journal_id, transaction_id, operation_key, status) VALUES (?, ?, ?, 'POSTED')",
+            journalId, transactionId, "unbalanced-" + journalId);
+        // Run unbalanced inserts in one explicit transaction and force constraint evaluation.
+        try (java.sql.Connection conn = jdbcTemplate.getDataSource().getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                try (var ps1 = conn.prepareStatement(
+                        "INSERT INTO ledger_schema.journal_entry (entry_id, journal_id, account_id, side, amount, currency) VALUES (?, ?, ?, 'DEBIT', 100.00, 'VND')")) {
+                    ps1.setObject(1, UUID.randomUUID());
+                    ps1.setObject(2, journalId);
+                    ps1.setObject(3, UUID.randomUUID());
+                    ps1.executeUpdate();
+                }
+                try (var ps2 = conn.prepareStatement(
+                        "INSERT INTO ledger_schema.journal_entry (entry_id, journal_id, account_id, side, amount, currency) VALUES (?, ?, ?, 'CREDIT', 50.00, 'VND')")) {
+                    ps2.setObject(1, UUID.randomUUID());
+                    ps2.setObject(2, journalId);
+                    ps2.setObject(3, UUID.randomUUID());
+                    ps2.executeUpdate();
+                }
+                // Force deferred constraint evaluation before commit.
+                try (var stmt = conn.createStatement()) {
+                    stmt.execute("SET CONSTRAINTS ALL IMMEDIATE");
+                }
+                conn.commit();
+                throw new AssertionError("Expected constraint violation but no exception was thrown");
+            } catch (java.sql.SQLException expected) {
+                conn.rollback();
+                assertThat(expected.getMessage()).contains("Unbalanced journal");
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    @Test
     void deniesUnauthenticatedAndWrongRoleCallers() {
         UUID accountId = UUID.randomUUID();
 

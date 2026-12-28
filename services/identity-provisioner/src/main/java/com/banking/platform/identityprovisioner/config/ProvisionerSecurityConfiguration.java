@@ -21,6 +21,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import com.banking.platform.error.contract.ProblemAccessDeniedHandler;
+import com.banking.platform.error.contract.ProblemAuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,16 +42,23 @@ public class ProvisionerSecurityConfiguration {
 
     @Bean
     SecurityFilterChain provisionerSecurityFilterChain(
-            HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+            HttpSecurity http, ProblemAuthenticationEntryPoint problemAuthenticationEntryPoint, ProblemAccessDeniedHandler problemAccessDeniedHandler, JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
+                        .requestMatchers(
+                                "/v1/user-provisioning/self-registration",
+                                "/v1/user-provisioning/self-registration/*/verify-otp")
+                        .permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(jwt ->
                         jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(problemAuthenticationEntryPoint)
+                        .accessDeniedHandler(problemAccessDeniedHandler))
                 .build();
     }
 
@@ -72,12 +81,6 @@ public class ProvisionerSecurityConfiguration {
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             Set<GrantedAuthority> authorities = new HashSet<>();
 
-            // Basic JWT claims
-            log.debug("========== INCOMING JWT ==========");
-            log.debug("JWT issuer (iss): {}", jwt.getIssuer());
-            log.debug("JWT audience (aud): {}", jwt.getAudience());
-            log.debug("JWT authorized party (azp): {}", jwt.getClaimAsString("azp"));
-
             // Resource access roles
             Object resourceAccess = jwt.getClaims().get("resource_access");
 
@@ -85,22 +88,13 @@ public class ProvisionerSecurityConfiguration {
                     && resources.get(properties.cliClientId()) instanceof Map<?, ?> client
                     && client.get("roles") instanceof Collection<?> roles) {
 
-                roles.forEach(role -> {
-                    String roleName = role.toString();
-
-                    authorities.add(new SimpleGrantedAuthority(roleName));
-
-                    log.debug("JWT granted authority: {}", roleName);
-                });
+                roles.forEach(role -> authorities.add(new SimpleGrantedAuthority(role.toString())));
 
             } else {
                 log.warn(
                         "No roles found for CLI client ID: {}",
                         properties.cliClientId());
             }
-
-            log.debug("JWT converted authorities: {}", authorities);
-            log.debug("=================================");
 
             return authorities;
         });

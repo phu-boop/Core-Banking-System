@@ -16,6 +16,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import com.banking.platform.error.contract.ProblemAccessDeniedHandler;
+import com.banking.platform.error.contract.ProblemAuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import java.util.Collection;
 import java.util.HashSet;
@@ -31,7 +33,7 @@ public class IdentitySecurityConfiguration {
             new OAuth2Error("invalid_token", "The access token is invalid", null);
 
     @Bean
-    SecurityFilterChain identitySecurityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain identitySecurityFilterChain(HttpSecurity http, ProblemAuthenticationEntryPoint problemAuthenticationEntryPoint, ProblemAccessDeniedHandler problemAccessDeniedHandler) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -40,11 +42,14 @@ public class IdentitySecurityConfiguration {
                                 "/actuator/health",
                                 "/actuator/health/**",
                                 "/v3/api-docs",
-                                "/v3/api-docs/**","/v1/identity/me/**")
+                                "/v3/api-docs/**")
                         .permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(jwt ->
                         jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(problemAuthenticationEntryPoint)
+                        .accessDeniedHandler(problemAccessDeniedHandler))
                 .build();
     }
 

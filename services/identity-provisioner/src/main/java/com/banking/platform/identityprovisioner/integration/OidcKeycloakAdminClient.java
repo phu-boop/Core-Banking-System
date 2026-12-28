@@ -32,6 +32,7 @@ public class OidcKeycloakAdminClient implements KeycloakAdminClient {
     private final ProvisionerRetailSeedProperties properties;
 
     public OidcKeycloakAdminClient(
+            @Qualifier("retailSeedAuthorizedClientManager")
             OAuth2AuthorizedClientManager authorizedClientManager,
             @Qualifier("retailSeedKeycloakRestClient") RestClient restClient,
             ObjectMapper objectMapper,

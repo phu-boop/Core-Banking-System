@@ -13,13 +13,15 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import com.banking.platform.error.contract.ProblemAccessDeniedHandler;
+import com.banking.platform.error.contract.ProblemAuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableConfigurationProperties(NotificationSecurityProperties.class)
 public class NotificationSecurityConfiguration {
     @Bean
-    SecurityFilterChain notificationSecurityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain notificationSecurityFilterChain(HttpSecurity http, ProblemAuthenticationEntryPoint problemAuthenticationEntryPoint, ProblemAccessDeniedHandler problemAccessDeniedHandler) throws Exception {
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -30,6 +32,9 @@ public class NotificationSecurityConfiguration {
                         .requestMatchers("/internal/**").hasAuthority("SCOPE_notifications.write")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server.jwt(Customizer.withDefaults()))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(problemAuthenticationEntryPoint)
+                        .accessDeniedHandler(problemAccessDeniedHandler))
                 .build();
     }
 

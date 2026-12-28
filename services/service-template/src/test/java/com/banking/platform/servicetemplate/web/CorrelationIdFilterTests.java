@@ -14,7 +14,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 class CorrelationIdFilterTests {
 
-    private final CorrelationIdFilter filter = new CorrelationIdFilter();
+    private final com.banking.platform.error.contract.CorrelationIdFilter filter =
+            new com.banking.platform.error.contract.CorrelationIdFilter("service-template");
 
     @AfterEach
     void clearMdc() {
@@ -29,7 +30,8 @@ class CorrelationIdFilterTests {
         request.addHeader(CorrelationIdFilter.HEADER_NAME, "inner-request");
         MockHttpServletResponse response = new MockHttpServletResponse();
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
-        Logger logger = (Logger) LoggerFactory.getLogger(CorrelationIdFilter.class);
+        Logger logger = (Logger) LoggerFactory.getLogger(
+                com.banking.platform.error.contract.CorrelationIdFilter.class);
         appender.start();
         logger.addAppender(appender);
 
@@ -44,7 +46,7 @@ class CorrelationIdFilterTests {
         assertThat(response.getHeader(CorrelationIdFilter.HEADER_NAME)).isEqualTo("inner-request");
         assertThat(MDC.get("correlationId")).isEqualTo("outer-request");
         assertThat(appender.list)
-                .hasSize(2)
+                .hasSize(1)
                 .allSatisfy(event -> {
                     assertThat(event.getMDCPropertyMap().get("correlationId")).isEqualTo("inner-request");
                     assertThat(event.getMDCPropertyMap().get("serviceName")).isEqualTo("service-template");
@@ -81,7 +83,8 @@ class CorrelationIdFilterTests {
         request.setParameter("password", password);
         MockHttpServletResponse response = new MockHttpServletResponse();
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
-        Logger logger = (Logger) LoggerFactory.getLogger(CorrelationIdFilter.class);
+        Logger logger = (Logger) LoggerFactory.getLogger(
+                com.banking.platform.error.contract.CorrelationIdFilter.class);
         appender.start();
         logger.addAppender(appender);
 

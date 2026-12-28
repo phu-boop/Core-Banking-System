@@ -75,7 +75,7 @@ public class OidcUserProvisioningKeycloakClient implements UserProvisioningKeycl
             }
             throw new ProvisioningKeycloakException(
                     "KEYCLOAK_USER_CREATE_REJECTED", false,
-                    "Keycloak rejected user creation: " + ex.getMessage(), ex);
+                    "Keycloak rejected user creation", ex);
         } catch (RestClientException ex) {
             throw new ProvisioningKeycloakException(
                     "KEYCLOAK_ADMIN_UNAVAILABLE", false,

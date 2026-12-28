@@ -500,7 +500,7 @@ public class UserProvisioningService {
                     "KEYCLOAK_USER_CREATED", "FAILED", null, ex.code()));
             repository.markPartialNewTransaction(request.requestId());
             HttpStatus status = ex.conflict() ? HttpStatus.CONFLICT : HttpStatus.SERVICE_UNAVAILABLE;
-            throw failure(status, ex.code(), "Keycloak user creation failed: " + ex.getMessage());
+            throw failure(status, ex.code(), "Keycloak user creation failed");
         }
     }
 
@@ -534,7 +534,7 @@ public class UserProvisioningService {
                     "IDENTITY_MAPPING_CREATED", "FAILED", null, "MAPPING_INSERT_FAILED"));
             repository.markPartialNewTransaction(request.requestId());
             throw failure(HttpStatus.SERVICE_UNAVAILABLE, "MAPPING_INSERT_FAILED",
-                    "Identity mapping insertion failed: " + ex.getMessage());
+                    "Identity mapping insertion failed");
         }
     }
 
@@ -565,7 +565,7 @@ public class UserProvisioningService {
                     "ROLE_ASSIGNED", "FAILED", null, "ROLE_ASSIGNMENT_FAILED"));
             repository.markPartialNewTransaction(request.requestId());
             throw failure(HttpStatus.SERVICE_UNAVAILABLE, "ROLE_ASSIGNMENT_FAILED",
-                    "Role assignment failed: " + ex.getMessage());
+                    "Role assignment failed");
         }
     }
 

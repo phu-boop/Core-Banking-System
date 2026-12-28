@@ -107,6 +107,38 @@ class TransferRepositoryIntegrationTests {
     }
 
     @Test
+    void returnsAccessDeniedWhenIdentityMappingIsMissing() throws Exception {
+        UUID transferId = UUID.randomUUID();
+        Instant now = Instant.now();
+        repository.insert(new TransferRecord(
+                transferId, UUID.randomUUID(), "CORPORATE_OUTBOUND",
+                "identity-missing-probe", new BigDecimal("100.00"), "USD",
+                UUID.randomUUID(), 1, "PENDING", TransferStatus.PENDING_APPROVAL,
+                "maker-subject", "correlation", now, now));
+        when(jwtDecoder.decode("missing-identity-token"))
+                .thenReturn(jwt("missing-identity-token", "unknown-subject", Map.of()));
+        when(identityPrincipalClient.get("missing-identity-token"))
+                .thenThrow(new org.springframework.security.access.AccessDeniedException(
+                        "Identity mapping is not active"));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth("missing-identity-token");
+
+        ResponseEntity<String> response = restTemplate.exchange(
+                "/v1/transfers/" + transferId,
+                HttpMethod.GET,
+                new HttpEntity<>(headers),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getHeaders().getContentType()).isNotNull();
+        assertThat(response.getHeaders().getContentType().toString())
+                .contains("application/problem+json");
+        assertThat(new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(response.getBody()).path("code").asText())
+                .isEqualTo("AUTH.ACCESS_DENIED");
+    }
+
+    @Test
     void publicTransferReadRequiresOwnerOrExplicitReadGrant() {
         UUID transferId = UUID.randomUUID();
         UUID organizationId = UUID.randomUUID();

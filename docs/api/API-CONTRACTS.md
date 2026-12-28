@@ -6,18 +6,24 @@
 
 - JSON over HTTPS is **PROPOSED**. IDs are opaque. Timestamps use RFC-3339 UTC.
 - Monetary amounts are decimal strings, e.g. `"1250.00"`; currency in MVP is `"VND"`. Java must use `BigDecimal`; never parse as floating point.
-- Error envelope (PROPOSED):
+- Error format: RFC 9457 `application/problem+json` with `type`, `status`, `title`, optional `detail`/`instance`, plus local extensions `code`, `correlationId`, `traceId`, `retryable`, `details` (see [Error Handling Contract](../architecture/ERROR-HANDLING-CONTRACT.md)):
 
 ```json
 {
-  "code": "ACCOUNT_NOT_ELIGIBLE",
-  "message": "Request cannot be completed.",
+  "type": "https://problems.core-banking.internal/v1/account/account-not-eligible",
+  "title": "Account Not Eligible",
+  "status": 422,
+  "detail": "The account is not eligible for this operation.",
+  "instance": "/v1/transfers/internal",
+  "code": "ACCOUNT.ACCOUNT_NOT_ELIGIBLE",
   "correlationId": "request-id",
-  "details": []
+  "traceId": "trace-id",
+  "retryable": false
 }
 ```
 
-- Common HTTP errors: `400` invalid input, `401` unauthenticated, `403` unauthorized, `404` resource absent/not visible, `409` state or idempotency conflict, `422` business validation failure, `429` rate limit, `5xx` transient/system failure. Exact mapping is PROPOSED.
+- Compatibility bridge (PROPOSED for legacy clients): the earlier 4-field envelope `{ "code", "message", "correlationId", "details" }` maps `code`→`code`, `message`→`detail`, `correlationId`→`correlationId`, `details`→`details`. Gateway/BFF must not swallow or rewrite domain `type`/`code`/`status`; see [Error Handling Contract](../architecture/ERROR-HANDLING-CONTRACT.md).
+- Common HTTP errors: `400` invalid input, `401` unauthenticated, `403` unauthorized, `404` resource absent/not visible, `409` state or idempotency conflict, `422` business validation failure, `429` rate limit, `503` dependency unavailable / unknown outcome requiring reconciliation, `500` unexpected technical failure. `timeout` / `UNRESOLVED` financial outcomes are never reported as definitive failure without verified outcome.
 - Each service enforces authorization for its own resource and business operation. API Gateway must not be the only authorization layer.
 - For an API that uses idempotency, scope it by actor, operation and business scope; default retention is 24 hours. Same key/same payload replays the prior result; same key/different payload returns `409 Conflict`. Each command must state if idempotency applies and define its business scope; key format/storage are not prescribed. See [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md).
 - Channel context is explicit in Phase 7 as `INTERNET_BANKING`, `ADMIN` or `TELLER`. Channel is not an authorization grant and must not replace account, organization, branch or resource scope.

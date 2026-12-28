@@ -12,6 +12,10 @@ spec:
       labels:
         app.kubernetes.io/name: api-docs-service
     spec:
+      serviceAccountName: core-banking-app
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-pull
       containers:
         - name: api-docs-service
           image: core-banking/api-docs-service:ci
@@ -41,6 +45,13 @@ spec:
               path: /actuator/health/readiness
               port: http
             periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
