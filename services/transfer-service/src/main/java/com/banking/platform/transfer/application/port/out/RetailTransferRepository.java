@@ -34,6 +34,11 @@ public interface RetailTransferRepository {
 
     Optional<String> findIdempotencyKey(UUID transferId);
 
+    Optional<RetailIdempotencyRecord> findIdempotencyForUpdate(
+            String key, String actor, String scope, String operation);
+
+    java.util.List<UUID> findUnknownTransfersOlderThan(java.time.Duration age);
+
     record RetailIdempotencyRecord(UUID transferId, String payloadHash) {
     }
 }

@@ -16,6 +16,7 @@ import {
 } from "@corebank/api-contracts/user-provisioning";
 import type { ProvisioningList, ProvisioningRequest } from "@corebank/api-contracts/user-provisioning";
 import { ProvisioningErrorNotice, type ProvisioningErrorState } from "./provisioning-error-notice";
+import { toastForError } from "@/lib/api-error";
 
 const STATUS_FILTERS = [
   "PENDING_APPROVAL",
@@ -138,10 +139,12 @@ export function UserProvisioningWorkspace() {
         if (!active) return;
         if (!result.ok) {
           setListState({ status: "error", error: toErrorState(result) });
+          toastForError(result.error, undefined, {});
           return;
         }
         const list = parseProvisioningListResponse(result.payload);
         if (!list) {
+          toastForError("invalid_response", undefined, {});
           setListState({
             status: "error",
             error: { status: 502, error: "invalid_response" },
@@ -158,6 +161,7 @@ export function UserProvisioningWorkspace() {
       .catch((cause: unknown) => {
         if (!active) return;
         if (cause instanceof TypeError) {
+          toastForError("unavailable", undefined, {});
           setListState({
             status: "error",
             error: { status: 503, error: "unavailable" },
@@ -203,11 +207,17 @@ export function UserProvisioningWorkspace() {
       });
       if (!result.ok) {
         setSubmitError(toErrorState(result));
+        toastForError(result.error, undefined, {
+          "conflict": "Username/email hoặc khóa idempotency đã tồn tại",
+          "business-rejected": "Yêu cầu tạo user bị từ chối",
+          "unavailable": "Dịch vụ tạm thời không khả dụng, thử lại với cùng yêu cầu",
+        });
         return;
       }
       const request = extractRequest(result.payload);
       if (!request) {
         setSubmitError({ status: 502, error: "invalid_response" });
+        toastForError("invalid_response", undefined, {});
         return;
       }
       setCreated(request);

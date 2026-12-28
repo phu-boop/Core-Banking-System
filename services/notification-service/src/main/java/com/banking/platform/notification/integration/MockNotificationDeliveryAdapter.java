@@ -6,7 +6,7 @@ import com.banking.platform.notification.domain.NotificationRecord;
 import com.banking.platform.notification.domain.NotificationStatus;
 import org.springframework.stereotype.Component;
 
-@Component
+@Component("mockNotificationDeliveryAdapter")
 public class MockNotificationDeliveryAdapter implements NotificationDeliveryPort {
     @Override
     public DeliveryResult deliver(NotificationRecord notification) {

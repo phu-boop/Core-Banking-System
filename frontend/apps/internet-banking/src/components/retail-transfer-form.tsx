@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseAccounts, parseRetailTransfer, type AccountSummary, type RetailTransfer } from "@corebank/api-contracts";
+import { parseProblem, toastForError, type ApiProblem } from "@/lib/api-error";
 
 type AccountState =
   | { status: "loading" }
@@ -21,7 +22,7 @@ type TransferError =
 
 type TransferResult =
   | { status: "ok"; transfer: RetailTransfer }
-  | { status: TransferError };
+  | { status: TransferError; payload: unknown };
 
 function parseError(status: number, payload: unknown): TransferError {
   if (status === 401) return "unauthorized";
@@ -58,7 +59,7 @@ async function submitRequest(
     });
   } catch (error) {
     if (error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError")) {
-      return { status: "unavailable" };
+      return { status: "unavailable", payload: null };
     }
     throw error;
   }
@@ -67,11 +68,11 @@ async function submitRequest(
     payload = await response.json() as unknown;
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
-    if (response.ok) return { status: "invalid-response" };
+    if (response.ok) return { status: "invalid-response", payload: null };
   }
-  if (!response.ok) return { status: parseError(response.status, payload) };
+  if (!response.ok) return { status: parseError(response.status, payload), payload };
   const transfer = parseRetailTransfer(payload);
-  return transfer ? { status: "ok", transfer } : { status: "invalid-response" };
+  return transfer ? { status: "ok", transfer } : { status: "invalid-response", payload: null };
 }
 
 function errorCopy(error: TransferError) {
@@ -113,7 +114,7 @@ export function RetailTransferForm({
   const [amount, setAmount] = useState("");
   const [reviewing, setReviewing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<TransferError | null>(null);
+  const [error, setError] = useState<{ code: TransferError; problem: ApiProblem | undefined } | null>(null);
   const [transfer, setTransfer] = useState<RetailTransfer | null>(null);
   const [attempt, setAttempt] = useState(0);
   const idempotency = useRef<{ fingerprint: string; key: string } | null>(null);
@@ -165,7 +166,12 @@ export function RetailTransferForm({
         setTransfer(result.transfer);
         setReviewing(false);
       } else {
-        setError(result.status);
+        const problem = parseProblem(result.payload);
+        toastForError(result.status, problem, {
+          "business-rejected": "Chuyển khoản thất bại",
+          "validation-failed": "Thông tin chuyển khoản không hợp lệ",
+        });
+        setError({ code: result.status, problem });
       }
     } finally {
       setBusy(false);
@@ -182,7 +188,14 @@ export function RetailTransferForm({
         `/api/transfers/internal/${transfer.transferId}/reconcile`,
       );
       if (result.status === "ok") setTransfer(result.transfer);
-      else setError(result.status);
+      else {
+        const problem = parseProblem(result.payload);
+        toastForError(result.status, problem, {
+          "business-rejected": "Chuyển khoản thất bại",
+          "validation-failed": "Thông tin chuyển khoản không hợp lệ",
+        });
+        setError({ code: result.status, problem });
+      }
     } finally {
       setBusy(false);
     }
@@ -226,7 +239,7 @@ export function RetailTransferForm({
             <div><dt>Mã chuyển tiền</dt><dd><code>{transfer.transferId}</code></dd></div>
             <div><dt>Mã giao dịch</dt><dd><code>{transfer.transactionId}</code></dd></div>
           </dl>
-          {error ? <div className="state-box error" role="alert">{errorCopy(error)}</div> : null}
+          {error ? <div className="state-box error" role="alert">{errorCopy(error.code)}</div> : null}
           <div className="inline-actions">
             {transfer.status === "PROCESSING" || transfer.status === "ACCEPTED" ? (
               <button className="bank-button" disabled={busy} onClick={() => void reconcile()} type="button">
@@ -270,15 +283,17 @@ export function RetailTransferForm({
           {error ? (
             <div className="state-box error" role="alert">
               <strong>Không thể xác nhận yêu cầu</strong>
-              <p>{errorCopy(error)}</p>
-              {error === "unauthorized" ? <form action={signInAgainAction}><button className="bank-button secondary" type="submit">Đăng nhập lại</button></form> : null}
+              <p>{errorCopy(error.code)}</p>
+              {error.code === "unauthorized" ? <form action={signInAgainAction}><button className="bank-button secondary" type="submit">Đăng nhập lại</button></form> : null}
             </div>
           ) : null}
           <div className="panel-heading">
             <button className="bank-button secondary" disabled={busy} onClick={() => { setReviewing(false); setError(null); }} type="button">Quay lại chỉnh sửa</button>
-            <button className="bank-button" disabled={busy} onClick={() => void sendTransfer()} type="button">
-              {busy ? "Đang gửi…" : error === "unavailable" || error === "invalid-response" ? "Gửi lại cùng yêu cầu" : "Xác nhận chuyển tiền"}
-            </button>
+            {error?.problem?.retryable !== false ? (
+              <button className="bank-button" disabled={busy} onClick={() => void sendTransfer()} type="button">
+                {busy ? "Đang gửi…" : error?.code === "unavailable" || error?.code === "invalid-response" ? "Gửi lại cùng yêu cầu" : "Xác nhận chuyển tiền"}
+              </button>
+            ) : null}
           </div>
         </>
       ) : (

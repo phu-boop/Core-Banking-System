@@ -2,10 +2,7 @@ package com.banking.platform.identityprovisioner.integration;
 
 import com.banking.platform.identityprovisioner.application.port.out.PartySeedClient;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,15 +26,13 @@ public class OidcPartySeedClient implements PartySeedClient {
     private static final Logger log =
             LoggerFactory.getLogger(OidcPartySeedClient.class);
 
-    private final ObjectMapper objectMapper;
-
     public OidcPartySeedClient(
+            @Qualifier("retailSeedAuthorizedClientManager")
             OAuth2AuthorizedClientManager authorizedClientManager,
             @Qualifier("retailSeedPartyRestClient") RestClient restClient,
             ObjectMapper objectMapper) {
         this.authorizedClientManager = authorizedClientManager;
         this.restClient = restClient;
-        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -60,10 +55,8 @@ public class OidcPartySeedClient implements PartySeedClient {
             return new PartySeedResult(
                     response.partyId(), response.partyType(), response.status());
         } catch (HttpClientErrorException exception) {
-            log.error(
-                    "Party Service returned HTTP {}. Response body: {}",
-                    exception.getStatusCode().value(),
-                    exception.getResponseBodyAsString());
+            log.error("Party Service returned HTTP {} during seed creation, correlationId={}",
+                    exception.getStatusCode().value(), correlationId);
 
             boolean conflict = exception.getStatusCode().value() == 409;
 
@@ -82,10 +75,8 @@ public class OidcPartySeedClient implements PartySeedClient {
                     "PARTY_SERVICE_UNAVAILABLE", false, exception);
 
         } catch (RestClientResponseException exception) {
-            log.error(
-                    "Party Service returned HTTP {}. Response body: {}",
-                    exception.getStatusCode().value(),
-                    exception.getResponseBodyAsString());
+            log.error("Party Service returned HTTP {} during seed creation, correlationId={}",
+                    exception.getStatusCode().value(), correlationId);
 
             throw new SeedIntegrationException(
                     "PARTY_SERVICE_UNAVAILABLE", false, exception);
@@ -116,10 +107,8 @@ public class OidcPartySeedClient implements PartySeedClient {
             return new PartySeedResult(
                     response.partyId(), response.partyType(), response.status());
         } catch (HttpClientErrorException exception) {
-            log.error(
-                    "Party Service reference lookup returned HTTP {}. Response body: {}",
-                    exception.getStatusCode().value(),
-                    exception.getResponseBodyAsString());
+            log.error("Party Service reference lookup returned HTTP {}, correlationId={}",
+                    exception.getStatusCode().value(), correlationId);
             throw new SeedIntegrationException(
                     exception.getStatusCode().value() == 404
                             ? "PARTY_REFERENCE_NOT_FOUND" : "PARTY_REFERENCE_REJECTED",
@@ -133,10 +122,8 @@ public class OidcPartySeedClient implements PartySeedClient {
             throw new SeedIntegrationException(
                     "PARTY_SERVICE_UNAVAILABLE", false, exception);
         } catch (RestClientResponseException exception) {
-            log.error(
-                    "Party Service reference lookup returned HTTP {}. Response body: {}",
-                    exception.getStatusCode().value(),
-                    exception.getResponseBodyAsString());
+            log.error("Party Service reference lookup returned HTTP {}, correlationId={}",
+                    exception.getStatusCode().value(), correlationId);
             throw new SeedIntegrationException(
                     "PARTY_SERVICE_UNAVAILABLE", false, exception);
         } catch (RestClientException exception) {
@@ -154,45 +141,11 @@ public class OidcPartySeedClient implements PartySeedClient {
         if (client == null || client.getAccessToken() == null) {
             throw new SeedIntegrationException("PARTY_CLIENT_CREDENTIALS_UNAVAILABLE", false);
         }
-        String accessToken = client.getAccessToken().getTokenValue();
-        logTokenClaims(accessToken);
-        return accessToken;
+        return client.getAccessToken().getTokenValue();
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record PartySeedResponse(UUID partyId, String partyType, String status) {}
-
-    private void logTokenClaims(String accessToken) {
-        try {
-            String[] parts = accessToken.split("\\.");
-
-            if (parts.length != 3) {
-                log.warn("Party Seeder access token is not a JWT");
-                return;
-            }
-
-            byte[] payload = Base64.getUrlDecoder().decode(parts[1]);
-
-            JsonNode claims = objectMapper.readTree(
-                    new String(payload, StandardCharsets.UTF_8));
-
-            log.debug("========== PARTY SEEDER JWT ==========");
-            log.debug("JWT issuer (iss): {}", claims.path("iss").asText());
-            log.debug("JWT audience (aud): {}", claims.path("aud"));
-            log.debug("JWT authorized party (azp): {}", claims.path("azp").asText());
-
-            JsonNode roles = claims
-                    .path("resource_access")
-                    .path("party-service")
-                    .path("roles");
-
-            log.debug("Party Service roles: {}", roles);
-            log.debug("======================================");
-
-        } catch (Exception exception) {
-            log.warn("Unable to decode Party Seeder JWT claims", exception);
-        }
-    }
 
     public record PartySeedRequest(String seedCode) {}
 }

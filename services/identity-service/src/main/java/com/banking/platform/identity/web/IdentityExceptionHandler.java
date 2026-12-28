@@ -1,21 +1,19 @@
 package com.banking.platform.identity.web;
 
-import org.springframework.http.HttpStatus;
+import com.banking.platform.error.contract.BankingProblems;
+import com.banking.platform.identity.application.IdentityNotProvisionedException;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class IdentityExceptionHandler {
 
-    @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<Void> handleAccessDenied(AccessDeniedException exception) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-    }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Void> handleInvalidArgument(IllegalArgumentException exception) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+    @ExceptionHandler(IdentityNotProvisionedException.class)
+    public ResponseEntity<ProblemDetail> identityNotProvisioned(
+            IdentityNotProvisionedException exception, HttpServletRequest request) {
+        return BankingProblems.identityNotProvisioned(request);
     }
 }

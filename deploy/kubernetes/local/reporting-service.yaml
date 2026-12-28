@@ -12,6 +12,10 @@ spec:
       labels:
         app.kubernetes.io/name: reporting-service
     spec:
+      serviceAccountName: core-banking-app
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-pull
       containers:
         - name: reporting-service
           image: core-banking/reporting-service:ci
@@ -55,6 +59,13 @@ spec:
               path: /actuator/health/readiness
               port: http
             periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 300m
+              memory: 512Mi
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001

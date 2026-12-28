@@ -1,4 +1,11 @@
 spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  http:
+    client:
+      connect-timeout: 2s
+      read-timeout: 3s
   config:
     import:
       - optional:file:./.env[.properties]
@@ -46,6 +53,9 @@ account:
     base-url: ${LEDGER_BASE_URL:}
     allow-http: ${LOCAL_DEV_ALLOW_HTTP:false}
 management:
+  tracing:
+    propagation:
+      type: w3c
   endpoints:
     web:
       exposure:
