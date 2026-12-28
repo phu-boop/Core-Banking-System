@@ -290,3 +290,32 @@ jobs:
 
       - name: Smoke-test API docs health and metrics
         run: bash .github/scripts/workspace-smoke.sh
+
+  frontend-verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint, typecheck, test and build all frontend apps
+        run: |
+          set -euo pipefail
+          for app in internet-banking admin-portal teller-portal; do
+            npm run lint --workspace "$app"
+            npm run typecheck --workspace "$app"
+            npm test --workspace "$app"
+            npm run build --workspace "$app"
+          done

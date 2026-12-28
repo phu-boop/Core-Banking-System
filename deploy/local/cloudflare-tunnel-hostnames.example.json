@@ -1,0 +1,36 @@
+{
+  "_note": "TÀI LIỆU THAM KHẢO - KHÔNG tự áp dụng. Cấu hình Public Hostnames trên Cloudflare dashboard bởi Developer; placeholder domain, không phải DNS thật.",
+  "_model": "B: cloudflared trong cluster -> ClusterIP Service",
+  "public_hostnames": [
+    {
+      "hostname": "internet.example.com",
+      "service": "http://internet-banking:3000",
+      "cloudflare_access": "optional (WAF + rate limiting)",
+      "status": "D4 xong Dockerfile/manifest; chờ publish digest + duyệt D6/D7"
+    },
+    {
+      "hostname": "admin.example.com",
+      "service": "http://admin-portal:3001",
+      "cloudflare_access": "required (allowed group/email)",
+      "status": "D4 xong Dockerfile/manifest; chờ publish digest + duyệt D6/D7"
+    },
+    {
+      "hostname": "teller.example.com",
+      "service": "http://teller-portal:3002",
+      "cloudflare_access": "required (allowed group/email)",
+      "status": "D4 xong Dockerfile/manifest; chờ publish digest + duyệt D6/D7"
+    },
+    {
+      "hostname": "auth.example.com",
+      "service": "http://keycloak:8180",
+      "cloudflare_access": "n/a (OIDC browser flow)",
+      "rule": "CHỈ /realms/core-banking/*; tuyệt đối chặn /admin/*, /realms/master/*",
+      "status": "Optional, chỉ khi chọn D7(a); chờ Developer duyệt"
+    }
+  ],
+  "explicitly_not_exposed": [
+    "postgres:5432", "keycloak:8180/admin", "keycloak/realms/master",
+    "kafka:9092", "kafka:9094", "kafka-ui:8080", "mailpit:8025", "*/actuator/*", "kubernetes-api"
+  ],
+  "oidc_decision_required": "D7: (a) Access gate + Auth.js OIDC qua HTTPS issuer (co the can auth.example.com chi realm endpoints) hoac (b) Access lam IdP chinh. Dong bo AUTH_URL, AUTH_KEYCLOAK_ISSUER, KC_HOSTNAME, redirectUris/webOrigins/post.logout.uri. Chay: bash deploy/local/check-oidc-alignment.sh va render-oidc-config.sh <https-origin>."
+}
