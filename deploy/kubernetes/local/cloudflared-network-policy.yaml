@@ -1,0 +1,60 @@
+# Egress tối thiểu cho cloudflared (Model B) - bật CÙNG lúc với cloudflared.yaml.
+# Mặc định KHÔNG cấp quyền tới postgres:5432, kafka:9094, keycloak:8180/actuator.
+# Lưu ý: NetworkPolicy không lọc theo URL path; chặn /admin, /realms/master phải
+# cấu hình trên Cloudflare dashboard (Public Hostnames / Access rules).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudflared-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cloudflared
+  policyTypes:
+    - Egress
+  egress:
+    # DNS nội bộ để phân giải ClusterIP của frontend
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # CHỈ 3 frontend ClusterIP; KHÔNG backend/DB/Kafka/actuator
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - internet-banking
+                  - admin-portal
+                  - teller-portal
+      ports:
+        - protocol: TCP
+          port: 3000
+        - protocol: TCP
+          port: 3001
+        - protocol: TCP
+          port: 3002
+    # Kết nối outbound-only tới Cloudflare edge (QUIC 7844/UDP, fallback 443/TCP)
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: UDP
+          port: 7844
+        - protocol: TCP
+          port: 7844
+        - protocol: TCP
+          port: 443

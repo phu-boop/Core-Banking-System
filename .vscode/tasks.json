@@ -4,14 +4,14 @@
 		{
 			"label": "Dev: Run All",
 			"dependsOn": [
-				"Dev: Identity Service",
-				"Dev: Account Service",
-				"Dev: Party Service",
-				"Dev: Branch Service",
-				"Dev: Identity Provisioner",
 				"Dev: Transfer Service",
 				"Dev: Ledger Service",
-				"Dev: Notification Service"
+				"Dev: Notification Service",
+				"Dev: Corporate Service",
+				"Dev: Payment Service",
+				"Dev: Audit Service",
+				"Dev: API Docs Service",
+				"Dev: Reporting Service"
 			],
 			"dependsOrder": "parallel",
 			"group": {
@@ -108,6 +108,61 @@
 			"isBackground": true,
 			"problemMatcher": [],
 			"detail": "Run Notification Service on port 8088"
+		},
+		{
+			"label": "Dev: Corporate Service",
+			"type": "shell",
+			"command": "set -a; source services/corporate-service/.env; set +a; exec ./mvnw -f services/corporate-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Corporate Service on Spring Boot"
+		},
+		{
+			"label": "Dev: Payment Service",
+			"type": "shell",
+			"command": "set -a; source services/payment-service/.env; set +a; exec ./mvnw -f services/payment-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Payment Service on Spring Boot"
+		},
+		{
+			"label": "Dev: Audit Service",
+			"type": "shell",
+			"command": "set -a; source services/audit-service/.env; set +a; exec ./mvnw -f services/audit-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Audit Service on Spring Boot"
+		},
+		{
+			"label": "Dev: API Docs Service",
+			"type": "shell",
+			"command": "set -a; source services/api-docs-service/.env; set +a; exec ./mvnw -f services/api-docs-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run API Docs Service on Spring Boot"
+		},
+		{
+			"label": "Dev: Reporting Service",
+			"type": "shell",
+			"command": "set -a; source services/reporting-service/.env; set +a; exec ./mvnw -f services/reporting-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Reporting Service on Spring Boot"
 		},
 		{
 			"label": "Dev: Banking Frontends",
