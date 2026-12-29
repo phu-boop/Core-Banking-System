@@ -7,7 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 final class ProvisioningRequestFile {
-    private static final long MAX_BYTES = 64 * 1024;
+    private static final long MAX_BYTES = 64L * 1024;
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private ProvisioningRequestFile() {}
