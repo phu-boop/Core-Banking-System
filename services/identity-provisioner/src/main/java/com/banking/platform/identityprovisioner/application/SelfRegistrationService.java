@@ -57,6 +57,10 @@ public class SelfRegistrationService {
     private final String defaultBranchId;
     private final String issuerUri;
 
+
+    private static final SecureRandom OTP_RANDOM = new SecureRandom();
+
+
     public SelfRegistrationService(
             UserProvisioningRepository repository,
             SelfRegistrationRepository selfRegRepository,
@@ -386,8 +390,7 @@ public class SelfRegistrationService {
     // ================================================================
 
     private static String generateOtp() {
-        SecureRandom random = new SecureRandom();
-        int code = 100000 + random.nextInt(900000);
+        int code = 100000 + OTP_RANDOM.nextInt(900000);
         return String.valueOf(code);
     }
 

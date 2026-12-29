@@ -67,7 +67,15 @@ After apply returns `COMPLETED`, run complete as an active operator:
 java -jar tools/identity-provisioner-cli/target/identity-provisioner-cli.jar \
   --issuer http://localhost:8180/realms/core-banking \
   retail-seed complete RUN_ID
-```
+```hen; first sign-in requires changing the temporary password. Do not start another seed run after completion.
+
+
+```cd /home/phudev/Developer/projects/Core-Banking-System
+
+set -a
+. ./deploy/local/.env.example
+set +a
+
 
 The seed is ready only when this command returns `COMPLETED`. The Keycloak user remains disabled until then; first sign-in requires changing the temporary password. Do not start another seed run after completion.
 
