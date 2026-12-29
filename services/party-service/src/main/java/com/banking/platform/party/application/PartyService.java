@@ -40,7 +40,7 @@ public class PartyService {
         String businessScope = "CUSTOMER";
         int reservationInserted = idempotencyStore.insertReservation(
                 actor, operation, businessScope, idempotencyKey, hash,
-                Instant.now().plusSeconds(24 * 60 * 60));
+                Instant.now().plusSeconds(24L * 60 * 60));
 
         var reservation = idempotencyStore.find(
                 actor, operation, businessScope, idempotencyKey);
@@ -58,7 +58,7 @@ public class PartyService {
             } else if (record.expiresAt().isBefore(Instant.now())) {
                 idempotencyStore.refreshExpired(
                         actor, operation, businessScope, idempotencyKey, hash,
-                        Instant.now().plusSeconds(24 * 60 * 60));
+                        Instant.now().plusSeconds(24L * 60 * 60));
             } else if (reservationInserted == 0) {
                 throw new IdempotencyInProgressException();
             }
