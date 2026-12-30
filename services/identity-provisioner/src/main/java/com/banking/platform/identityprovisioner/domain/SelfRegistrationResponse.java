@@ -7,6 +7,7 @@ public record SelfRegistrationResponse(
         UUID requestId,
         String status,
         String maskedEmail,
-        Instant otpExpiresAt
+        Instant otpExpiresAt,
+        Instant registrationExpiresAt
 ) {
 }

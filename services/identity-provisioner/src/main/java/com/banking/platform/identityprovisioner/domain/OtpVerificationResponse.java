@@ -6,6 +6,7 @@ public record OtpVerificationResponse(
         UUID requestId,
         String status,
         String username,
-        String maskedEmail
+        String maskedEmail,
+        boolean passwordSetupEmailSent
 ) {
 }

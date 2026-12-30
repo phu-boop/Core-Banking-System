@@ -32,7 +32,8 @@ import org.slf4j.LoggerFactory;
 @EnableConfigurationProperties({
     ProvisionerSecurityProperties.class,
     ProvisionerRetailSeedProperties.class,
-    UserProvisioningProperties.class
+    UserProvisioningProperties.class,
+    SelfRegistrationProperties.class
 })
 public class ProvisionerSecurityConfiguration {
     private static final OAuth2Error INVALID_TOKEN =
@@ -51,7 +52,9 @@ public class ProvisionerSecurityConfiguration {
                         .permitAll()
                         .requestMatchers(
                                 "/v1/user-provisioning/self-registration",
-                                "/v1/user-provisioning/self-registration/*/verify-otp")
+                                "/v1/user-provisioning/self-registration/*/verify-otp",
+                                "/v1/user-provisioning/self-registration/*/resend-otp",
+                                "/v1/user-provisioning/self-registration/*/status")
                         .permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(jwt ->

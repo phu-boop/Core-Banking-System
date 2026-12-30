@@ -70,6 +70,14 @@ export function toastForError(
     case "configuration-missing":
       toast.error(problem?.detail ?? "Dịch vụ tạm thời không khả dụng", { description });
       break;
+    case "KEYCLOAK_BAD_REQUEST":
+    case "KEYCLOAK_UNAUTHORIZED":
+    case "KEYCLOAK_USER_NOT_FOUND":
+      toast.warning("Không thể gửi email đặt mật khẩu. Vui lòng liên hệ ngân hàng.", { description });
+      break;
+    case "KEYCLOAK_UNAVAILABLE":
+      toast.error("Dịch vụ tạm thời không khả dụng. Vui lòng thử lại.", { description });
+      break;
     default:
       toast.error(problem?.detail ?? "Đã xảy ra lỗi, vui lòng thử lại", { description });
       break;

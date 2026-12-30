@@ -29,16 +29,29 @@ public class JdbcOtpTokenRepository implements OtpTokenRepository {
     }
 
     @Override
-    public void insertOtpToken(UUID tokenId, UUID requestId, String recipientEmail,
-                                String otpCodeHash, String salt, String plaintextOtpTemp,
+    public void upsertOtpToken(UUID tokenId, UUID requestId, String recipientEmail,
+                                String otpCodeHash, String salt, String otpCipherTemp,
                                 Instant expiresAt) {
+        // ON CONFLICT (request_id): supersede existing token (resend scenario)
+        // token_id is updated to the new value so findByNotificationId uses the latest
         jdbc.update("""
                 INSERT INTO notification_schema.otp_tokens
                     (token_id, request_id, recipient_email, otp_code_hash, salt,
-                     plaintext_otp_temp, expires_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                     otp_cipher_temp, expires_at, redeemed_at, notification_id, email_sent_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL)
+                ON CONFLICT (request_id) DO UPDATE
+                    SET token_id         = EXCLUDED.token_id,
+                        recipient_email  = EXCLUDED.recipient_email,
+                        otp_code_hash    = EXCLUDED.otp_code_hash,
+                        salt             = EXCLUDED.salt,
+                        otp_cipher_temp  = EXCLUDED.otp_cipher_temp,
+                        expires_at       = EXCLUDED.expires_at,
+                        redeemed_at      = NULL,
+                        notification_id  = NULL,
+                        email_sent_at    = NULL,
+                        created_at       = CURRENT_TIMESTAMP
                 """, tokenId, requestId, recipientEmail, otpCodeHash, salt,
-                plaintextOtpTemp, Timestamp.from(expiresAt));
+                otpCipherTemp, Timestamp.from(expiresAt));
     }
 
     @Override
@@ -75,7 +88,7 @@ public class JdbcOtpTokenRepository implements OtpTokenRepository {
     public Optional<OtpTokenRecord> findByNotificationId(UUID notificationId) {
         return jdbc.query("""
                 SELECT token_id, request_id, recipient_email, otp_code_hash, salt,
-                       plaintext_otp_temp, expires_at, redeemed_at, email_sent_at
+                       otp_cipher_temp, expires_at, redeemed_at, email_sent_at
                 FROM notification_schema.otp_tokens
                 WHERE notification_id = ?
                 """, (rs, row) -> new OtpTokenRecord(
@@ -84,21 +97,31 @@ public class JdbcOtpTokenRepository implements OtpTokenRepository {
                 rs.getString("recipient_email"),
                 rs.getString("otp_code_hash"),
                 rs.getString("salt"),
-                rs.getString("plaintext_otp_temp"),
+                rs.getString("otp_cipher_temp"),
                 rs.getTimestamp("expires_at").toInstant(),
-                rs.getTimestamp("redeemed_at") == null
-                        ? null : rs.getTimestamp("redeemed_at").toInstant(),
-                rs.getTimestamp("email_sent_at") == null
-                        ? null : rs.getTimestamp("email_sent_at").toInstant()),
+                rs.getTimestamp("redeemed_at") == null ? null
+                        : rs.getTimestamp("redeemed_at").toInstant(),
+                rs.getTimestamp("email_sent_at") == null ? null
+                        : rs.getTimestamp("email_sent_at").toInstant()),
                 notificationId).stream().findFirst();
     }
 
     @Override
-    public void clearPlaintextOtp(UUID tokenId) {
+    public void clearCipherTemp(UUID tokenId) {
         jdbc.update("""
                 UPDATE notification_schema.otp_tokens
-                SET plaintext_otp_temp = NULL, email_sent_at = CURRENT_TIMESTAMP
+                SET otp_cipher_temp = NULL, email_sent_at = CURRENT_TIMESTAMP
                 WHERE token_id = ?
                 """, tokenId);
+    }
+
+    @Override
+    public int clearExpiredCiphers() {
+        return jdbc.update("""
+                UPDATE notification_schema.otp_tokens
+                SET otp_cipher_temp = NULL
+                WHERE expires_at < CURRENT_TIMESTAMP - interval '1 hour'
+                  AND otp_cipher_temp IS NOT NULL
+                """);
     }
 }

@@ -1,5 +1,6 @@
 package com.banking.platform.notification.integration;
 
+import com.banking.platform.notification.application.OtpCipherHelper;
 import com.banking.platform.notification.application.port.out.NotificationDeliveryPort;
 import com.banking.platform.notification.application.port.out.OtpTokenRepository;
 import com.banking.platform.notification.application.port.out.OtpTokenRepository.OtpTokenRecord;
@@ -21,9 +22,9 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
 /**
- * SMTP email delivery adapter, active when {@code spring.mail.host} is configured.
- * Handles EMAIL/REGISTRATION_OTP notifications; delegates all other combinations
- * to the mock adapter.
+ * SMTP email delivery adapter for REGISTRATION_OTP notifications.
+ * Decrypts the AES-256-GCM cipher from the token row, renders the HTML email,
+ * and ALWAYS clears the cipher column on every terminal outcome (closed F-04).
  */
 @Component
 @Primary
@@ -37,6 +38,7 @@ public class SmtpEmailDeliveryAdapter implements NotificationDeliveryPort {
     private final JavaMailSender mailSender;
     private final OtpTokenRepository otpTokenRepository;
     private final NotificationDeliveryPort mockFallback;
+    private final OtpCipherHelper cipherHelper;
     private final String fromAddress;
     private final String otpSubject;
 
@@ -44,11 +46,13 @@ public class SmtpEmailDeliveryAdapter implements NotificationDeliveryPort {
             JavaMailSender mailSender,
             OtpTokenRepository otpTokenRepository,
             @Qualifier("mockNotificationDeliveryAdapter") NotificationDeliveryPort mockFallback,
+            OtpCipherHelper cipherHelper,
             @Value("${notification.mail.from:noreply@banking.local}") String fromAddress,
             @Value("${notification.mail.otp-subject:Mã xác nhận đăng ký}") String otpSubject) {
         this.mailSender = mailSender;
         this.otpTokenRepository = otpTokenRepository;
         this.mockFallback = mockFallback;
+        this.cipherHelper = cipherHelper;
         this.fromAddress = fromAddress;
         this.otpSubject = otpSubject;
     }
@@ -66,42 +70,60 @@ public class SmtpEmailDeliveryAdapter implements NotificationDeliveryPort {
         Optional<OtpTokenRecord> tokenOpt =
                 otpTokenRepository.findByNotificationId(notification.notificationId());
         if (tokenOpt.isEmpty()) {
-            log.warn("No OTP token found for notification {}", notification.notificationId());
+            log.warn("No OTP token found for notificationId={}", notification.notificationId());
             return new DeliveryResult(NotificationStatus.FAILED, null, "OTP_TOKEN_NOT_FOUND");
         }
         OtpTokenRecord token = tokenOpt.get();
 
-        if (token.expiresAt().isBefore(Instant.now())) {
-            log.warn("OTP token expired for notification {}", notification.notificationId());
-            return new DeliveryResult(NotificationStatus.FAILED, null, "OTP_TOKEN_EXPIRED");
-        }
-
-        if (token.plaintextOtpTemp() == null) {
-            log.warn("OTP plaintext already cleared for notification {} (already sent?)",
-                    notification.notificationId());
-            // Idempotent: if email was already sent successfully, treat as delivered
-            if (token.emailSentAt() != null) {
-                return new DeliveryResult(NotificationStatus.DELIVERED,
-                        "already-sent-" + token.tokenId(), null);
-            }
-            return new DeliveryResult(NotificationStatus.FAILED, null, "OTP_PLAINTEXT_CLEARED");
-        }
-
-        String htmlBody = buildOtpEmailHtml(token.plaintextOtpTemp(), token.expiresAt());
         try {
-            sendMimeMessage(token.recipientEmail(), otpSubject, htmlBody);
-        } catch (Exception e) {
-            log.error("Failed to send OTP email to {} for notification {}",
-                    token.recipientEmail(), notification.notificationId(), e);
-            return new DeliveryResult(NotificationStatus.FAILED, null, "SMTP_SEND_FAILED");
-        }
+            if (token.expiresAt().isBefore(Instant.now())) {
+                log.info("OTP token expired for notificationId={}", notification.notificationId());
+                return new DeliveryResult(NotificationStatus.FAILED, null, "OTP_TOKEN_EXPIRED");
+            }
 
-        // Clear plaintext after successful send
-        otpTokenRepository.clearPlaintextOtp(token.tokenId());
-        log.info("OTP email sent for notification {}, requestId {}",
-                notification.notificationId(), token.requestId());
-        return new DeliveryResult(NotificationStatus.DELIVERED,
-                "smtp-" + token.tokenId(), null);
+            if (token.otpCipherTemp() == null) {
+                // Idempotent: already sent and cleared, or never arrived
+                if (token.emailSentAt() != null) {
+                    return new DeliveryResult(NotificationStatus.DELIVERED,
+                            "already-sent-" + token.tokenId(), null);
+                }
+                log.warn("OTP cipher already cleared for notificationId={}", notification.notificationId());
+                return new DeliveryResult(NotificationStatus.FAILED, null, "OTP_CIPHER_CLEARED");
+            }
+
+            // Decrypt OTP — plaintext lives only in-memory from here
+            String otpCode;
+            try {
+                otpCode = cipherHelper.decrypt(token.otpCipherTemp());
+            } catch (Exception e) {
+                log.error("OTP decryption failed for notificationId={}", notification.notificationId());
+                return new DeliveryResult(NotificationStatus.FAILED, null, "OTP_DECRYPT_FAILED");
+            }
+
+            String htmlBody = buildOtpEmailHtml(otpCode, token.expiresAt(),
+                    token.requestId().toString().substring(0, 8));
+
+            try {
+                sendMimeMessage(token.recipientEmail(), otpSubject, htmlBody);
+            } catch (Exception e) {
+                // Recipient email is intentionally NOT logged (PII/F-19)
+                log.error("SMTP send failed for notificationId={}", notification.notificationId());
+                return new DeliveryResult(NotificationStatus.FAILED, null, "SMTP_SEND_FAILED");
+            }
+
+            log.info("OTP email sent for notificationId={} requestId={}",
+                    notification.notificationId(), token.requestId());
+            return new DeliveryResult(NotificationStatus.DELIVERED,
+                    "smtp-" + token.tokenId(), null);
+
+        } finally {
+            // ALWAYS clear cipher on exit — delivered OR any failure (closes F-04 storage)
+            try {
+                otpTokenRepository.clearCipherTemp(token.tokenId());
+            } catch (Exception e) {
+                log.error("Failed to clear cipher for tokenId={}", token.tokenId());
+            }
+        }
     }
 
     private void sendMimeMessage(String to, String subject, String htmlBody) throws Exception {
@@ -114,7 +136,7 @@ public class SmtpEmailDeliveryAdapter implements NotificationDeliveryPort {
         mailSender.send(message);
     }
 
-    static String buildOtpEmailHtml(String otpCode, Instant expiresAt) {
+    static String buildOtpEmailHtml(String otpCode, Instant expiresAt, String requestIdPrefix) {
         String expiry = VN_TIME.format(expiresAt);
         return """
                 <!DOCTYPE html>
@@ -128,14 +150,15 @@ public class SmtpEmailDeliveryAdapter implements NotificationDeliveryPort {
                               background:#f0f4f8;padding:16px 24px;border-radius:8px;
                               text-align:center;color:#1a3a5c">%s</div>
                   <p style="margin-top:16px">Mã có hiệu lực đến <strong>%s</strong> (giờ Việt Nam).</p>
+                  <p style="color:#888;font-size:12px">Mã yêu cầu: %s…</p>
                   <p style="color:#666;font-size:13px">
-                    Nếu bạn không yêu cầu đăng ký tài khoản, hãy bỏ qua email này.
+                    Nếu bạn không yêu cầu đăng ký, hãy bỏ qua email này.
                     Mã chỉ có hiệu lực một lần và sẽ hết hạn tự động.
                   </p>
                   <hr style="border:none;border-top:1px solid #eee;margin:24px 0">
                   <p style="color:#999;font-size:11px">Core Banking — Dịch vụ ngân hàng số</p>
                 </body>
                 </html>
-                """.formatted(otpCode, expiry);
+                """.formatted(otpCode, expiry, requestIdPrefix);
     }
 }

@@ -48,4 +48,12 @@ public class StubUserProvisioningKeycloakClient implements UserProvisioningKeycl
                 "KEYCLOAK_CLIENT_NOT_CONFIGURED", false,
                 "User provisioning Keycloak admin is not configured.");
     }
+
+    @Override
+    public void sendPasswordSetupEmail(UUID keycloakUserId, String clientId,
+            String redirectUri, int lifespanSeconds) {
+        // Fail-open: local dev without real Keycloak SMTP — log and do not throw
+        log.warn("[USER-PROVISIONING] StubUserProvisioningKeycloakClient — "
+                + "password setup email not sent (stub): keycloakUserId={}", keycloakUserId);
+    }
 }
