@@ -25,6 +25,21 @@ public interface UserProvisioningKeycloakClient {
      */
     void enableUser(UUID keycloakUserId);
 
+    /**
+     * Trigger a Keycloak execute-actions-email with {@code ["UPDATE_PASSWORD"]} for the
+     * given user. The user must already be enabled before calling this method.
+     *
+     * <p>Throws {@link ProvisioningKeycloakException} on failure:
+     * <ul>
+     *   <li>400 → code {@code KEYCLOAK_BAD_REQUEST}, retryable=false (config error)</li>
+     *   <li>401/403 → code {@code KEYCLOAK_UNAUTHORIZED}, retryable=false</li>
+     *   <li>404 → code {@code KEYCLOAK_USER_NOT_FOUND}, retryable=false</li>
+     *   <li>5xx/network → code {@code KEYCLOAK_UNAVAILABLE}, retryable=true</li>
+     * </ul>
+     */
+    void sendPasswordSetupEmail(UUID keycloakUserId, String clientId, String redirectUri,
+            int lifespanSeconds);
+
     record CreateKeycloakUserRequest(
             String username,
             String email,

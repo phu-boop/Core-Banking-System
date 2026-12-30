@@ -78,6 +78,8 @@ class SelfRegistrationEndpointIntegrationTests {
     @Autowired JdbcTemplate jdbcTemplate;
 
     @MockitoBean JwtDecoder jwtDecoder;
+    @SuppressWarnings("rawtypes")
+    @MockitoBean org.springframework.kafka.core.KafkaTemplate kafkaTemplate;
     @MockitoBean RegistrationOtpPublisher otpPublisher;
     @MockitoBean UserProvisioningKeycloakClient keycloakClient;
     @MockitoBean UserProvisioningPartyClient partyClient;
@@ -98,6 +100,12 @@ class SelfRegistrationEndpointIntegrationTests {
         registry.add("provisioner.retail-seed.enabled", () -> false);
         registry.add("provisioner.self-registration.default-branch-id",
                 () -> BRANCH_ID.toString());
+        // Disable Kafka outbox dispatcher in tests (no broker available)
+        registry.add("provisioner.registration-otp.kafka.enabled", () -> "false");
+        registry.add("provisioner.self-registration.reaper-enabled", () -> "false");
+        registry.add("spring.kafka.bootstrap-servers", () -> "localhost:9999");
+        // Disable Spring scheduling so the outbox/@Scheduled beans don't fire during tests
+        registry.add("spring.main.allow-bean-definition-overriding", () -> "true");
     }
 
     @BeforeAll
@@ -140,7 +148,9 @@ class SelfRegistrationEndpointIntegrationTests {
                         identity_schema.user_provisioning_step,
                         identity_schema.user_provisioning_audit,
                         identity_schema.user_provisioning_request,
-                        identity_schema.self_registration_rate_limit
+                        identity_schema.self_registration_rate_limit,
+                        identity_schema.self_registration_rate_limit_v2,
+                        identity_schema.registration_otp_outbox
                     CASCADE
                     """);
             stmt.execute("DELETE FROM identity_schema.user_identity");
@@ -160,8 +170,9 @@ class SelfRegistrationEndpointIntegrationTests {
         org.mockito.Mockito.doAnswer(inv -> {
             publishedOtp.set(inv.getArgument(2));
             return null;
-        }).when(otpPublisher).publishOtpEvent(
+        }).when(otpPublisher).enqueueOtpEvent(
                 any(UUID.class), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
                 any(java.time.Instant.class), org.mockito.ArgumentMatchers.anyString());
     }
@@ -193,8 +204,9 @@ class SelfRegistrationEndpointIntegrationTests {
                 FROM identity_schema.user_provisioning_request
                 WHERE request_id = ?::uuid
                 """, Boolean.class, requestId)).isTrue();
-        verify(otpPublisher, times(1)).publishOtpEvent(
+        verify(otpPublisher, times(1)).enqueueOtpEvent(
                 any(UUID.class), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
                 any(java.time.Instant.class), org.mockito.ArgumentMatchers.anyString());
 

@@ -6,6 +6,14 @@
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": false,
   "requiredCredentials": ["password"],
+  "smtpServer": {
+    "from": "noreply@core-banking.local",
+    "host": "localhost",
+    "port": "1025",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  },
   "clients": [
     {
       "clientId": "corporate-party-client",
@@ -62,7 +70,11 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
-      "redirectUris": ["http://localhost:3000/api/auth/callback/keycloak"],
+      "redirectUris": [
+        "http://localhost:3000/api/auth/callback/keycloak",
+        "http://localhost:3000/login",
+        "http://localhost:3000/*"
+      ],
       "webOrigins": ["http://localhost:3000"],
       "attributes": {
         "pkce.code.challenge.method": "S256",

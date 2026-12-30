@@ -1,9 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { parseProblem, toastForError } from "@/lib/api-error";
+import { toast } from "sonner";
+
+const RESEND_COOLDOWN_SECONDS = 60;
 
 export function OtpVerifyForm({
   requestId,
@@ -15,8 +18,38 @@ export function OtpVerifyForm({
   const router = useRouter();
   const [otpCode, setOtpCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [cooldownSec, setCooldownSec] = useState(0);
+  const [verifyKey] = useState(() => crypto.randomUUID());
+  const cooldownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Start countdown on mount so user must wait before first resend
+  useEffect(() => {
+    startCooldown();
+    return () => clearCooldown();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function startCooldown() {
+    clearCooldown();
+    setCooldownSec(RESEND_COOLDOWN_SECONDS);
+    cooldownTimer.current = setInterval(() => {
+      setCooldownSec((prev) => {
+        if (prev <= 1) {
+          clearCooldown();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  }
+
+  function clearCooldown() {
+    if (cooldownTimer.current !== null) {
+      clearInterval(cooldownTimer.current);
+      cooldownTimer.current = null;
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,7 +71,7 @@ export function OtpVerifyForm({
           headers: {
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "Idempotency-Key": idempotencyKey,
+            "Idempotency-Key": verifyKey,
           },
           body: JSON.stringify({ otpCode: trimmed }),
           credentials: "same-origin",
@@ -53,24 +86,64 @@ export function OtpVerifyForm({
         const errorToken = problem?.code ?? legacyError ?? "unavailable";
         toastForError(errorToken, problem, {
           "REGISTRATION.OTP_INVALID": "Mã OTP không đúng. Vui lòng kiểm tra lại.",
-          "REGISTRATION.OTP_EXPIRED": "Mã OTP đã hết hạn. Vui lòng đăng ký lại.",
+          "REGISTRATION.OTP_EXPIRED": "Mã OTP đã hết hạn. Hãy gửi lại mã mới.",
           "REGISTRATION.OTP_MAX_ATTEMPTS": "Đã nhập sai quá nhiều lần. Yêu cầu bị từ chối.",
-          "REGISTRATION.DUPLICATE": "Username hoặc email đã được đăng ký",
-          "CONFIGURATION_MISSING": "Đăng ký trực tuyến chưa được bật ở môi trường này.",
+          "REGISTRATION.STATUS_INVALID": "Yêu cầu đăng ký không còn hợp lệ.",
+          "REGISTRATION.MAPPING_CONFLICT": "Tài khoản bị xung đột. Vui lòng liên hệ ngân hàng.",
           "INTERNAL.DEPENDENCY_UNAVAILABLE": "Dịch vụ tạm thời không khả dụng, vui lòng thử lại.",
-          "OTP_INVALID": "Mã OTP không đúng. Vui lòng kiểm tra lại.",
-          "OTP_EXPIRED": "Mã OTP đã hết hạn. Vui lòng đăng ký lại.",
-          "OTP_MAX_ATTEMPTS": "Đã nhập sai quá nhiều lần. Yêu cầu bị từ chối.",
           "unavailable": "Dịch vụ tạm thời không khả dụng, vui lòng thử lại.",
         });
         return;
       }
 
-      router.push("/register/complete");
+      const data = payload as { passwordSetupEmailSent?: boolean } | null;
+      const emailSent = data?.passwordSetupEmailSent === true;
+      router.push(`/register/complete?passwordEmail=${emailSent ? "sent" : "pending"}`);
     } finally {
       setBusy(false);
     }
   }
+
+  async function handleResend() {
+    if (resending || cooldownSec > 0) return;
+    setResending(true);
+
+    try {
+      const response = await fetch(
+        `/api/register/${encodeURIComponent(requestId)}/resend`,
+        {
+          method: "POST",
+          headers: { "Accept": "application/json" },
+          credentials: "same-origin",
+        },
+      );
+
+      const payload: unknown = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        const problem = parseProblem(payload);
+        const legacyError = (payload as { error?: string } | null)?.error;
+        const errorToken = problem?.code ?? legacyError ?? "unavailable";
+        toastForError(errorToken, problem, {
+          "REGISTRATION.RESEND_COOLDOWN": "Vui lòng chờ trước khi gửi lại mã.",
+          "REGISTRATION.RESEND_LIMIT_EXCEEDED": "Đã đạt giới hạn gửi lại mã.",
+          "REGISTRATION.EXPIRED": "Yêu cầu đăng ký đã hết hạn. Vui lòng đăng ký lại.",
+          "REGISTRATION.STATUS_INVALID": "Không thể gửi lại mã ở trạng thái này.",
+          "unavailable": "Dịch vụ tạm thời không khả dụng, vui lòng thử lại.",
+        });
+        return;
+      }
+
+      toast.success("Đã gửi lại mã OTP mới. Vui lòng kiểm tra hộp thư email.");
+      setOtpCode("");
+      setFieldError(null);
+      startCooldown();
+    } finally {
+      setResending(false);
+    }
+  }
+
+  const resendDisabled = resending || cooldownSec > 0;
 
   return (
     <form className="bank-form" onSubmit={(e) => void submit(e)} noValidate>
@@ -104,11 +177,24 @@ export function OtpVerifyForm({
         <button className="bank-button" disabled={busy} type="submit">
           {busy ? "Đang xác nhận…" : "Xác nhận mã OTP — Hoàn tất đăng ký"}
         </button>
+
+        <button
+          className="bank-button secondary"
+          disabled={resendDisabled}
+          onClick={() => void handleResend()}
+          type="button"
+        >
+          {resending
+            ? "Đang gửi…"
+            : cooldownSec > 0
+              ? `Gửi lại mã (${cooldownSec}s)`
+              : "Gửi lại mã"}
+        </button>
       </div>
 
       <p className="muted-note">
-        Chưa nhận được email? Mã OTP sẽ hết hạn sau 15 phút.
-        Nếu không nhận được, vui lòng liên hệ ngân hàng để được hỗ trợ.
+        Chưa nhận được email? Nhấn "Gửi lại mã" sau khi hết thời gian chờ.
+        Nếu vẫn không nhận được, vui lòng liên hệ ngân hàng để được hỗ trợ.
       </p>
     </form>
   );

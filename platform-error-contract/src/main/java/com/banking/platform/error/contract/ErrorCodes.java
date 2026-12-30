@@ -23,6 +23,15 @@ public final class ErrorCodes {
     public static final String OTP_EXPIRED = "REGISTRATION.OTP_EXPIRED";
     public static final String OTP_MAX_ATTEMPTS = "REGISTRATION.OTP_MAX_ATTEMPTS";
     public static final String REGISTRATION_DUPLICATE = "REGISTRATION.DUPLICATE";
+    public static final String RESEND_COOLDOWN = "REGISTRATION.RESEND_COOLDOWN";
+    public static final String RESEND_LIMIT_EXCEEDED = "REGISTRATION.RESEND_LIMIT_EXCEEDED";
+    public static final String REGISTRATION_STATUS_INVALID = "REGISTRATION.STATUS_INVALID";
+    public static final String MAPPING_CONFLICT = "REGISTRATION.MAPPING_CONFLICT";
+    public static final String KEYCLOAK_STATE_INVALID = "REGISTRATION.KEYCLOAK_STATE_INVALID";
+    public static final String REGISTRATION_EXPIRED = "REGISTRATION.EXPIRED";
+    public static final String REGISTRATION_MAPPING_CONFLICT = "REGISTRATION.MAPPING_CONFLICT";
+    public static final String REGISTRATION_KEYCLOAK_STATE_INVALID =
+            "REGISTRATION.KEYCLOAK_STATE_INVALID";
 
     private ErrorCodes() {}
 }

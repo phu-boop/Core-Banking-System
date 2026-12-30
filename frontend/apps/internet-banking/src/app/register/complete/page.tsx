@@ -5,7 +5,14 @@ export const metadata: Metadata = {
   title: "Đăng ký thành công — Internet Banking",
 };
 
-export default function RegisterCompletePage() {
+export default async function RegisterCompletePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ passwordEmail?: string }>;
+}) {
+  const { passwordEmail } = await searchParams;
+  const emailSent = passwordEmail === "sent";
+
   return (
     <div className="public-screen">
       <div className="public-shell">
@@ -25,10 +32,18 @@ export default function RegisterCompletePage() {
           <div>
             <p className="eyebrow">ĐĂNG KÝ THÀNH CÔNG</p>
             <h1>Tài khoản đã được tạo</h1>
-            <p>
-              Tài khoản của bạn đã được kích hoạt và sẵn sàng sử dụng. Lần đầu tiên
-              đăng nhập, hệ thống sẽ yêu cầu bạn đổi mật khẩu trước khi truy cập dịch vụ.
-            </p>
+            {emailSent ? (
+              <p>
+                Chúng tôi đã gửi email hướng dẫn đặt mật khẩu đến địa chỉ email của bạn.
+                Vui lòng kiểm tra hộp thư (bao gồm thư mục spam) và làm theo hướng dẫn để
+                đặt mật khẩu. Sau khi đặt mật khẩu, bạn có thể đăng nhập.
+              </p>
+            ) : (
+              <p>
+                Tài khoản của bạn đã được tạo. Chúng tôi chưa gửi được email đặt mật
+                khẩu — vui lòng liên hệ ngân hàng để được hỗ trợ.
+              </p>
+            )}
           </div>
         </header>
 
@@ -37,11 +52,23 @@ export default function RegisterCompletePage() {
             <h2 id="complete-title">Bước tiếp theo</h2>
           </div>
           <div className="state-box" role="status">
-            <strong>Tài khoản đã kích hoạt</strong>
-            <p>
-              Nhấn "Đăng nhập ngay" để bắt đầu. Nếu gặp khó khăn khi đăng nhập, hãy liên
-              hệ chi nhánh hoặc hotline của ngân hàng để được hỗ trợ.
-            </p>
+            {emailSent ? (
+              <>
+                <strong>Email đặt mật khẩu đã được gửi</strong>
+                <p>
+                  Kiểm tra hộp thư của bạn và làm theo hướng dẫn để đặt mật khẩu. Sau khi
+                  hoàn tất, nhấn &quot;Đăng nhập ngay&quot; để truy cập dịch vụ.
+                </p>
+              </>
+            ) : (
+              <>
+                <strong>Chưa gửi được email đặt mật khẩu</strong>
+                <p>
+                  Vui lòng liên hệ chi nhánh hoặc hotline của ngân hàng để được hỗ trợ
+                  đặt mật khẩu và truy cập tài khoản.
+                </p>
+              </>
+            )}
           </div>
           <div className="public-footer-actions">
             <Link className="bank-button" href="/login">Đăng nhập ngay</Link>

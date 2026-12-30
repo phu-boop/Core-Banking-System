@@ -68,6 +68,11 @@ notification:
     from: ${NOTIFICATION_MAIL_FROM:noreply@banking.local}
     otp-subject: ${NOTIFICATION_MAIL_OTP_SUBJECT:Mã xác nhận đăng ký tài khoản}
     enabled: ${NOTIFICATION_MAIL_ENABLED:${SMTP_ENABLED:false}}
+  otp:
+    # Must match REGISTRATION_OTP_ENCRYPTION_KEY in identity-provisioner
+    # PRODUCTION: set a real 32-byte AES-256 key; never commit a real key
+    encryption-key: ${REGISTRATION_OTP_ENCRYPTION_KEY:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+    cipher-cleanup-delay-ms: ${NOTIFICATION_OTP_CIPHER_CLEANUP_DELAY_MS:300000}
   outbox:
     enabled: ${NOTIFICATION_OUTBOX_ENABLED:true}
     poll-delay-ms: ${NOTIFICATION_OUTBOX_POLL_DELAY_MS:1000}
