@@ -25,7 +25,7 @@ spec:
                 name: core-banking-runtime
           env:
             - name: SERVER_PORT
-              value: "8086"
+              value: "8092"
             - name: PAYMENT_DATASOURCE_URL
               value: jdbc:postgresql://postgres:5432/core_banking
             - name: PAYMENT_DATASOURCE_USERNAME
@@ -42,7 +42,7 @@ spec:
               value: payment-service
           ports:
             - name: http
-              containerPort: 8086
+              containerPort: 8092
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -83,5 +83,5 @@ spec:
     app.kubernetes.io/name: payment-service
   ports:
     - name: http
-      port: 8086
+      port: 8092
       targetPort: http

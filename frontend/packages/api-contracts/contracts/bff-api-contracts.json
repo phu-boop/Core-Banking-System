@@ -1,0 +1,110 @@
+{
+  "$comment": "File-based cross-language contract between backend OpenAPI/Jackson schemas, Java records and the three frontend BFF parsers. Verified by test/backend-schema.test.mjs and OpenApiContractVerifier (platform-error-contract + 3 service integration tests); no broker required.",
+  "version": 1,
+  "frontends": ["internet-banking", "admin-portal", "teller-portal"],
+  "contracts": [
+    {
+      "name": "accounts",
+      "backend": "services/account-service/src/main/java/com/banking/platform/account/domain/AccountSummaryResponse.java",
+      "record": "AccountSummaryResponse",
+      "parser": "parseAccounts",
+      "envelope": "accounts[]",
+      "fields": ["accountId", "maskedAccountNumber", "accountType", "currency", "status"],
+      "openapi": {
+        "service": "account-service",
+        "path": "/v1/accounts",
+        "method": "get",
+        "status": "200",
+        "response": {
+          "schema": "AccountSummaryResponse",
+          "fieldsPath": "accounts/items",
+          "requiredFields": ["accountId", "maskedAccountNumber", "accountType", "currency", "status"]
+        }
+      }
+    },
+    {
+      "name": "balance",
+      "backend": "services/account-service/src/main/java/com/banking/platform/account/domain/AccountBalanceResponse.java",
+      "record": "AccountBalanceResponse",
+      "parser": "parsePostedBalance",
+      "envelope": "root",
+      "fields": ["accountId", "currency", "postedBalance", "asOf"],
+      "openapi": {
+        "service": "account-service",
+        "path": "/v1/accounts/{accountId}/balance",
+        "method": "get",
+        "status": "200",
+        "response": {
+          "schema": "AccountBalanceResponse",
+          "requiredFields": ["accountId", "currency", "postedBalance", "asOf"]
+        }
+      }
+    },
+    {
+      "name": "retail-transfer",
+      "backend": "services/transfer-service/src/main/java/com/banking/platform/transfer/domain/RetailTransferRecord.java",
+      "record": "RetailTransferRecord",
+      "parser": "parseRetailTransfer",
+      "envelope": "transfer | root",
+      "fields": [
+        "transferId", "transactionId", "operationType", "sourceAccountId",
+        "destinationAccountId", "processingBranchId", "amount", "currency",
+        "status", "ledgerJournalId", "correlationId", "createdAt", "updatedAt",
+        "failureCode"
+      ],
+      "notRequiredByFrontend": ["createdAt", "updatedAt", "failureCode"],
+      "openapi": {
+        "service": "transfer-service",
+        "path": "/v1/transfers/internal",
+        "method": "post",
+        "status": "200",
+        "response": {
+          "schema": "RetailTransferRecord",
+          "requiredFields": [
+            "transferId", "transactionId", "operationType", "sourceAccountId",
+            "destinationAccountId", "processingBranchId", "amount", "currency",
+            "status", "ledgerJournalId", "correlationId"
+          ]
+        },
+        "request": {
+          "schema": "RetailTransferRequest",
+          "fields": [
+            "operationType", "sourceAccountId", "destinationAccountId",
+            "processingBranchId", "amount", "currency"
+          ],
+          "requiredFields": [
+            "operationType", "sourceAccountId", "destinationAccountId",
+            "processingBranchId", "amount", "currency"
+          ],
+          "requiredHeaders": ["Idempotency-Key"]
+        }
+      }
+    },
+    {
+      "name": "notifications",
+      "backend": "services/notification-service/src/main/java/com/banking/platform/notification/domain/NotificationInboxItem.java",
+      "record": "NotificationInboxItem",
+      "parser": "parseNotification",
+      "envelope": "root",
+      "fields": [
+        "notificationId", "templateCode", "resourceType", "resourceId",
+        "failureCode", "correlationId", "createdAt", "readAt"
+      ],
+      "notRequiredByFrontend": ["correlationId"],
+      "openapi": {
+        "service": "notification-service",
+        "path": "/v1/notifications",
+        "method": "get",
+        "status": "200",
+        "response": {
+          "schema": "NotificationInboxItem",
+          "fieldsPath": "items",
+          "requiredFields": [
+            "notificationId", "templateCode", "resourceType", "resourceId",
+            "failureCode", "createdAt", "readAt"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package com.banking.platform.identityprovisioner.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -120,6 +121,72 @@ class OidcKeycloakAdminClientTests {
 
         client.enableUser(KEYCLOAK_USER_ID);
 
+        server.verify();
+    }
+
+    @Test
+    void unauthorizedAdminLookupIsReportedAsUnavailable() {
+        server.expect(requestTo("http://localhost:8180/admin/realms/core-banking/users?username=demo-customer-01&exact=true"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+        SeedIntegrationException error = assertThrows(SeedIntegrationException.class,
+                () -> client.ensureDisabledUser(PARTY_ID));
+
+        assertThat(error.code()).isEqualTo("KEYCLOAK_ADMIN_UNAVAILABLE");
+        assertThat(error.conflict()).isFalse();
+        server.verify();
+    }
+
+    @Test
+    void createConflictIsToleratedWhenConcurrentSeedBecomesVisible() {
+        server.expect(requestTo("http://localhost:8180/admin/realms/core-banking/users?username=demo-customer-01&exact=true"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON).body("[]"));
+        server.expect(requestTo("http://localhost:8180/admin/realms/core-banking/users"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.CONFLICT));
+        server.expect(requestTo("http://localhost:8180/admin/realms/core-banking/users?username=demo-customer-01&exact=true"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON).body("[" + USER_JSON + "]"));
+
+        KeycloakSeedUser result = client.ensureDisabledUser(PARTY_ID);
+
+        assertThat(result.keycloakUserId()).isEqualTo(KEYCLOAK_USER_ID);
+        server.verify();
+    }
+
+    @Test
+    void missingUserOnEnableIsReportedAsConflict() {
+        server.expect(requestTo("http://localhost:8180/admin/realms/core-banking/users/" + KEYCLOAK_USER_ID))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        SeedIntegrationException error = assertThrows(SeedIntegrationException.class,
+                () -> client.enableUser(KEYCLOAK_USER_ID));
+
+        assertThat(error.code()).isEqualTo("KEYCLOAK_USER_NOT_FOUND");
+        assertThat(error.conflict()).isTrue();
+        server.verify();
+    }
+
+    @Test
+    void serverFailureOnEnableIsReportedAsUnavailable() {
+        server.expect(requestTo("http://localhost:8180/admin/realms/core-banking/users/" + KEYCLOAK_USER_ID))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON).body(USER_JSON));
+        server.expect(requestTo("http://localhost:8180/admin/realms/core-banking/users/" + KEYCLOAK_USER_ID))
+                .andExpect(method(HttpMethod.PUT))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+
+        SeedIntegrationException error = assertThrows(SeedIntegrationException.class,
+                () -> client.enableUser(KEYCLOAK_USER_ID));
+
+        assertThat(error.code()).isEqualTo("KEYCLOAK_USER_ENABLE_FAILED");
+        assertThat(error.conflict()).isFalse();
         server.verify();
     }
 

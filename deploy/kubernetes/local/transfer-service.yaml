@@ -25,7 +25,7 @@ spec:
                 name: core-banking-runtime
           env:
             - name: SERVER_PORT
-              value: "8085"
+              value: "8091"
             - name: TRANSFER_DATASOURCE_URL
               value: jdbc:postgresql://postgres:5432/core_banking
             - name: TRANSFER_DATASOURCE_USERNAME
@@ -62,7 +62,7 @@ spec:
                   key: client-secret
           ports:
             - name: http
-              containerPort: 8085
+              containerPort: 8091
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -103,5 +103,5 @@ spec:
     app.kubernetes.io/name: transfer-service
   ports:
     - name: http
-      port: 8085
+      port: 8091
       targetPort: http

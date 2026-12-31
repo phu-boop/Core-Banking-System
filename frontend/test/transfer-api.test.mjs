@@ -101,7 +101,7 @@ test("posts decimal-string amount and the same idempotency key without caching",
     processingBranchId,
   );
   const result = await requestTransferApi(
-    "http://localhost:8087/v1/transfers/internal",
+    "http://localhost:8091/v1/transfers/internal",
     "server-token",
     { method: "POST", body: command, idempotencyKey: "idem-1" },
     async (url, options) => {
@@ -112,7 +112,7 @@ test("posts decimal-string amount and the same idempotency key without caching",
   );
 
   assert.equal(result.status, "ok");
-  assert.equal(receivedUrl, "http://localhost:8087/v1/transfers/internal");
+  assert.equal(receivedUrl, "http://localhost:8091/v1/transfers/internal");
   assert.equal(receivedOptions.headers.Authorization, "Bearer server-token");
   assert.equal(receivedOptions.headers["Idempotency-Key"], "idem-1");
   assert.equal(receivedOptions.cache, "no-store");

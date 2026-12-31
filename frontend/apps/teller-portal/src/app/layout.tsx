@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="vi"><body>{children}<ToasterProvider /></body></html>;
+  return <html lang="vi" suppressHydrationWarning><body>{children}<ToasterProvider /></body></html>;
 }

@@ -1,6 +1,9 @@
 package com.banking.platform.account.web;
 
+import com.banking.platform.account.application.AccountOpeningAuthorizationService;
+import com.banking.platform.account.application.AccountOpeningService;
 import com.banking.platform.account.application.AccountService;
+import com.banking.platform.account.integration.BranchReferenceClient;
 import com.banking.platform.account.integration.IdentityServiceUnavailableException;
 import com.banking.platform.account.integration.LedgerBalanceClient;
 import com.banking.platform.account.integration.PartyReferenceClient;
@@ -113,5 +116,62 @@ public class AccountExceptionHandler {
                 request.getAttribute(com.banking.platform.error.contract.CorrelationContext.REQUEST_ATTRIBUTE));
         return BankingProblems.response(HttpStatus.SERVICE_UNAVAILABLE, "LEDGER.SERVICE_UNAVAILABLE",
                 "Service Unavailable", "Ledger Service is unavailable.", request, true);
+    }
+
+    @ExceptionHandler(BranchReferenceClient.BranchServiceUnavailableException.class)
+    public ResponseEntity<ProblemDetail> branchUnavailable(
+            BranchReferenceClient.BranchServiceUnavailableException exception,
+            HttpServletRequest request) {
+        Throwable cause = exception.getCause();
+        log.error("Branch reference validation unavailable; returning HTTP 503: causeType={}, correlationId={}",
+                cause == null ? "none" : cause.getClass().getSimpleName(),
+                request.getAttribute(com.banking.platform.error.contract.CorrelationContext.REQUEST_ATTRIBUTE));
+        return BankingProblems.response(HttpStatus.SERVICE_UNAVAILABLE, "BRANCH.SERVICE_UNAVAILABLE",
+                "Service Unavailable", "Branch Service is unavailable.", request, true);
+    }
+
+    @ExceptionHandler(AccountOpeningService.AccountOpeningRequestNotFoundException.class)
+    public ResponseEntity<ProblemDetail> openingRequestNotFound(
+            AccountOpeningService.AccountOpeningRequestNotFoundException exception,
+            HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.NOT_FOUND, "ACCOUNT_OPENING.REQUEST_NOT_FOUND",
+                "Account opening request not found",
+                "The requested account opening request does not exist.", request);
+    }
+
+    @ExceptionHandler(AccountOpeningService.InvalidAccountOpeningStateException.class)
+    public ResponseEntity<ProblemDetail> invalidOpeningState(
+            AccountOpeningService.InvalidAccountOpeningStateException exception,
+            HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.CONFLICT, "ACCOUNT_OPENING.INVALID_STATE",
+                "Invalid account opening state",
+                "Account opening request is not pending approval.", request);
+    }
+
+    @ExceptionHandler(AccountOpeningService.PendingAccountNumberExistsException.class)
+    public ResponseEntity<ProblemDetail> pendingNumberExists(
+            AccountOpeningService.PendingAccountNumberExistsException exception,
+            HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.CONFLICT, "ACCOUNT_OPENING.PENDING_NUMBER_EXISTS",
+                "Pending request exists",
+                "A pending account opening request already exists for this account number.", request);
+    }
+
+    @ExceptionHandler(AccountOpeningService.BranchNotEligibleException.class)
+    public ResponseEntity<ProblemDetail> branchNotEligible(
+            AccountOpeningService.BranchNotEligibleException exception,
+            HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_OPENING.BRANCH_NOT_ELIGIBLE",
+                "Branch not eligible",
+                "The referenced branch must exist and be ACTIVE.", request);
+    }
+
+    @ExceptionHandler(AccountOpeningAuthorizationService.MakerCheckerViolationException.class)
+    public ResponseEntity<ProblemDetail> makerCheckerViolation(
+            AccountOpeningAuthorizationService.MakerCheckerViolationException exception,
+            HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.FORBIDDEN, "ACCOUNT_OPENING.MAKER_CHECKER_VIOLATION",
+                "Maker-checker violation",
+                "Approver must be different from the request initiator.", request);
     }
 }

@@ -10,16 +10,20 @@ This directory is the provider-neutral deployment catalog for Phase 8. The local
 | party-service | 8081 | Available | `local/party-service.yaml` |
 | branch-service | 8082 | Available | `local/branch-service.yaml` |
 | corporate-service | 8083 | Available | `local/corporate-service.yaml` |
+| identity-provisioner | 8084 | Available | `local/identity-provisioner.yaml` |
 | account-service | 8085 | Available | `local/account-service.yaml` |
-| transfer-service | 8085 | Available | `local/transfer-service.yaml` |
 | ledger-service | 8086 | Available | `local/ledger-service.yaml` |
-| payment-service | 8086 | Available | `local/payment-service.yaml` |
 | audit-service | 8087 | Available | `local/audit-service.yaml` |
 | notification-service | 8088 | Available | `local/notification-service.yaml` |
-| reporting-service | 8088 | Available | `local/reporting-service.yaml` |
 | api-docs-service | 8090 | Available | `local/api-docs-service.yaml` |
+| transfer-service | 8091 | Available | `local/transfer-service.yaml` |
+| payment-service | 8092 | Available | `local/payment-service.yaml` |
+| reporting-service | 8093 | Available | `local/reporting-service.yaml` |
+| internet-banking | 3000 | Available | `local/internet-banking.yaml` |
+| admin-portal | 3001 | Available | `local/admin-portal.yaml` |
+| teller-portal | 3002 | Available | `local/teller-portal.yaml` |
 
-`service-template` is a template and is not a production workload. The duplicate default ports are safe for separate Kubernetes pods, but host-process development needs distinct port overrides and matching downstream URLs.
+`service-template` is a template (`8080` default) and is not a production workload. All runtime services use unique ports across Local Development, Docker, and Kubernetes; see [PORT-REGISTRY.md](../../docs/architecture/PORT-REGISTRY.md).
 
 ## Runtime prerequisites
 

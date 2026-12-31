@@ -10,6 +10,10 @@
     "./keycloak-logout": {
       "types": "./src/keycloak-logout.d.mts",
       "import": "./src/keycloak-logout.mjs"
+    },
+    "./jwt-diagnostics": {
+      "types": "./src/jwt-diagnostics.d.mts",
+      "import": "./src/jwt-diagnostics.mjs"
     }
   },
   "scripts": {

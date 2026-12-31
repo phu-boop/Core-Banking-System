@@ -2,7 +2,13 @@ package com.banking.platform.transfer.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.banking.platform.transfer.application.port.out.RetailTransferRepository;
 import com.banking.platform.transfer.application.port.out.TransferRepository;
@@ -11,8 +17,16 @@ import com.banking.platform.transfer.domain.RetailTransferRecord;
 import com.banking.platform.transfer.domain.RetailTransferType;
 import com.banking.platform.transfer.domain.TransferRecord;
 import com.banking.platform.transfer.domain.TransferStatus;
+import com.banking.platform.transfer.integration.AccountEligibilityClient;
 import com.banking.platform.transfer.integration.IdentityPrincipalClient;
+import com.banking.platform.transfer.integration.IdentityServiceUnavailableException;
+import com.banking.platform.transfer.integration.LedgerExecutionClient;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -25,9 +39,10 @@ import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -35,6 +50,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.ActiveProfiles;
@@ -44,6 +61,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
 @ActiveProfiles("local")
 class TransferRepositoryIntegrationTests {
     @Container
@@ -53,10 +71,17 @@ class TransferRepositoryIntegrationTests {
             .withPassword("transfer")
             .withInitScript("db/transfer-roles.sql");
 
-    @MockBean
+    @MockitoBean
     JwtDecoder jwtDecoder;
-    @MockBean
+    @MockitoBean
     IdentityPrincipalClient identityPrincipalClient;
+    @MockitoBean
+    AccountEligibilityClient accountEligibilityClient;
+    @MockitoBean
+    LedgerExecutionClient ledgerExecutionClient;
+
+    @Autowired
+    MockMvc mockMvc;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -306,6 +331,175 @@ class TransferRepositoryIntegrationTests {
         assertThat(retailRepository.isSubmittedBy(retailTransferId, "maker")).isTrue();
         assertThat(retailRepository.isSubmittedBy(retailTransferId, "another-user")).isFalse();
         assertThat(retailRepository.isSubmittedBy(UUID.randomUUID(), "maker")).isFalse();
+    }
+
+    @Test
+    void replaysSharedP0RetailInternalInteractionFixtures() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode happy = interactionFixture("p0-internal-transfer-happy.json");
+        JsonNode problems = interactionFixture("p0-internal-transfer-problems.json");
+        String token = "server-access-token";
+        UUID partyId = UUID.fromString("3f4e5d6c-7a8b-4c9d-8e0f-1a2b3c4d5e6f");
+        UUID userId = UUID.fromString("4f5e6d7c-8a9b-4d0e-9f1a-2b3c4d5e6f70");
+
+        for (JsonNode entry : happy.path("cases")) {
+            JsonNode provider = entry.path("provider");
+            if (!provider.isObject()) continue;
+            JsonNode bff = entry.path("bff");
+            JsonNode body = bff.path("backendRequest").path("body");
+            UUID source = UUID.fromString(body.path("sourceAccountId").asText());
+            UUID destination = UUID.fromString(body.path("destinationAccountId").asText());
+            UUID branch = UUID.fromString(body.path("processingBranchId").asText());
+            String key = bff.path("input").path("idempotencyKey").asText();
+            JsonNode req = provider.path("mockMvc");
+            JsonNode expect = provider.path("expect");
+
+            reset(jwtDecoder, identityPrincipalClient, accountEligibilityClient, ledgerExecutionClient);
+            stubAuthorizedRetailPrincipal(token, partyId, userId, source, destination, branch);
+            when(accountEligibilityClient.get(any(UUID.class), anyString())).thenAnswer(invocation ->
+                    eligible(UUID.fromString(invocation.getArgument(0).toString()), partyId, "ACTIVE"));
+            when(ledgerExecutionClient.postInternalJournal(any(), any(), any(), any(), anyString(), anyString()))
+                    .thenReturn(UUID.fromString("d3333333-3333-4333-8333-333333333333"));
+
+            String firstTransferId = null;
+            for (int attempt = 0; attempt < expect.path("repeat").asInt(1); attempt++) {
+                MvcResult result = mockMvc.perform(post(req.path("path").asText())
+                                .header("Authorization", "Bearer " + token)
+                                .header("Content-Type", "application/json")
+                                .header("Idempotency-Key", key)
+                                .content(mapper.writeValueAsString(body)))
+                        .andExpect(status().is(expect.path("status").asInt()))
+                        .andExpect(content().contentTypeCompatibleWith(
+                                expect.path("contentType").asText()))
+                        .andReturn();
+                JsonNode payload = mapper.readTree(result.getResponse().getContentAsString());
+                for (JsonNode field : expect.path("requiredFields")) {
+                    assertThat(payload.has(field.asText()))
+                            .as("required RetailTransferRecord field %s", field.asText()).isTrue();
+                }
+                String transferId = payload.path("transferId").asText();
+                assertThat(transferId).isNotBlank();
+                if (firstTransferId == null) {
+                    firstTransferId = transferId;
+                } else {
+                    assertThat(transferId).as("idempotent replay transferId").isEqualTo(firstTransferId);
+                }
+            }
+        }
+
+        for (JsonNode entry : problems.path("cases")) {
+            JsonNode provider = entry.path("provider");
+            if (!provider.isObject()) continue;
+            JsonNode req = provider.path("mockMvc");
+            JsonNode expect = provider.path("expect");
+            JsonNode input = entry.path("bff").path("input");
+            UUID source = UUID.fromString(input.path("body").path("sourceAccountId").asText());
+            UUID destination = UUID.fromString(input.path("body").path("destinationAccountId").asText());
+            UUID branch = UUID.fromString(input.path("branchId").asText());
+            String key = input.path("idempotencyKey").asText();
+            ObjectNode body = mapper.createObjectNode();
+            body.put("operationType", "INTERNAL");
+            body.set("sourceAccountId", input.path("body").path("sourceAccountId"));
+            body.set("destinationAccountId", input.path("body").path("destinationAccountId"));
+            body.put("processingBranchId", branch.toString());
+            body.put("amount", input.path("body").path("amount").asText());
+            body.put("currency", "VND");
+
+            reset(jwtDecoder, identityPrincipalClient, accountEligibilityClient, ledgerExecutionClient);
+            when(jwtDecoder.decode(token)).thenReturn(jwt(token, "p0-customer", Map.of()));
+            switch (entry.path("providerTrigger").asText()) {
+                case "validation-400" -> {
+                    stubAuthorizedRetailPrincipal(token, partyId, userId, source, destination, branch);
+                    when(accountEligibilityClient.get(source, token)).thenReturn(eligible(source, partyId, "ACTIVE"));
+                    when(accountEligibilityClient.get(destination, token)).thenReturn(eligible(destination, partyId, "BLOCKED"));
+                }
+                case "unauthorized-401" -> { /* no Authorization header */ }
+                case "forbidden-403" -> when(identityPrincipalClient.get(token)).thenReturn(null);
+                case "not-found-404" -> {
+                    stubAuthorizedRetailPrincipal(token, partyId, userId, source, destination, branch);
+                    when(accountEligibilityClient.get(destination, token)).thenReturn(eligible(destination, partyId, "ACTIVE"));
+                }
+                case "conflict-409" -> {
+                    stubAuthorizedRetailPrincipal(token, partyId, userId, source, destination, branch);
+                    when(accountEligibilityClient.get(source, token))
+                            .thenReturn(eligible(source, UUID.randomUUID(), "ACTIVE"));
+                    when(accountEligibilityClient.get(destination, token)).thenReturn(eligible(destination, partyId, "ACTIVE"));
+                }
+                case "identity-unavailable-503" ->
+                        when(identityPrincipalClient.get(token))
+                                .thenThrow(new IdentityServiceUnavailableException());
+                default -> throw new IllegalArgumentException(
+                        "Unsupported P0 provider trigger: " + entry.path("providerTrigger").asText());
+            }
+
+            var builder = post(req.path("path").asText())
+                    .header("Content-Type", "application/json")
+                    .header("Idempotency-Key", key)
+                    .content(mapper.writeValueAsString(body));
+            if (!req.path("omitAuthorization").asBoolean(false)) {
+                builder.header("Authorization", "Bearer " + token);
+            }
+            MvcResult result = mockMvc.perform(builder)
+                    .andExpect(status().is(expect.path("status").asInt()))
+                    .andExpect(content().contentTypeCompatibleWith(expect.path("contentType").asText()))
+                    .andReturn();
+            JsonNode problem = mapper.readTree(result.getResponse().getContentAsString());
+            for (String field : List.of("type", "title", "status", "detail", "instance",
+                    "code", "correlationId", "retryable")) {
+                assertThat(problem.has(field)).as("RFC 9457 field %s", field).isTrue();
+            }
+            assertThat(problem.path("code").asText()).isEqualTo(expect.path("code").asText());
+            assertThat(problem.path("retryable").asBoolean()).isEqualTo(expect.path("retryable").asBoolean());
+            if (expect.has("wwwAuthenticate")) {
+                assertThat(result.getResponse().getHeader("WWW-Authenticate"))
+                        .isEqualTo(expect.path("wwwAuthenticate").asText());
+            }
+        }
+    }
+
+    private void stubAuthorizedRetailPrincipal(String token, UUID partyId, UUID userId,
+                                               UUID source, UUID destination, UUID branch) {
+        when(jwtDecoder.decode(token)).thenReturn(jwt(token, "p0-customer", Map.of()));
+        when(identityPrincipalClient.get(token)).thenReturn(
+                new IdentityPrincipalClient.IdentityPrincipal(userId, partyId, List.of(
+                        new IdentityPrincipalClient.IdentityPrincipal.Grant(
+                                "transfer:submit", "SELF", partyId.toString()),
+                        new IdentityPrincipalClient.IdentityPrincipal.Grant(
+                                "account:read", "ACCOUNT", source.toString()),
+                        new IdentityPrincipalClient.IdentityPrincipal.Grant(
+                                "account:read", "ACCOUNT", destination.toString()),
+                        new IdentityPrincipalClient.IdentityPrincipal.Grant(
+                                "branch:read", "BRANCH", branch.toString()))));
+    }
+
+    private AccountEligibilityClient.AccountEligibilityResponse eligible(
+            UUID accountId, UUID partyId, String status) {
+        return new AccountEligibilityClient.AccountEligibilityResponse(
+                accountId, partyId, "PAYMENT", "VND", status);
+    }
+
+    private static JsonNode interactionFixture(String fileName) throws Exception {
+        String configured = System.getProperty("t5.2.interaction.fixture.dir");
+        Path directory;
+        if (configured != null && !configured.isBlank()) {
+            directory = Path.of(configured);
+        } else {
+            Path cursor = Path.of("").toAbsolutePath();
+            directory = null;
+            while (cursor != null) {
+                Path candidate = cursor.resolve("docs/specs/testing-strategy/contracts/interactions")
+                        .resolve(fileName);
+                if (Files.isRegularFile(candidate)) {
+                    directory = candidate.getParent();
+                    break;
+                }
+                cursor = cursor.getParent();
+            }
+            if (directory == null) {
+                throw new IllegalStateException("Unable to locate T5.2 interaction fixture " + fileName);
+            }
+        }
+        return new ObjectMapper().readTree(directory.resolve(fileName).toFile());
     }
 
     private ResponseEntity<String> getTransfer(UUID transferId, String token) {

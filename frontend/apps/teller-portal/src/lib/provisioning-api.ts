@@ -40,8 +40,8 @@ export async function callIdentityProvisioner(
     }
     throw error;
   }
-  base.pathname = `${base.pathname.replace(/\/+$/, "")}${path}`;
-  return requestProvisioningApi(base.toString(), accessToken, options);
+  const url = new URL(`${base.pathname.replace(/\/+$/, "")}${path}`, base.origin);
+  return requestProvisioningApi(url.toString(), accessToken, options);
 }
 
 export function jsonNoStore(body: unknown, status = 200) {

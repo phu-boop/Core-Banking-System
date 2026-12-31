@@ -21,7 +21,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class ServiceTemplateApplicationTests {
+class ServiceTemplateApplicationIntegrationTests {
 
     @Container
     private static final PostgreSQLContainer<?> POSTGRES =

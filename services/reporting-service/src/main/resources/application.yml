@@ -28,7 +28,7 @@ reporting:
     audience: ${REPORTING_TOKEN_AUDIENCE:reporting-service}
 
 server:
-  port: ${SERVER_PORT:8088}
+  port: ${SERVER_PORT:8093}
 
 management:
   tracing:

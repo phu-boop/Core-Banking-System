@@ -1,11 +1,12 @@
 package com.banking.platform.account.domain;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
 
 public record AccountSummaryResponse(
-        UUID accountId,
-        String maskedAccountNumber,
-        String accountType,
-        String currency,
-        AccountStatus status) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID accountId,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String maskedAccountNumber,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String accountType,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String currency,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AccountStatus status) {
 }

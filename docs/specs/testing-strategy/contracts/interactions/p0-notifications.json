@@ -1,0 +1,240 @@
+{
+  "$comment": "T5.2 P0-4 file-based interaction fixture: Internet Banking BFF -> notification-service GET /v1/notifications?limit= and POST /v1/notifications/{notificationId}/read. Shared by frontend/apps/internet-banking/test/bff-interactions.test.mjs and services/notification-service/src/test/java/com/banking/platform/notification/persistence/NotificationRepositoryIntegrationTests.java. No Pact/broker.",
+  "id": "p0-notifications",
+  "priority": "P0-4",
+  "consumer": "internet-banking-bff",
+  "provider": "notification-service",
+  "problemTypeBase": "https://problems.core-banking.internal/v1/",
+  "cases": [
+    {
+      "name": "notifications-inbox-happy",
+      "bff": {
+        "interaction": "notificationsInteraction",
+        "input": {
+          "rawLimit": "50",
+          "accessToken": "server-access-token"
+        },
+        "backendRequest": {
+          "service": "NOTIFICATION_API_BASE_URL",
+          "method": "GET",
+          "path": "/v1/notifications?limit=50",
+          "headers": {
+            "Accept": "application/json, application/problem+json",
+            "Authorization": "Bearer server-access-token"
+          }
+        },
+        "backendResponse": {
+          "status": 200,
+          "contentType": "application/json",
+          "body": [
+            {
+              "notificationId": "b2222222-2222-4222-8222-222222222222",
+              "templateCode": "TRANSFER_FAILED",
+              "resourceType": "TRANSFER",
+              "resourceId": "82936e5c-bf63-4df3-943a-10177e4b0621",
+              "failureCode": "INSUFFICIENT_FUNDS",
+              "correlationId": "corr-t52-p0",
+              "createdAt": "2026-12-30T00:00:00Z",
+              "readAt": null
+            }
+          ]
+        },
+        "expected": {
+          "status": 200,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "notifications": [
+              {
+                "notificationId": "b2222222-2222-4222-8222-222222222222",
+                "templateCode": "TRANSFER_FAILED",
+                "resourceType": "TRANSFER",
+                "resourceId": "82936e5c-bf63-4df3-943a-10177e4b0621",
+                "failureCode": "INSUFFICIENT_FUNDS",
+                "correlationId": "corr-t52-p0",
+                "createdAt": "2026-12-30T00:00:00Z",
+                "readAt": null
+              }
+            ]
+          }
+        }
+      },
+      "provider": {
+        "trigger": "notifications-inbox-happy",
+        "mockMvc": {
+          "method": "GET",
+          "path": "/v1/notifications?limit=50"
+        },
+        "expect": {
+          "status": 200,
+          "contentType": "application/json",
+          "requiredFields": [
+            "notificationId",
+            "templateCode",
+            "resourceType",
+            "resourceId",
+            "failureCode",
+            "createdAt",
+            "readAt"
+          ]
+        }
+      }
+    },
+    {
+      "name": "notification-read-happy",
+      "bff": {
+        "interaction": "notificationReadInteraction",
+        "input": {
+          "notificationId": "b2222222-2222-4222-8222-222222222222",
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token"
+        },
+        "backendRequest": {
+          "service": "NOTIFICATION_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/notifications/b2222222-2222-4222-8222-222222222222/read",
+          "headers": {
+            "Accept": "application/json, application/problem+json",
+            "Authorization": "Bearer server-access-token"
+          }
+        },
+        "backendResponse": {
+          "status": 200,
+          "contentType": "application/json",
+          "body": {
+            "notificationId": "b2222222-2222-4222-8222-222222222222",
+            "templateCode": "TRANSFER_FAILED",
+            "resourceType": "TRANSFER",
+            "resourceId": "82936e5c-bf63-4df3-943a-10177e4b0621",
+            "failureCode": "INSUFFICIENT_FUNDS",
+            "correlationId": "corr-t52-p0",
+            "createdAt": "2026-12-30T00:00:00Z",
+            "readAt": "2026-12-30T00:01:00Z"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "notification": {
+              "notificationId": "b2222222-2222-4222-8222-222222222222",
+              "templateCode": "TRANSFER_FAILED",
+              "resourceType": "TRANSFER",
+              "resourceId": "82936e5c-bf63-4df3-943a-10177e4b0621",
+              "failureCode": "INSUFFICIENT_FUNDS",
+              "correlationId": "corr-t52-p0",
+              "createdAt": "2026-12-30T00:00:00Z",
+              "readAt": "2026-12-30T00:01:00Z"
+            }
+          }
+        }
+      },
+      "provider": {
+        "trigger": "notification-read-happy",
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/notifications/b2222222-2222-4222-8222-222222222222/read"
+        },
+        "expect": {
+          "status": 200,
+          "contentType": "application/json",
+          "requiredFields": [
+            "notificationId",
+            "templateCode",
+            "resourceType",
+            "resourceId",
+            "failureCode",
+            "createdAt",
+            "readAt"
+          ]
+        }
+      }
+    },
+    {
+      "name": "notification-read-404",
+      "bff": {
+        "interaction": "notificationReadInteraction",
+        "input": {
+          "notificationId": "b2222222-2222-4222-8222-222222222222",
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token"
+        },
+        "backendRequest": {
+          "service": "NOTIFICATION_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/notifications/b2222222-2222-4222-8222-222222222222/read"
+        },
+        "backendResponse": {
+          "status": 404,
+          "contentType": "application/problem+json",
+          "body": {
+            "type": "about:blank",
+            "title": "Not Found",
+            "status": 404,
+            "detail": "Notification not found",
+            "instance": "/v1/notifications/b2222222-2222-4222-8222-222222222222/read"
+          },
+          "headers": {
+            "X-Correlation-Id": "35191716-0788-4c2d-8300-e3aa1945a0cc"
+          }
+        },
+        "expected": {
+          "status": 404,
+          "body": {
+            "error": "not_found",
+            "problem": {
+              "type": "about:blank",
+              "title": "Not Found",
+              "detail": "Notification not found",
+              "correlationId": "35191716-0788-4c2d-8300-e3aa1945a0cc"
+            }
+          },
+          "headers": {
+            "Cache-Control": "private, no-store"
+          }
+        }
+      },
+      "provider": {
+        "trigger": "notification-read-404",
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/notifications/b2222222-2222-4222-8222-222222222222/read"
+        },
+        "expect": {
+          "status": 404,
+          "contentType": "application/problem+json",
+          "problemType": "about:blank",
+          "detail": "Notification not found",
+          "codeAbsent": true,
+          "retryableAbsent": true
+        }
+      }
+    },
+    {
+      "name": "notifications-invalid-limit-400",
+      "bff": {
+        "interaction": "notificationsInteraction",
+        "input": {
+          "rawLimit": "0",
+          "accessToken": "server-access-token"
+        },
+        "backendRequest": null,
+        "expected": {
+          "status": 400,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "error": "validation_failed"
+          }
+        }
+      },
+      "provider": null
+    }
+  ]
+}

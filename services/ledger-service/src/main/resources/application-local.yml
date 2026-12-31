@@ -1,0 +1,3 @@
+ledger:
+  security:
+    allow-http: true

@@ -1,0 +1,134 @@
+{
+  "$comment": "T5.2 P0-1 file-based interaction fixture: Internet Banking BFF -> transfer-service POST /v1/transfers/internal happy path and idempotent replay. Shared by frontend/apps/internet-banking/test/bff-interactions.test.mjs and services/transfer-service/src/test/java/com/banking/platform/transfer/persistence/TransferRepositoryIntegrationTests.java. No Pact/broker.",
+  "id": "p0-internal-transfer-happy",
+  "priority": "P0-1",
+  "consumer": "internet-banking-bff",
+  "provider": "transfer-service",
+  "cases": [
+    {
+      "name": "submit-internal-transfer",
+      "bff": {
+        "interaction": "internalTransferInteraction",
+        "input": {
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token",
+          "idempotencyKey": "11111111-1111-4111-8111-111111111111",
+          "branchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+          "body": {
+            "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+            "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+            "amount": "1250.50"
+          }
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/transfers/internal",
+          "headers": {
+            "Accept": "application/json, application/problem+json",
+            "Authorization": "Bearer server-access-token",
+            "Content-Type": "application/json",
+            "Idempotency-Key": "11111111-1111-4111-8111-111111111111"
+          },
+          "bodyRequiredFields": [
+            "operationType",
+            "sourceAccountId",
+            "destinationAccountId",
+            "processingBranchId",
+            "amount",
+            "currency"
+          ],
+          "body": {
+            "operationType": "INTERNAL",
+            "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+            "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+            "processingBranchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+            "amount": "1250.50",
+            "currency": "VND"
+          }
+        },
+        "backendResponse": {
+          "status": 200,
+          "contentType": "application/json",
+          "body": {
+            "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621",
+            "transactionId": "6e514ebf-4f82-4923-b2a7-c4781bb03f5c",
+            "operationType": "INTERNAL",
+            "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+            "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+            "processingBranchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+            "amount": "1250.50",
+            "currency": "VND",
+            "status": "SETTLED",
+            "ledgerJournalId": "d3333333-3333-4333-8333-333333333333",
+            "correlationId": "c0ffee00-0000-4000-8000-000000000001",
+            "createdAt": "2026-12-30T00:00:00Z",
+            "updatedAt": "2026-12-30T00:00:01Z",
+            "failureCode": null
+          }
+        },
+        "expected": {
+          "status": 200,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "transfer": {
+              "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621",
+              "transactionId": "6e514ebf-4f82-4923-b2a7-c4781bb03f5c",
+              "operationType": "INTERNAL",
+              "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+              "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+              "processingBranchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+              "amount": "1250.50",
+              "currency": "VND",
+              "status": "SETTLED",
+              "ledgerJournalId": "d3333333-3333-4333-8333-333333333333",
+              "correlationId": "c0ffee00-0000-4000-8000-000000000001"
+            }
+          }
+        }
+      },
+      "provider": {
+        "trigger": "submit-happy",
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/transfers/internal",
+          "headers": {
+            "Authorization": "Bearer server-access-token",
+            "Content-Type": "application/json",
+            "Idempotency-Key": "11111111-1111-4111-8111-111111111111"
+          },
+          "body": {
+            "operationType": "INTERNAL",
+            "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+            "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+            "processingBranchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+            "amount": "1250.50",
+            "currency": "VND"
+          }
+        },
+        "expect": {
+          "status": 200,
+          "contentType": "application/json",
+          "requiredFields": [
+            "transferId",
+            "transactionId",
+            "operationType",
+            "sourceAccountId",
+            "destinationAccountId",
+            "processingBranchId",
+            "amount",
+            "currency",
+            "status",
+            "ledgerJournalId",
+            "correlationId"
+          ],
+          "repeat": 2,
+          "sameTransferIdOnReplay": true
+        }
+      }
+    }
+  ]
+}

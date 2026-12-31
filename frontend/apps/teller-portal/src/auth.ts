@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import Keycloak from "next-auth/providers/keycloak";
+import { logDevJwtDiagnostics } from "@corebank/auth-utils/jwt-diagnostics";
 import { isKeycloakLogoutUrl } from "@corebank/auth-utils/keycloak-logout";
 import { validateSecureUrl } from "@corebank/auth-utils/secure-url";
 
@@ -69,11 +70,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.accessToken = account.access_token;
         if (account.id_token) token.idToken = account.id_token;
       }
+      logDevJwtDiagnostics("teller-portal", token.accessToken);
       return token;
     },
   },
 });
-
+signIn
 declare module "next-auth/jwt" {
   interface JWT {
     accessToken?: string;

@@ -1,0 +1,427 @@
+{
+  "$comment": "T5.2 P0-2 file-based interaction fixture: Internet Banking BFF -> transfer-service POST /v1/transfers/internal RFC 9457 application/problem+json pass-through matrix. Shared by frontend/apps/internet-banking/test/bff-interactions.test.mjs and services/transfer-service/src/test/java/com/banking/platform/transfer/persistence/TransferRepositoryIntegrationTests.java. No Pact/broker.",
+  "id": "p0-internal-transfer-problems",
+  "priority": "P0-2",
+  "consumer": "internet-banking-bff",
+  "provider": "transfer-service",
+  "problemTypeBase": "https://problems.core-banking.internal/v1/",
+  "problemRequiredFields": [
+    "type",
+    "title",
+    "status",
+    "detail",
+    "instance",
+    "code",
+    "correlationId",
+    "retryable"
+  ],
+  "cases": [
+    {
+      "name": "validation-400",
+      "providerTrigger": "validation-400",
+      "bff": {
+        "interaction": "internalTransferInteraction",
+        "input": {
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token",
+          "idempotencyKey": "22222222-2222-4222-8222-222222222222",
+          "branchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+          "body": {
+            "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+            "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+            "amount": "1250.50"
+          }
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/transfers/internal"
+        },
+        "backendResponse": {
+          "status": 400,
+          "contentType": "application/problem+json",
+          "body": {
+            "type": "https://problems.core-banking.internal/v1/transfer/validation-failed",
+            "title": "Invalid transfer request",
+            "status": 400,
+            "detail": "Source and destination accounts must be ACTIVE",
+            "instance": "/v1/transfers/internal",
+            "code": "TRANSFER.VALIDATION_FAILED",
+            "correlationId": "corr-t52-p0-400",
+            "retryable": false
+          }
+        },
+        "expected": {
+          "status": 400,
+          "body": {
+            "error": "validation_failed",
+            "problem": {
+              "type": "https://problems.core-banking.internal/v1/transfer/validation-failed",
+              "code": "TRANSFER.VALIDATION_FAILED",
+              "title": "Invalid transfer request",
+              "detail": "Source and destination accounts must be ACTIVE",
+              "correlationId": "corr-t52-p0-400",
+              "retryable": false
+            }
+          },
+          "headers": {
+            "Cache-Control": "private, no-store"
+          }
+        }
+      },
+      "provider": {
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/transfers/internal"
+        },
+        "expect": {
+          "status": 400,
+          "contentType": "application/problem+json",
+          "code": "TRANSFER.VALIDATION_FAILED",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "unauthorized-401",
+      "providerTrigger": "unauthorized-401",
+      "bff": {
+        "interaction": "internalTransferInteraction",
+        "input": {
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token",
+          "idempotencyKey": "22222222-2222-4222-8222-222222222222",
+          "branchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+          "body": {
+            "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+            "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+            "amount": "1250.50"
+          }
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/transfers/internal"
+        },
+        "backendResponse": {
+          "status": 401,
+          "contentType": "application/problem+json",
+          "headers": {
+            "WWW-Authenticate": "Bearer realm=\"core-banking\", error=\"invalid_token\""
+          },
+          "body": {
+            "type": "https://problems.core-banking.internal/v1/auth/invalid-token",
+            "title": "Unauthorized",
+            "status": 401,
+            "detail": "A valid bearer access token is required.",
+            "instance": "/v1/transfers/internal",
+            "code": "AUTH.INVALID_TOKEN",
+            "correlationId": "corr-t52-p0-401",
+            "retryable": false
+          }
+        },
+        "expected": {
+          "status": 401,
+          "body": {
+            "error": "unauthorized",
+            "problem": {
+              "type": "https://problems.core-banking.internal/v1/auth/invalid-token",
+              "code": "AUTH.INVALID_TOKEN",
+              "title": "Unauthorized",
+              "detail": "A valid bearer access token is required.",
+              "correlationId": "corr-t52-p0-401",
+              "retryable": false
+            }
+          },
+          "headers": {
+            "Cache-Control": "private, no-store"
+          }
+        }
+      },
+      "provider": {
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/transfers/internal",
+          "omitAuthorization": true
+        },
+        "expect": {
+          "status": 401,
+          "contentType": "application/problem+json",
+          "code": "AUTH.INVALID_TOKEN",
+          "retryable": false,
+          "wwwAuthenticate": "Bearer realm=\"core-banking\", error=\"invalid_token\""
+        }
+      }
+    },
+    {
+      "name": "forbidden-403",
+      "providerTrigger": "forbidden-403",
+      "bff": {
+        "interaction": "internalTransferInteraction",
+        "input": {
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token",
+          "idempotencyKey": "22222222-2222-4222-8222-222222222222",
+          "branchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+          "body": {
+            "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+            "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+            "amount": "1250.50"
+          }
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/transfers/internal"
+        },
+        "backendResponse": {
+          "status": 403,
+          "contentType": "application/problem+json",
+          "body": {
+            "type": "https://problems.core-banking.internal/v1/auth/access-denied",
+            "title": "Forbidden",
+            "status": 403,
+            "detail": "Access to this operation is denied.",
+            "instance": "/v1/transfers/internal",
+            "code": "AUTH.ACCESS_DENIED",
+            "correlationId": "corr-t52-p0-403",
+            "retryable": false
+          }
+        },
+        "expected": {
+          "status": 403,
+          "body": {
+            "error": "forbidden",
+            "problem": {
+              "type": "https://problems.core-banking.internal/v1/auth/access-denied",
+              "code": "AUTH.ACCESS_DENIED",
+              "title": "Forbidden",
+              "detail": "Access to this operation is denied.",
+              "correlationId": "corr-t52-p0-403",
+              "retryable": false
+            }
+          },
+          "headers": {
+            "Cache-Control": "private, no-store"
+          }
+        }
+      },
+      "provider": {
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/transfers/internal"
+        },
+        "expect": {
+          "status": 403,
+          "contentType": "application/problem+json",
+          "code": "AUTH.ACCESS_DENIED",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "not-found-404",
+      "providerTrigger": "not-found-404",
+      "bff": {
+        "interaction": "internalTransferInteraction",
+        "input": {
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token",
+          "idempotencyKey": "22222222-2222-4222-8222-222222222222",
+          "branchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+          "body": {
+            "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+            "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+            "amount": "1250.50"
+          }
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/transfers/internal"
+        },
+        "backendResponse": {
+          "status": 404,
+          "contentType": "application/problem+json",
+          "body": {
+            "type": "https://problems.core-banking.internal/v1/transfer/not-found",
+            "title": "Transfer not found",
+            "status": 404,
+            "detail": "The requested transfer does not exist.",
+            "instance": "/v1/transfers/internal",
+            "code": "TRANSFER.NOT_FOUND",
+            "correlationId": "corr-t52-p0-404",
+            "retryable": false
+          }
+        },
+        "expected": {
+          "status": 404,
+          "body": {
+            "error": "not_found",
+            "problem": {
+              "type": "https://problems.core-banking.internal/v1/transfer/not-found",
+              "code": "TRANSFER.NOT_FOUND",
+              "title": "Transfer not found",
+              "detail": "The requested transfer does not exist.",
+              "correlationId": "corr-t52-p0-404",
+              "retryable": false
+            }
+          },
+          "headers": {
+            "Cache-Control": "private, no-store"
+          }
+        }
+      },
+      "provider": {
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/transfers/internal"
+        },
+        "expect": {
+          "status": 404,
+          "contentType": "application/problem+json",
+          "code": "TRANSFER.NOT_FOUND",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "conflict-409",
+      "providerTrigger": "conflict-409",
+      "bff": {
+        "interaction": "internalTransferInteraction",
+        "input": {
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token",
+          "idempotencyKey": "22222222-2222-4222-8222-222222222222",
+          "branchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+          "body": {
+            "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+            "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+            "amount": "1250.50"
+          }
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/transfers/internal"
+        },
+        "backendResponse": {
+          "status": 409,
+          "contentType": "application/problem+json",
+          "body": {
+            "type": "https://problems.core-banking.internal/v1/transfer/conflict",
+            "title": "Transfer conflict",
+            "status": 409,
+            "detail": "Retail internal transfer requires both accounts owned by the authenticated Party",
+            "instance": "/v1/transfers/internal",
+            "code": "TRANSFER.CONFLICT",
+            "correlationId": "corr-t52-p0-409",
+            "retryable": false
+          }
+        },
+        "expected": {
+          "status": 409,
+          "body": {
+            "error": "conflict",
+            "problem": {
+              "type": "https://problems.core-banking.internal/v1/transfer/conflict",
+              "code": "TRANSFER.CONFLICT",
+              "title": "Transfer conflict",
+              "detail": "Retail internal transfer requires both accounts owned by the authenticated Party",
+              "correlationId": "corr-t52-p0-409",
+              "retryable": false
+            }
+          },
+          "headers": {
+            "Cache-Control": "private, no-store"
+          }
+        }
+      },
+      "provider": {
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/transfers/internal"
+        },
+        "expect": {
+          "status": 409,
+          "contentType": "application/problem+json",
+          "code": "TRANSFER.CONFLICT",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "identity-unavailable-503",
+      "providerTrigger": "identity-unavailable-503",
+      "bff": {
+        "interaction": "internalTransferInteraction",
+        "input": {
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token",
+          "idempotencyKey": "22222222-2222-4222-8222-222222222222",
+          "branchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+          "body": {
+            "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+            "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+            "amount": "1250.50"
+          }
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/transfers/internal"
+        },
+        "backendResponse": {
+          "status": 503,
+          "contentType": "application/problem+json",
+          "body": {
+            "type": "https://problems.core-banking.internal/v1/auth/identity-authorization-unavailable",
+            "title": "Service Unavailable",
+            "status": 503,
+            "detail": "Identity authorization validation is temporarily unavailable.",
+            "instance": "/v1/transfers/internal",
+            "code": "AUTH.IDENTITY_AUTHORIZATION_UNAVAILABLE",
+            "correlationId": "corr-t52-p0-503",
+            "retryable": true
+          }
+        },
+        "expected": {
+          "status": 503,
+          "body": {
+            "error": "unavailable",
+            "problem": {
+              "type": "https://problems.core-banking.internal/v1/auth/identity-authorization-unavailable",
+              "code": "AUTH.IDENTITY_AUTHORIZATION_UNAVAILABLE",
+              "title": "Service Unavailable",
+              "detail": "Identity authorization validation is temporarily unavailable.",
+              "correlationId": "corr-t52-p0-503",
+              "retryable": true
+            }
+          },
+          "headers": {
+            "Cache-Control": "private, no-store"
+          }
+        }
+      },
+      "provider": {
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/transfers/internal"
+        },
+        "expect": {
+          "status": 503,
+          "contentType": "application/problem+json",
+          "code": "AUTH.IDENTITY_AUTHORIZATION_UNAVAILABLE",
+          "retryable": true
+        }
+      }
+    }
+  ]
+}

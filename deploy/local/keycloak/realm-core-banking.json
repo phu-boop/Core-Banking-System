@@ -8,7 +8,7 @@
   "requiredCredentials": ["password"],
   "smtpServer": {
     "from": "noreply@core-banking.local",
-    "host": "localhost",
+    "host": "mailpit",
     "port": "1025",
     "auth": "false",
     "ssl": "false",

@@ -1,13 +1,18 @@
 export type ProvisioningStatus =
   | "PENDING_APPROVAL"
+  | "PENDING_OTP_VERIFICATION"
   | "APPROVED"
   | "PARTIAL"
   | "READY_TO_ACTIVATE"
   | "COMPLETED"
   | "REJECTED"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "EXPIRED";
 
-export type ProvisioningRequestType = "NEW_CUSTOMER" | "LINK_EXISTING_PARTY";
+export type ProvisioningRequestType =
+  | "NEW_CUSTOMER"
+  | "LINK_EXISTING_PARTY"
+  | "SELF_REGISTRATION";
 
 export type ProvisioningDecision = "APPROVE" | "REJECT";
 

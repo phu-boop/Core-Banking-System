@@ -63,7 +63,7 @@ test("rejects malformed or unmasked account summaries", () => {
 
 test("forwards the token without caching and returns a validated account list", async () => {
   let receivedOptions;
-  const result = await requestAccountList("http://localhost:8083/v1/accounts", "secret-token", async (_url, options) => {
+  const result = await requestAccountList("http://localhost:8085/v1/accounts", "secret-token", async (_url, options) => {
     receivedOptions = options;
     return response(200, accountListResponse([accountSummary()]));
   });

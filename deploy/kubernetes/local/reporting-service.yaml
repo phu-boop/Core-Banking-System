@@ -25,7 +25,7 @@ spec:
                 name: core-banking-runtime
           env:
             - name: SERVER_PORT
-              value: "8088"
+              value: "8093"
             - name: REPORTING_DATASOURCE_URL
               value: jdbc:postgresql://postgres:5432/core_banking
             - name: REPORTING_DATASOURCE_USERNAME
@@ -42,7 +42,7 @@ spec:
               value: reporting-service
           ports:
             - name: http
-              containerPort: 8088
+              containerPort: 8093
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
@@ -83,5 +83,5 @@ spec:
     app.kubernetes.io/name: reporting-service
   ports:
     - name: http
-      port: 8088
+      port: 8093
       targetPort: http

@@ -1,14 +1,21 @@
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const statuses = new Set([
   "PENDING_APPROVAL",
+  "PENDING_OTP_VERIFICATION",
   "APPROVED",
   "PARTIAL",
   "READY_TO_ACTIVATE",
   "COMPLETED",
   "REJECTED",
   "CANCELLED",
+  "EXPIRED",
 ]);
 const requestTypes = new Set(["NEW_CUSTOMER", "LINK_EXISTING_PARTY"]);
+const responseRequestTypes = new Set([
+  "NEW_CUSTOMER",
+  "LINK_EXISTING_PARTY",
+  "SELF_REGISTRATION",
+]);
 const decisions = new Set(["APPROVE", "REJECT"]);
 const bffErrors = new Set([
   "unauthorized",
@@ -86,7 +93,12 @@ export function isProvisioningStatus(value) {
 export function validateCreateRequestInput(value) {
   if (!isRecord(value)) return null;
   if (!hasOnlyKeys(value, allowedCreateKeys)) return null;
-  if (typeof value.requestType !== "string" || !requestTypes.has(value.requestType)) return null;
+  if (
+    typeof value.requestType !== "string" ||
+    !responseRequestTypes.has(value.requestType)
+  ) {
+    return null;
+  }
 
   const username = trimmedText(value.username);
   const email = trimmedText(value.email);
@@ -238,7 +250,12 @@ export function validateListQuery(query) {
 export function parseProvisioningResponse(value) {
   if (!isRecord(value)) return null;
   if (!isUuid(value.requestId)) return null;
-  if (typeof value.requestType !== "string" || !requestTypes.has(value.requestType)) return null;
+  if (
+    typeof value.requestType !== "string" ||
+    !responseRequestTypes.has(value.requestType)
+  ) {
+    return null;
+  }
   if (!isProvisioningStatus(value.status)) return null;
   if (!isUuid(value.branchId)) return null;
   if (typeof value.username !== "string" || typeof value.email !== "string") return null;
@@ -567,12 +584,14 @@ export function provisioningStatusTone(status) {
     case "COMPLETED":
       return "success";
     case "PENDING_APPROVAL":
+    case "PENDING_OTP_VERIFICATION":
     case "APPROVED":
     case "READY_TO_ACTIVATE":
       return "warning";
     case "PARTIAL":
     case "REJECTED":
     case "CANCELLED":
+    case "EXPIRED":
       return "danger";
     default:
       return "neutral";
@@ -583,6 +602,8 @@ export function provisioningStatusLabel(status) {
   switch (status) {
     case "PENDING_APPROVAL":
       return "Chờ duyệt";
+    case "PENDING_OTP_VERIFICATION":
+      return "Chờ xác thực OTP";
     case "APPROVED":
       return "Đã duyệt — chờ apply";
     case "PARTIAL":
@@ -595,6 +616,8 @@ export function provisioningStatusLabel(status) {
       return "Đã từ chối";
     case "CANCELLED":
       return "Đã hủy";
+    case "EXPIRED":
+      return "Hết hạn";
     default:
       return status;
   }
@@ -606,6 +629,8 @@ export function provisioningRequestTypeLabel(requestType) {
       return "Khách hàng mới";
     case "LINK_EXISTING_PARTY":
       return "Liên kết Party có sẵn";
+    case "SELF_REGISTRATION":
+      return "Khách hàng tự đăng ký";
     default:
       return requestType;
   }

@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
@@ -52,6 +53,13 @@ public class ErrorContractAutoConfiguration {
         @ConditionalOnMissingBean
         BankingSecurityProblemAdvice bankingSecurityProblemAdvice() {
             return new BankingSecurityProblemAdvice();
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
+        @ConditionalOnClass(BearerTokenAuthenticationFilter.class)
+        ProblemBearerTokenAuthenticationPostProcessor problemBearerTokenAuthenticationPostProcessor() {
+            return new ProblemBearerTokenAuthenticationPostProcessor();
         }
     }
 }

@@ -10,6 +10,10 @@
     "./user-provisioning": {
       "types": "./src/user-provisioning.d.mts",
       "import": "./src/user-provisioning.mjs"
+    },
+    "./account-opening": {
+      "types": "./src/account-opening.d.mts",
+      "import": "./src/account-opening.mjs"
     }
   },
   "scripts": {

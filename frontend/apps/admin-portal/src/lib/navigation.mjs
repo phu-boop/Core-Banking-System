@@ -10,6 +10,11 @@ export const adminNavigation = [
     label: "Vận hành IAM",
     description: "Apply / activate user",
   },
+  {
+    href: "/accounts/approvals",
+    label: "Duyệt mở TK",
+    description: "Phê duyệt mở tài khoản",
+  },
   { href: "/users", label: "Người dùng", description: "Directory và provisioning" },
   { href: "/roles", label: "Roles & permissions", description: "Identity assignments" },
   { href: "/branches", label: "Chi nhánh", description: "Danh mục và quyền" },

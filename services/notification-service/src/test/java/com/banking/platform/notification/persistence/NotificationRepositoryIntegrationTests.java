@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.banking.platform.error.contract.OpenApiContractVerifier;
 import com.banking.platform.notification.NotificationServiceApplication;
 import com.banking.platform.notification.application.NotificationService;
 import com.banking.platform.notification.application.port.out.NotificationRepository;
@@ -16,6 +17,11 @@ import com.banking.platform.notification.domain.NotificationRequest;
 import com.banking.platform.notification.domain.NotificationStatus;
 import com.banking.platform.notification.domain.TransferFailedEvent;
 import com.banking.platform.notification.integration.IdentityPrincipalClient;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +32,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -74,10 +81,23 @@ class NotificationRepositoryIntegrationTests {
     @Autowired
     MockMvc mockMvc;
 
-    @org.springframework.boot.test.mock.mockito.MockBean
+    @Test
+    void openApiSpecMatchesBffContractDescriptor() throws Exception {
+        String body = mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(OpenApiContractVerifier.verify(
+                new com.fasterxml.jackson.databind.ObjectMapper().readTree(body),
+                OpenApiContractVerifier.resolveDescriptorPath(),
+                "notification-service"))
+                .as("notification-service OpenAPI drift against bff-api-contracts.json")
+                .isEmpty();
+    }
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
     IdentityPrincipalClient identityPrincipalClient;
 
-    @org.springframework.boot.test.mock.mockito.MockBean
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
     JwtDecoder jwtDecoder;
 
     @BeforeEach
@@ -176,6 +196,102 @@ class NotificationRepositoryIntegrationTests {
                 .singleElement()
                 .extracting(item -> item.readAt())
                 .isNotNull();
+    }
+
+    @Test
+    void replaysSharedP0NotificationInboxInteractionFixtures() throws Exception {
+        JsonNode fixture = interactionFixture("p0-notifications.json");
+        ObjectMapper mapper = new ObjectMapper();
+        UUID userId = UUID.randomUUID();
+        UUID transferId = UUID.fromString("82936e5c-bf63-4df3-943a-10177e4b0621");
+        TransferFailedEvent event = new TransferFailedEvent(
+                UUID.randomUUID(), "TransferFailed", 1, Instant.now(), transferId,
+                UUID.randomUUID(), userId, "INSUFFICIENT_FUNDS", "corr-t52-p0");
+        service.recordTransferFailed(event);
+        NotificationRecord inserted = repository.findByKey("transfer-failed:" + transferId)
+                .orElseThrow();
+        when(identityPrincipalClient.get("owner-token"))
+                .thenReturn(new IdentityPrincipalClient.IdentityPrincipal(userId));
+
+        for (JsonNode entry : fixture.path("cases")) {
+            JsonNode provider = entry.path("provider");
+            if (!provider.isObject()) continue;
+            String trigger = provider.path("trigger").asText();
+            JsonNode req = provider.path("mockMvc");
+            JsonNode expect = provider.path("expect");
+            String path = req.path("path").asText().replace(
+                    "b2222222-2222-4222-8222-222222222222",
+                    "notification-read-404".equals(trigger)
+                            ? UUID.randomUUID().toString()
+                            : inserted.notificationId().toString());
+
+            MvcResult result = mockMvc.perform(
+                            ("GET".equals(req.path("method").asText())
+                                    ? get(org.springframework.web.util.UriComponentsBuilder
+                                            .fromUriString(path).build().toUri())
+                                    : post(org.springframework.web.util.UriComponentsBuilder
+                                            .fromUriString(path).build().toUri()))
+                                    .with(jwt().jwt(token -> token.tokenValue("owner-token"))))
+                    .andExpect(status().is(expect.path("status").asInt()))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                            .content().contentTypeCompatibleWith(expect.path("contentType").asText()))
+                    .andReturn();
+            JsonNode response = mapper.readTree(result.getResponse().getContentAsString());
+            if (expect.has("problemType")) {
+                for (String field : List.of("type", "title", "status", "detail", "instance")) {
+                    assertThat(response.has(field)).as("RFC 9457 field %s", field).isTrue();
+                }
+                assertThat(response.path("type").asText())
+                        .isEqualTo(expect.path("problemType").asText());
+                assertThat(response.path("detail").asText())
+                        .isEqualTo(expect.path("detail").asText());
+                if (expect.path("codeAbsent").asBoolean(false)) {
+                    assertThat(response.has("code")).isFalse();
+                }
+                if (expect.path("retryableAbsent").asBoolean(false)) {
+                    assertThat(response.has("retryable")).isFalse();
+                }
+                assertThat(result.getResponse().getHeader("X-Correlation-Id")).isNotBlank();
+            } else {
+                JsonNode target = response.isArray() ? response.get(0) : response;
+                for (JsonNode field : expect.path("requiredFields")) {
+                    assertThat(target.has(field.asText()))
+                            .as("required NotificationInboxItem field %s", field.asText()).isTrue();
+                }
+                assertThat(target.path("notificationId").asText())
+                        .isEqualTo(inserted.notificationId().toString());
+                assertThat(target.path("templateCode").asText()).isEqualTo("TRANSFER_FAILED");
+                assertThat(target.path("resourceType").asText()).isEqualTo("TRANSFER");
+                assertThat(target.path("resourceId").asText()).isEqualTo(transferId.toString());
+                if ("notification-read-happy".equals(trigger)) {
+                    assertThat(target.path("readAt").asText()).isNotEmpty();
+                }
+            }
+        }
+    }
+
+    private static JsonNode interactionFixture(String fileName) throws Exception {
+        String configured = System.getProperty("t5.2.interaction.fixture.dir");
+        Path directory;
+        if (configured != null && !configured.isBlank()) {
+            directory = Path.of(configured);
+        } else {
+            Path cursor = Path.of("").toAbsolutePath();
+            directory = null;
+            while (cursor != null) {
+                Path candidate = cursor.resolve("docs/specs/testing-strategy/contracts/interactions")
+                        .resolve(fileName);
+                if (Files.isRegularFile(candidate)) {
+                    directory = candidate.getParent();
+                    break;
+                }
+                cursor = cursor.getParent();
+            }
+            if (directory == null) {
+                throw new IllegalStateException("Unable to locate T5.2 interaction fixture " + fileName);
+            }
+        }
+        return new ObjectMapper().readTree(directory.resolve(fileName).toFile());
     }
 
     @Test

@@ -7,6 +7,11 @@ export const tellerNavigation = [
     label: "Tạo user",
     description: "Yêu cầu mở user khách hàng",
   },
+  {
+    href: "/accounts/open",
+    label: "Mở tài khoản",
+    description: "Yêu cầu mở TK khách hàng",
+  },
   ...Object.entries(tellerCapabilities).map(([feature, capability]) => ({
     href: `/${feature}`,
     label: capability.title,

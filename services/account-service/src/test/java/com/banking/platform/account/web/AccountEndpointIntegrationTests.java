@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.banking.platform.account.AccountServiceApplication;
+import com.banking.platform.error.contract.OpenApiContractVerifier;
 import com.banking.platform.account.domain.AccountStatus;
 import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.integration.IdentityGrant;
@@ -16,16 +17,21 @@ import com.banking.platform.account.integration.LedgerBalanceClient;
 import com.banking.platform.account.integration.PartyReference;
 import com.banking.platform.account.integration.PartyReferenceClient;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -43,14 +49,15 @@ import static org.mockito.Mockito.never;
 
 @Testcontainers
 @SpringBootTest(classes = AccountServiceApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
 class AccountEndpointIntegrationTests {
-    @MockBean
+    @MockitoBean
     JwtDecoder jwtDecoder;
-    @MockBean
+    @MockitoBean
     IdentityPrincipalClient identityPrincipalClient;
-    @MockBean
+    @MockitoBean
     PartyReferenceClient partyReferenceClient;
-    @MockBean
+    @MockitoBean
     LedgerBalanceClient ledgerBalanceClient;
 
     @Container
@@ -81,7 +88,23 @@ class AccountEndpointIntegrationTests {
     TestRestTemplate rest;
 
     @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
     JdbcTemplate jdbcTemplate;
+
+    @Test
+    void openApiSpecMatchesBffContractDescriptor() throws Exception {
+        String body = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v3/api-docs"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(OpenApiContractVerifier.verify(
+                new ObjectMapper().readTree(body),
+                OpenApiContractVerifier.resolveDescriptorPath(),
+                "account-service"))
+                .as("account-service OpenAPI drift against bff-api-contracts.json")
+                .isEmpty();
+    }
 
     @Test
     void createsAndTransitionsAccount() {
@@ -557,6 +580,133 @@ class AccountEndpointIntegrationTests {
                 SELECT count(*) FROM account_schema.account_idempotency_record
                 WHERE idempotency_key = 'retail-seed-arbitrary-rejected'
                 """, Integer.class)).isZero();
+    }
+
+    @Test
+    void replaysSharedP0AccountsAndBalanceInteractionFixtures() throws Exception {
+        JsonNode fixture = interactionFixture("p0-accounts-balance.json");
+        ObjectMapper mapper = new ObjectMapper();
+        UUID partyId = UUID.randomUUID();
+        when(jwtDecoder.decode(anyString())).thenReturn(staffJwt());
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        partyId,
+                        List.of(
+                                new IdentityGrant("account:create", "SELF", partyId.toString()),
+                                new IdentityGrant("account:read", "SELF", partyId.toString()))));
+        when(partyReferenceClient.findById(partyId, "none")).thenReturn(Optional.of(
+                new PartyReference(partyId, "INDIVIDUAL", "ACTIVE")));
+        AccountResponse account = createAccount(
+                partyId, "P0" + UUID.randomUUID().toString().substring(0, 8));
+        when(identityPrincipalClient.currentPrincipal("test-token")).thenReturn(
+                new IdentityPrincipal(
+                        UUID.randomUUID(),
+                        partyId,
+                        List.of(
+                                new IdentityGrant("account:create", "SELF", partyId.toString()),
+                                new IdentityGrant("account:read", "SELF", partyId.toString()))));
+
+        for (JsonNode entry : fixture.path("cases")) {
+            JsonNode provider = entry.path("provider");
+            if (!provider.isObject()) continue;
+            JsonNode req = provider.path("mockMvc");
+            JsonNode expect = provider.path("expect");
+            String sourceBody;
+
+            switch (entry.path("provider").path("trigger").asText()) {
+                case "accounts-happy" -> sourceBody = mapper.writeValueAsString(
+                        entry.path("bff").path("backendResponse").path("body"));
+                case "balance-happy" -> {
+                    JsonNode expectedBalance = entry.path("bff").path("expected").path("body");
+                    when(ledgerBalanceClient.getBalance(account.accountId(), "none"))
+                            .thenReturn(new LedgerBalance(
+                                    account.accountId(),
+                                    expectedBalance.path("currency").asText(),
+                                    new BigDecimal(expectedBalance.path("postedBalance").asText()),
+                                    OffsetDateTime.parse(expectedBalance.path("asOf").asText())));
+                    sourceBody = mapper.writeValueAsString(expectedBalance);
+                }
+                case "accounts-unauthorized-401" -> sourceBody = null;
+                default -> throw new IllegalArgumentException(
+                        "Unsupported P0 account provider trigger: "
+                                + entry.path("provider").path("trigger").asText());
+            }
+
+            String path = req.path("path").asText().replace(
+                    "a1111111-1111-4111-8111-111111111111", account.accountId().toString());
+            var builder = org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .get(org.springframework.web.util.UriComponentsBuilder.fromUriString(path).build().toUri());
+            if (!req.path("omitAuthorization").asBoolean(false)) {
+                builder.header("Authorization", "Bearer test-token");
+            }
+            MvcResult result = mockMvc.perform(builder)
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                            .status().is(expect.path("status").asInt()))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                            .content().contentTypeCompatibleWith(expect.path("contentType").asText()))
+                    .andReturn();
+            JsonNode response = mapper.readTree(result.getResponse().getContentAsString());
+            if (expect.has("code")) {
+                for (String field : List.of("type", "title", "status", "detail", "instance",
+                        "code", "correlationId", "retryable")) {
+                    assertThat(response.has(field)).as("RFC 9457 field %s", field).isTrue();
+                }
+                assertThat(response.path("code").asText()).isEqualTo(expect.path("code").asText());
+                assertThat(response.path("retryable").asBoolean())
+                        .isEqualTo(expect.path("retryable").asBoolean());
+                if (expect.has("wwwAuthenticate")) {
+                    assertThat(result.getResponse().getHeader("WWW-Authenticate"))
+                            .isEqualTo(expect.path("wwwAuthenticate").asText());
+                }
+            } else if (expect.has("envelope")) {
+                JsonNode list = response.path(expect.path("envelope").asText());
+                assertThat(list.isArray()).isTrue();
+                for (JsonNode field : expect.path("requiredFields")) {
+                    assertThat(list.get(0).has(field.asText()))
+                            .as("required AccountSummaryResponse field %s", field.asText()).isTrue();
+                }
+                assertThat(list.get(0).path("currency").asText()).isEqualTo("VND");
+                assertThat(list.get(0).path("status").asText()).isEqualTo("ACTIVE");
+            } else {
+                for (JsonNode field : expect.path("requiredFields")) {
+                    assertThat(response.has(field.asText()))
+                            .as("required AccountBalanceResponse field %s", field.asText()).isTrue();
+                }
+                JsonNode expectedBalance = mapper.readTree(sourceBody);
+                assertThat(response.path("accountId").asText()).isEqualTo(account.accountId().toString());
+                assertThat(response.path("currency").asText())
+                        .isEqualTo(expectedBalance.path("currency").asText());
+                assertThat(response.path("postedBalance").asText())
+                        .isEqualTo(expectedBalance.path("postedBalance").asText());
+                assertThat(response.path("asOf").asText())
+                        .isEqualTo(expectedBalance.path("asOf").asText());
+            }
+        }
+    }
+
+    private static JsonNode interactionFixture(String fileName) throws Exception {
+        String configured = System.getProperty("t5.2.interaction.fixture.dir");
+        Path directory;
+        if (configured != null && !configured.isBlank()) {
+            directory = Path.of(configured);
+        } else {
+            Path cursor = Path.of("").toAbsolutePath();
+            directory = null;
+            while (cursor != null) {
+                Path candidate = cursor.resolve("docs/specs/testing-strategy/contracts/interactions")
+                        .resolve(fileName);
+                if (Files.isRegularFile(candidate)) {
+                    directory = candidate.getParent();
+                    break;
+                }
+                cursor = cursor.getParent();
+            }
+            if (directory == null) {
+                throw new IllegalStateException("Unable to locate T5.2 interaction fixture " + fileName);
+            }
+        }
+        return new ObjectMapper().readTree(directory.resolve(fileName).toFile());
     }
 
     private Jwt staffJwt() {

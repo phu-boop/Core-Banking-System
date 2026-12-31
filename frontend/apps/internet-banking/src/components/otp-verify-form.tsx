@@ -20,15 +20,16 @@ export function OtpVerifyForm({
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
-  const [cooldownSec, setCooldownSec] = useState(0);
+  const [cooldownSec, setCooldownSec] = useState(RESEND_COOLDOWN_SECONDS);
   const [verifyKey] = useState(() => crypto.randomUUID());
   const cooldownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Start countdown on mount so user must wait before first resend
-  useEffect(() => {
-    startCooldown();
-    return () => clearCooldown();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  function clearCooldown() {
+    if (cooldownTimer.current !== null) {
+      clearInterval(cooldownTimer.current);
+      cooldownTimer.current = null;
+    }
+  }
 
   function startCooldown() {
     clearCooldown();
@@ -44,12 +45,23 @@ export function OtpVerifyForm({
     }, 1000);
   }
 
-  function clearCooldown() {
-    if (cooldownTimer.current !== null) {
-      clearInterval(cooldownTimer.current);
-      cooldownTimer.current = null;
-    }
-  }
+  // Start countdown on mount so user must wait before first resend
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCooldownSec((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          if (cooldownTimer.current === timer) {
+            cooldownTimer.current = null;
+          }
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    cooldownTimer.current = timer;
+    return () => clearCooldown();
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -193,7 +205,7 @@ export function OtpVerifyForm({
       </div>
 
       <p className="muted-note">
-        Chưa nhận được email? Nhấn "Gửi lại mã" sau khi hết thời gian chờ.
+        Chưa nhận được email? Nhấn &quot;Gửi lại mã&quot; sau khi hết thời gian chờ.
         Nếu vẫn không nhận được, vui lòng liên hệ ngân hàng để được hỗ trợ.
       </p>
     </form>

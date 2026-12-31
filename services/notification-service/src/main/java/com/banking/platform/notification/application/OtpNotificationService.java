@@ -51,8 +51,10 @@ public class OtpNotificationService {
         otpTokenRepository.upsertOtpToken(tokenId, event.requestId(),
                 event.recipientEmail(), hash, salt, cipherOrLegacy, event.expiresAt());
 
-        // Insert/reuse notification row keyed by requestId
-        String notifKey = "registration-otp:" + event.requestId();
+        // Key each OTP delivery by eventId so resends create a fresh notification
+        // and outbox row (duplicate Kafka delivery of the same event is already
+        // deduplicated by claimEvent above).
+        String notifKey = "registration-otp:" + event.requestId() + ":" + event.eventId();
         UUID notificationId = otpTokenRepository.insertEmailNotification(
                 notifKey, event.recipientEmail(), event.correlationId());
 

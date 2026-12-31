@@ -11,7 +11,7 @@ import org.springframework.web.client.RestClient;
 public class PaymentSubmissionClient {
     private final RestClient restClient;
 
-    public PaymentSubmissionClient(@Value("${transfer.payment.base-url:http://localhost:8086}") String baseUrl,
+    public PaymentSubmissionClient(@Value("${transfer.payment.base-url:http://localhost:8092}") String baseUrl,
                                    RestClient.Builder builder) {
         this.restClient = builder.baseUrl(baseUrl).build();
     }

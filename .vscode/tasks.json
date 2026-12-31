@@ -4,6 +4,11 @@
 		{
 			"label": "Dev: Run All",
 			"dependsOn": [
+				"Dev: Identity Service",
+				"Dev: Identity Provisioner",
+				"Dev: Account Service",
+				"Dev: Party Service",
+				"Dev: Branch Service",
 				"Dev: Transfer Service",
 				"Dev: Ledger Service",
 				"Dev: Notification Service",
@@ -79,13 +84,13 @@
 		{
 			"label": "Dev: Transfer Service",
 			"type": "shell",
-			"command": "set -a; source services/transfer-service/.env; set +a; export SERVER_PORT=8087; exec ./mvnw -f services/transfer-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"command": "set -a; source services/transfer-service/.env; set +a; export SERVER_PORT=8091; exec ./mvnw -f services/transfer-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
 			"options": {
 				"cwd": "${workspaceFolder}"
 			},
 			"isBackground": true,
 			"problemMatcher": [],
-			"detail": "Run Transfer Service on port 8087"
+			"detail": "Run Transfer Service on port 8091"
 		},
 		{
 			"label": "Dev: Ledger Service",
@@ -173,7 +178,7 @@
 			],
 			"dependsOrder": "parallel",
 			"problemMatcher": [],
-			"detail": "Start the three independent frontend apps on ports 3000, 3001, and 3002. Configure each app's .env.local first; this does not start backend services. Do not run with Dev: Run All, which starts the legacy frontend on port 3000."
+			"detail": "Start the three independent frontend apps on ports 3000, 3001, and 3002. Configure each app's .env (or .env.local) first; this does not start backend services."
 		},
 		{
 			"type": "npm",

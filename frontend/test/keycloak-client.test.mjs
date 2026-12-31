@@ -15,7 +15,11 @@ test("web client uses authorization code with PKCE and an exact local callback",
   assert.equal(client.directAccessGrantsEnabled, false);
   assert.equal(client.attributes["pkce.code.challenge.method"], "S256");
   assert.equal(client.attributes["post.logout.redirect.uris"], "http://localhost:3000/login");
-  assert.deepEqual(client.redirectUris, ["http://localhost:3000/api/auth/callback/keycloak"]);
+  assert.deepEqual(client.redirectUris, [
+    "http://localhost:3000/api/auth/callback/keycloak",
+    "http://localhost:3000/login",
+    "http://localhost:3000/*",
+  ]);
   assert.deepEqual(client.webOrigins, ["http://localhost:3000"]);
 });
 

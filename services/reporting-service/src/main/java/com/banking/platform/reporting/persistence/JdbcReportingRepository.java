@@ -32,10 +32,10 @@ public class JdbcReportingRepository implements ReportingRepository {
                 SELECT payload
                 FROM reporting_schema.report_projections
                 WHERE report_type = ?
-                  AND (? IS NULL OR organization_id = ?)
-                  AND (? IS NULL OR account_id = ?)
-                  AND (? IS NULL OR branch_id = ?)
-                  AND (? IS NULL OR channel = ?)
+                  AND (CAST(? AS VARCHAR) IS NULL OR organization_id = CAST(? AS VARCHAR))
+                  AND (CAST(? AS VARCHAR) IS NULL OR account_id = CAST(? AS VARCHAR))
+                  AND (CAST(? AS VARCHAR) IS NULL OR branch_id = CAST(? AS VARCHAR))
+                  AND (CAST(? AS VARCHAR) IS NULL OR channel = CAST(? AS VARCHAR))
                   AND source_at >= ? AND source_at <= ?
                 ORDER BY source_at DESC
                 LIMIT ? OFFSET ?
@@ -63,10 +63,10 @@ public class JdbcReportingRepository implements ReportingRepository {
                 SELECT max(source_at)
                 FROM reporting_schema.report_projections
                 WHERE report_type = ?
-                  AND (? IS NULL OR organization_id = ?)
-                  AND (? IS NULL OR account_id = ?)
-                  AND (? IS NULL OR branch_id = ?)
-                  AND (? IS NULL OR channel = ?)
+                  AND (CAST(? AS VARCHAR) IS NULL OR organization_id = CAST(? AS VARCHAR))
+                  AND (CAST(? AS VARCHAR) IS NULL OR account_id = CAST(? AS VARCHAR))
+                  AND (CAST(? AS VARCHAR) IS NULL OR branch_id = CAST(? AS VARCHAR))
+                  AND (CAST(? AS VARCHAR) IS NULL OR channel = CAST(? AS VARCHAR))
                   AND source_at >= ? AND source_at <= ?
                 """, Timestamp.class,
                 reportType,
