@@ -18,6 +18,10 @@
     "./party-lookup": {
       "types": "./src/party-lookup.d.mts",
       "import": "./src/party-lookup.mjs"
+    },
+    "./account-lifecycle": {
+      "types": "./src/account-lifecycle.d.mts",
+      "import": "./src/account-lifecycle.mjs"
     }
   },
   "scripts": {

@@ -15,6 +15,11 @@ export const adminNavigation = [
     label: "Duyệt mở TK",
     description: "Phê duyệt mở tài khoản",
   },
+  {
+    href: "/accounts/lifecycle-approvals",
+    label: "Duyệt vòng đời TK",
+    description: "Duyệt Khóa / Mở / Đóng TK",
+  },
   { href: "/users", label: "Người dùng", description: "Directory và provisioning" },
   { href: "/roles", label: "Roles & permissions", description: "Identity assignments" },
   { href: "/branches", label: "Chi nhánh", description: "Danh mục và quyền" },

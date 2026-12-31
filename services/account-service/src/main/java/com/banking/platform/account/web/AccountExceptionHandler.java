@@ -1,5 +1,6 @@
 package com.banking.platform.account.web;
 
+import com.banking.platform.account.application.AccountLifecycleService;
 import com.banking.platform.account.application.AccountOpeningAuthorizationService;
 import com.banking.platform.account.application.AccountOpeningService;
 import com.banking.platform.account.application.AccountService;
@@ -173,5 +174,32 @@ public class AccountExceptionHandler {
         return BankingProblems.response(HttpStatus.FORBIDDEN, "ACCOUNT_OPENING.MAKER_CHECKER_VIOLATION",
                 "Maker-checker violation",
                 "Approver must be different from the request initiator.", request);
+    }
+
+    @ExceptionHandler(AccountLifecycleService.AccountLifecycleRequestNotFoundException.class)
+    public ResponseEntity<ProblemDetail> lifecycleRequestNotFound(
+            AccountLifecycleService.AccountLifecycleRequestNotFoundException exception,
+            HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.NOT_FOUND, "ACCOUNT_LIFECYCLE.REQUEST_NOT_FOUND",
+                "Account lifecycle request not found",
+                "The requested account lifecycle request does not exist.", request);
+    }
+
+    @ExceptionHandler(AccountLifecycleService.InvalidAccountLifecycleStateException.class)
+    public ResponseEntity<ProblemDetail> invalidLifecycleState(
+            AccountLifecycleService.InvalidAccountLifecycleStateException exception,
+            HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.CONFLICT, "ACCOUNT_LIFECYCLE.INVALID_STATE",
+                "Invalid account lifecycle state",
+                "Account lifecycle request is not pending approval.", request);
+    }
+
+    @ExceptionHandler(AccountLifecycleService.PendingLifecycleRequestExistsException.class)
+    public ResponseEntity<ProblemDetail> pendingLifecycleExists(
+            AccountLifecycleService.PendingLifecycleRequestExistsException exception,
+            HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.CONFLICT, "ACCOUNT_LIFECYCLE.PENDING_REQUEST_EXISTS",
+                "Pending lifecycle request exists",
+                "A pending lifecycle request already exists for this account.", request);
     }
 }
