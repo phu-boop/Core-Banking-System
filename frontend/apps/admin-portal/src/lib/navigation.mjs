@@ -20,6 +20,11 @@ export const adminNavigation = [
     label: "Duyệt vòng đời TK",
     description: "Duyệt Khóa / Mở / Đóng TK",
   },
+  {
+    href: "/corporate/approvals",
+    label: "Duyệt DN",
+    description: "Policy & phê duyệt doanh nghiệp",
+  },
   { href: "/users", label: "Người dùng", description: "Directory và provisioning" },
   { href: "/roles", label: "Roles & permissions", description: "Identity assignments" },
   { href: "/branches", label: "Chi nhánh", description: "Danh mục và quyền" },

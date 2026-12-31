@@ -22,6 +22,10 @@
     "./account-lifecycle": {
       "types": "./src/account-lifecycle.d.mts",
       "import": "./src/account-lifecycle.mjs"
+    },
+    "./corporate-approval": {
+      "types": "./src/corporate-approval.d.mts",
+      "import": "./src/corporate-approval.mjs"
     }
   },
   "scripts": {

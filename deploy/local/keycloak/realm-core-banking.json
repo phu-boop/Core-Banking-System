@@ -258,6 +258,17 @@
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
+        },
+        {
+          "name": "corporate-service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "corporate-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
         }
       ]
     },

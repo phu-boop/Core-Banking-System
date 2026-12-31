@@ -88,12 +88,21 @@ test("teller and admin portal clients use PKCE and include Account, Identity and
       .filter((mapper) => mapper.protocolMapper === "oidc-audience-mapper")
       .map((mapper) => mapper.config["included.client.audience"])
       .sort();
-    assert.deepEqual(audiences, [
-      "account-service",
-      "identity-provisioner",
-      "identity-service",
-      "party-service",
-    ]);
+    const expectedAudiences = clientId === "core-banking-admin"
+      ? [
+          "account-service",
+          "corporate-service",
+          "identity-provisioner",
+          "identity-service",
+          "party-service",
+        ]
+      : [
+          "account-service",
+          "identity-provisioner",
+          "identity-service",
+          "party-service",
+        ];
+    assert.deepEqual(audiences, expectedAudiences);
   }
 });
 
