@@ -12,7 +12,7 @@ export default async function AdminFeaturePage({
   params: Promise<{ feature: string }>;
 }) {
   const session = await auth();
-  if (!session) redirect("/login");
+  if (!session || session.error === "RefreshAccessTokenError") redirect("/login");
   const { feature } = await params;
   const content = adminCapabilities[feature];
   if (!content) notFound();

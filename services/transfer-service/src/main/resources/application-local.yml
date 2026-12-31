@@ -9,5 +9,9 @@ transfer:
     allow-http: true
 
 spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}

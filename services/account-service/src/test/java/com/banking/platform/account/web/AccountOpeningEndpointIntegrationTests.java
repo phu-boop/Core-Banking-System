@@ -331,6 +331,69 @@ class AccountOpeningEndpointIntegrationTests {
                 String.class, requestId)).isEqualTo("PENDING_APPROVAL");
     }
 
+    @Test
+    void missingBranchReturns422AndCreatesNoRequest() throws Exception {
+        when(branchReferenceClient.findById(any(UUID.class), anyString()))
+                .thenReturn(Optional.empty());
+        String body = """
+                {
+                  "partyId": "%s",
+                  "branchId": "%s",
+                  "accountNumber": "0123456794",
+                  "kycReference": "KYC-2026-BR404",
+                  "customerRequestReference": "REQ-2026-BR404"
+                }
+                """.formatted(PARTY_ID, BRANCH_A);
+
+        ResponseEntity<String> response = post(
+                "/v1/account-opening-requests", body, "teller-tok", "req-br-missing");
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(response.getBody()).contains("ACCOUNT_OPENING.BRANCH_NOT_ELIGIBLE");
+        assertThat(count("account_schema.account_opening_request")).isZero();
+    }
+
+    @Test
+    void inactiveBranchReturns422AndCreatesNoRequest() throws Exception {
+        when(branchReferenceClient.findById(any(UUID.class), anyString()))
+                .thenReturn(Optional.of(new BranchReference(BRANCH_A, "CLOSED")));
+        String body = """
+                {
+                  "partyId": "%s",
+                  "branchId": "%s",
+                  "accountNumber": "0123456795",
+                  "kycReference": "KYC-2026-BRINACT",
+                  "customerRequestReference": "REQ-2026-BRINACT"
+                }
+                """.formatted(PARTY_ID, BRANCH_A);
+
+        ResponseEntity<String> response = post(
+                "/v1/account-opening-requests", body, "teller-tok", "req-br-inactive");
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(response.getBody()).contains("ACCOUNT_OPENING.BRANCH_NOT_ELIGIBLE");
+        assertThat(count("account_schema.account_opening_request")).isZero();
+    }
+
+    @Test
+    void branchServiceUnavailableReturns503AndCreatesNoRequest() throws Exception {
+        when(branchReferenceClient.findById(any(UUID.class), anyString()))
+                .thenThrow(new BranchReferenceClient.BranchServiceUnavailableException("timeout"));
+        String body = """
+                {
+                  "partyId": "%s",
+                  "branchId": "%s",
+                  "accountNumber": "0123456796",
+                  "kycReference": "KYC-2026-BR503",
+                  "customerRequestReference": "REQ-2026-BR503"
+                }
+                """.formatted(PARTY_ID, BRANCH_A);
+
+        ResponseEntity<String> response = post(
+                "/v1/account-opening-requests", body, "teller-tok", "req-br-503");
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getBody()).contains("BRANCH.SERVICE_UNAVAILABLE");
+        assertThat(count("account_schema.account_opening_request")).isZero();
+    }
+
     private String createRequest(String accountNumber, String idempotencyKey) throws Exception {
         String body = """
                 {

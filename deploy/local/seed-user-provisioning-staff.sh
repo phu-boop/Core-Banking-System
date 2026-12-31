@@ -75,9 +75,9 @@ MANAGER_IDENTITY_ID="e2000000-0000-4000-8000-000000000002"
 OPERATOR_IDENTITY_ID="e3000000-0000-4000-8000-000000000003"
 APPROVER_IDENTITY_ID="e4000000-0000-4000-8000-000000000004"
 
-# BANK_TELLER v1 và BRANCH_MANAGER v1 từ migration V15
-TELLER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000001"
-MANAGER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000002"
+# BANK_TELLER v2 và BRANCH_MANAGER v2 từ migration V22 (bao gồm user-provisioning:* + account-opening:* + branch:read)
+TELLER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000003"
+MANAGER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000004"
 
 # ---------------------------------------------------------------------------
 # Colors
@@ -277,7 +277,13 @@ db_ensure_role_assignment() {
 # Branch helpers
 # ---------------------------------------------------------------------------
 ensure_branch() {
-  # Try to load from file first
+  # If LOCAL_BRANCH_ID was set explicitly, prefer it over any stale stored file
+  if [[ -n "$BRANCH_ID" ]]; then
+    info "Using explicit LOCAL_BRANCH_ID: ${BRANCH_ID}"
+    return
+  fi
+
+  # Otherwise try to load from file
   if [[ -f "$BRANCH_ID_FILE" ]]; then
     local stored_id
     stored_id=$(cat "$BRANCH_ID_FILE")
@@ -286,12 +292,6 @@ ensure_branch() {
       info "Branch ID loaded from ${BRANCH_ID_FILE}: ${BRANCH_ID}"
       return
     fi
-  fi
-
-  # If LOCAL_BRANCH_ID was set explicitly, use it
-  if [[ -n "$BRANCH_ID" ]]; then
-    info "Using explicit BRANCH_ID: ${BRANCH_ID}"
-    return
   fi
 
   # Try to create branch via API
@@ -372,8 +372,8 @@ TELLER_KC_ID=$(kc_create_user "teller-01" "Teller" "01" "teller-01@local.test")
 
 db_ensure_identity "$TELLER_IDENTITY_ID" "$TELLER_KC_ID"
 
-# Role assignment BANK_TELLER v1 → scope BRANCH=HO
-# BANK_TELLER v1 (20000000-0000-4000-8000-000000000001) chứa user-provisioning:request + read + branch:read
+# Role assignment BANK_TELLER v2 → scope BRANCH
+# BANK_TELLER v2 (20000000-0000-4000-8000-000000000003) chứa user-provisioning:request/read + account-opening:request/read + branch:read
 db_ensure_role_assignment \
   "a1000000-0000-4000-8000-000000000001" \
   "$TELLER_IDENTITY_ID" \
@@ -384,6 +384,8 @@ db_ensure_role_assignment \
 # Thêm direct grant để hasGrant() luôn resolve đúng bất kể cache
 db_ensure_grant "$TELLER_IDENTITY_ID" "user-provisioning:request" "$BRANCH_ID"
 db_ensure_grant "$TELLER_IDENTITY_ID" "user-provisioning:read"    "$BRANCH_ID"
+db_ensure_grant "$TELLER_IDENTITY_ID" "account-opening:request"   "$BRANCH_ID"
+db_ensure_grant "$TELLER_IDENTITY_ID" "account-opening:read"      "$BRANCH_ID"
 
 # ---------------------------------------------------------------------------
 # Manager-01
@@ -394,8 +396,8 @@ MANAGER_KC_ID=$(kc_create_user "manager-01" "Manager" "01" "manager-01@local.tes
 
 db_ensure_identity "$MANAGER_IDENTITY_ID" "$MANAGER_KC_ID"
 
-# Role assignment BRANCH_MANAGER v1 → scope BRANCH=HO
-# BRANCH_MANAGER v1 (20000000-0000-4000-8000-000000000002) chứa user-provisioning:approve + read + branch:read
+# Role assignment BRANCH_MANAGER v2 → scope BRANCH
+# BRANCH_MANAGER v2 (20000000-0000-4000-8000-000000000004) chứa user-provisioning:approve/read + account-opening:approve/read + branch:read
 db_ensure_role_assignment \
   "a2000000-0000-4000-8000-000000000002" \
   "$MANAGER_IDENTITY_ID" \
@@ -405,6 +407,8 @@ db_ensure_role_assignment \
 
 db_ensure_grant "$MANAGER_IDENTITY_ID" "user-provisioning:approve" "$BRANCH_ID"
 db_ensure_grant "$MANAGER_IDENTITY_ID" "user-provisioning:read"    "$BRANCH_ID"
+db_ensure_grant "$MANAGER_IDENTITY_ID" "account-opening:approve"   "$BRANCH_ID"
+db_ensure_grant "$MANAGER_IDENTITY_ID" "account-opening:read"      "$BRANCH_ID"
 
 # ---------------------------------------------------------------------------
 # IAM Operator
@@ -442,14 +446,15 @@ echo -e "  ${GREEN}Users (mật khẩu tạm: ${TEMP_PASSWORD})${NC}"
 echo ""
 printf  "  %-16s %-30s %s\n" "Username" "Email" "Vai trò"
 printf  "  %-16s %-30s %s\n" "--------" "-----" "-------"
-printf  "  %-16s %-30s %s\n" "teller-01"   "teller-01@local.test"   "BANK_TELLER    → user-provisioning:request  BRANCH ${BRANCH_ID}"
-printf  "  %-16s %-30s %s\n" "manager-01"  "manager-01@local.test"  "BRANCH_MANAGER → user-provisioning:approve BRANCH ${BRANCH_ID}"
+printf  "  %-16s %-30s %s\n" "teller-01"   "teller-01@local.test"   "BANK_TELLER v2    → user-provisioning:request + account-opening:request BRANCH ${BRANCH_ID}"
+printf  "  %-16s %-30s %s\n" "manager-01"  "manager-01@local.test"  "BRANCH_MANAGER v2 → user-provisioning:approve + account-opening:approve BRANCH ${BRANCH_ID}"
 printf  "  %-16s %-30s %s\n" "iam-operator" "iam-operator@local.test" "CLI role: operator (apply/activate)"
 printf  "  %-16s %-30s %s\n" "iam-approver" "iam-approver@local.test" "CLI role: approver (approve role assignment)"
 echo ""
 echo "  Lưu ý:"
 echo "    - Lần đầu đăng nhập bắt buộc đổi mật khẩu (UPDATE_PASSWORD)"
-echo "    - teller-01 / manager-01 đăng nhập trang web qua core-banking-web client"
+echo "    - teller-01 đăng nhập Teller Portal (:3002) qua core-banking-teller client"
+echo "    - manager-01 đăng nhập Admin Portal (:3001) qua core-banking-admin client"
 echo "    - iam-operator / iam-approver dùng CLI (Device Authorization Flow)"
 echo "    - Branch ID đã được lưu vào: ${BRANCH_ID_FILE}"
 echo ""

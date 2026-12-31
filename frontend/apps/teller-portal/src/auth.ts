@@ -2,10 +2,17 @@ import NextAuth from "next-auth";
 import Keycloak from "next-auth/providers/keycloak";
 import { logDevJwtDiagnostics } from "@corebank/auth-utils/jwt-diagnostics";
 import { isKeycloakLogoutUrl } from "@corebank/auth-utils/keycloak-logout";
+import {
+  getJwtExpiresAtMs,
+  needsTokenRefresh,
+  REFRESH_ACCESS_TOKEN_ERROR,
+  refreshKeycloakAccessToken,
+} from "@corebank/auth-utils/keycloak-refresh";
 import { validateSecureUrl } from "@corebank/auth-utils/secure-url";
 
 const issuer = process.env.AUTH_KEYCLOAK_ISSUER;
 const authUrl = process.env.AUTH_URL;
+const clientId = process.env.AUTH_KEYCLOAK_ID ?? "core-banking-teller";
 const isProduction = process.env.NODE_ENV === "production";
 
 if (issuer) validateSecureUrl(issuer, "AUTH_KEYCLOAK_ISSUER", isProduction);
@@ -42,7 +49,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   providers: [
     Keycloak({
-      clientId: process.env.AUTH_KEYCLOAK_ID ?? "core-banking-teller",
+      clientId,
       clientSecret: "",
       issuer,
       authorization: { params: { scope: "openid profile email" } },
@@ -54,7 +61,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   pages: { signIn: "/login" },
   callbacks: {
     async redirect({ url, baseUrl }) {
-      const clientId = process.env.AUTH_KEYCLOAK_ID ?? "core-banking-teller";
       const postLogoutRedirectUri = new URL("/login", authUrl ?? baseUrl).toString();
       if (issuer && isKeycloakLogoutUrl(url, { issuer, clientId, postLogoutRedirectUri })) return url;
       try {
@@ -68,17 +74,61 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (account) {
         if (!account.access_token) throw new TypeError("Keycloak did not return an access token.");
         token.accessToken = account.access_token;
+        token.refreshToken = account.refresh_token;
+        token.accessTokenExpiresAt =
+          typeof account.expires_at === "number"
+            ? account.expires_at * 1000
+            : (getJwtExpiresAtMs(account.access_token) ?? undefined);
+        token.error = undefined;
         if (account.id_token) token.idToken = account.id_token;
+        logDevJwtDiagnostics("teller-portal", token.accessToken);
+        return token;
       }
+
+      const expiresAtMs =
+        token.accessTokenExpiresAt ?? getJwtExpiresAtMs(token.accessToken);
+      if (needsTokenRefresh(expiresAtMs)) {
+        const refreshed = await refreshKeycloakAccessToken({
+          issuer,
+          clientId,
+          refreshToken: token.refreshToken,
+          isProduction,
+        });
+        if (refreshed.ok) {
+          token.accessToken = refreshed.accessToken;
+          token.refreshToken = refreshed.refreshToken;
+          token.accessTokenExpiresAt = refreshed.expiresAtMs ?? undefined;
+          token.error = undefined;
+          if (refreshed.idToken) token.idToken = refreshed.idToken;
+        } else {
+          token.error = REFRESH_ACCESS_TOKEN_ERROR;
+        }
+      }
+
       logDevJwtDiagnostics("teller-portal", token.accessToken);
       return token;
     },
+    async session({ session, token }) {
+      if (token.error) {
+        session.error = token.error;
+      }
+      return session;
+    },
   },
 });
-signIn
+
+declare module "next-auth" {
+  interface Session {
+    error?: typeof REFRESH_ACCESS_TOKEN_ERROR;
+  }
+}
+
 declare module "next-auth/jwt" {
   interface JWT {
     accessToken?: string;
+    refreshToken?: string;
+    accessTokenExpiresAt?: number;
     idToken?: string;
+    error?: typeof REFRESH_ACCESS_TOKEN_ERROR;
   }
 }

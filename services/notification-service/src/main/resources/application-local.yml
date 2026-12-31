@@ -1,5 +1,9 @@
 # Local development overrides — Mailpit is the local SMTP catcher (port 1025)
 spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
   mail:

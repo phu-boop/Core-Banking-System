@@ -2,10 +2,10 @@
 
 **Feature Branch**: `account-opening-authorization`  
 **Created**: 2026-12-23  
-**Status**: PROPOSED — tài liệu thiết kế, **chưa có mã nguồn triển khai**  
+**Status**: IMPLEMENTED (Phase 1–4 — Teller-assisted Maker–Checker workflow, BFF/UI, token auto-refresh, reproducible realm/seed, integration tests & runbook)
 **Input**: Yêu cầu làm rõ “ai có quyền tạo tài khoản cho khách hàng” dựa trên hiện trạng repo, quy định pháp lý Việt Nam và thực tiễn vận hành ngân hàng.
 
-> **Cảnh báo phạm vi:** Tài liệu này là **đề xuất thiết kế** để triển khai. Các phần đánh dấu **PROPOSED** chưa tồn tại trong source. Không được coi tài liệu này là mô tả hành vi hiện tại của hệ thống. Hiện trạng thực tế được ghi rõ ở Mục 2.
+> **Ghi chú trạng thái:** Các mục Phase 1–4 cho luồng mở tài khoản thanh toán cá nhân VND (Maker–Checker) đã được triển khai trong mã nguồn (xem checklist cập nhật ở Mục 11 và hướng dẫn vận hành ở Mục 16). Các mục Ngoài phạm vi (tài khoản tổ chức, joint account, eKYC thật) vẫn chưa triển khai.
 
 ---
 
@@ -752,23 +752,24 @@ flowchart TD
 
 ### Phase 3 — Frontend (nếu làm UI)
 
-- [ ] Teller Portal:
-  - Trang `/accounts/open` (thay thế trạng thái BLOCKED): form nhập `partyId` (hoặc customer lookup khi có contract), `accountNumber`, `kycReference`, `customerRequestReference`, `branchId` lấy từ session/server config (không cho browser tự chọn branch tùy ý; validate server-side).
-  - BFF route handler gọi `POST /v1/account-opening-requests` bằng token server-side, gửi `Idempotency-Key`.
-  - Trang danh sách request của branch + chi tiết trạng thái.
-- [ ] Admin Portal / Branch Manager:
-  - Trang `/accounts/approvals` danh sách `PENDING_APPROVAL` theo branch; nút APPROVE/REJECT với reason; gọi `POST .../decisions` qua BFF.
+- [x] Teller Portal:
+  - Trang `/accounts/open` (`frontend/apps/teller-portal/src/app/accounts/open/page.tsx` + `account-opening-workspace.tsx`): form nhập `partyId`, `accountNumber`, `kycReference`, `customerRequestReference`, `note`; `branchId` lấy từ server config (`ACCOUNT_OPENING_BRANCH_ID ?? USER_PROVISIONING_BRANCH_ID`).
+  - BFF route handler gọi `POST /v1/account-opening-requests` bằng token server-side, gửi `Idempotency-Key`, kiểm tra same-origin và pass-through RFC 9457 `ProblemDetail`.
+  - Danh sách request của branch + trạng thái đã che số tài khoản.
+- [x] Admin Portal / Branch Manager:
+  - Trang `/accounts/approvals` (`frontend/apps/admin-portal/src/app/accounts/approvals/page.tsx` + `account-opening-approvals.tsx`) mặc định lọc `PENDING_APPROVAL`; nút APPROVE/REJECT với reason; gọi `POST .../decisions` qua BFF.
   - Không cho client tự quyết định quyền; server enforce.
-- [ ] Hiển thị lỗi rõ ràng: 403 branch/self-approval, 409 conflict, 422 party invalid, 503 service unavailable.
-- [ ] Không log token; xóa `console.log` token ở `frontend/apps/internet-banking/src/auth.ts` nếu chưa xử lý (theo báo cáo phân tích).
+- [x] Hiển thị lỗi rõ ràng: 403 branch/self-approval, 409 conflict, 422 party/branch invalid, 503 service unavailable.
+- [x] Không log raw access token (đã xóa `console.log` token ở `internet-banking/src/lib/server-session.ts` và `console.log("session", session)` ở `teller-portal/src/app/user-provisioning/page.tsx`); thêm dev-only safe claims logger `@corebank/auth-utils/jwt-diagnostics` và auto-refresh `@corebank/auth-utils/keycloak-refresh`.
 
 ### Phase 4 — Test, audit & rollout
 
-- [ ] Unit/integration/security tests theo Mục 10.
-- [ ] Cập nhật CI: chạy test account-service + identity-service; thêm frontend job nếu có UI.
-- [ ] Feature flag/rollout: bật permission/role cho pilot branch; theo dõi audit.
-- [ ] Tài liệu vận hành: quy trình teller tạo request, manager duyệt, xử lý lỗi/retry, thu hồi quyền.
-- [ ] Không chạy migration production khi chưa backup/review; tuân thủ quy trình migration hiện tại (account-service bật Flyway, identity tắt Flyway — cần chạy migrator theo README hiện có).
+- [x] Unit/integration/security tests theo Mục 10 (bao gồm concurrency 2 approve cùng lúc và branch client 404/inactive/503 trong `AccountOpeningEndpointIntegrationTests.java`).
+- [x] CI: `.github/workflows/ci.yml` chạy `account-service`, `identity-service`, `identity-provisioner` và frontend job (`@corebank/api-contracts`, `@corebank/auth-utils`, `internet-banking`, `admin-portal`, `teller-portal`).
+- [x] Đồng bộ Keycloak clients (`core-banking-teller`, `core-banking-admin`, `account-service-branch-reader`) vào `deploy/local/keycloak/realm-core-banking.json` và nâng `deploy/local/seed-user-provisioning-staff.sh` lên `BANK_TELLER` v2 / `BRANCH_MANAGER` v2.
+- [x] Hạ `spring.datasource.hikari.maximum-pool-size: 4` (`minimum-idle: 1`) trong `application-local.yml` cho toàn bộ 13 backend services có datasource.
+- [x] Tài liệu vận hành (xem Mục 16).
+- [ ] Rollout production: bật permission/role cho pilot branch; không chạy migration production khi chưa backup/review (`identity-service` tắt Flyway — chạy migrator thủ công; `account-service` tự chạy Flyway khi khởi động).
 
 ---
 
@@ -837,3 +838,32 @@ flowchart TD
 - `docs/api/API-CONTRACTS.md`
 - `docs/reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md`
 - `docs/architecture/SOURCE_CODE_ANALYSIS.md`
+- `frontend/apps/teller-portal/src/app/accounts/open/page.tsx`
+- `frontend/apps/admin-portal/src/app/accounts/approvals/page.tsx`
+- `deploy/local/keycloak/realm-core-banking.json`
+- `deploy/local/seed-user-provisioning-staff.sh`
+
+---
+
+## 16. Hướng dẫn vận hành (Runbook ngắn gọn)
+
+### 16.1 Migration & dữ liệu nền
+1. **Identity DB (`identity_schema`)**: chạy Flyway `V22__seed_account_opening_permissions.sql` bằng migrator (thêm `account-opening:{request,approve,read}`, publish `BANK_TELLER` v2 `20000000-0000-4000-8000-000000000003` và `BRANCH_MANAGER` v2 `20000000-0000-4000-8000-000000000004`).
+2. **Account DB (`account_schema`)**: `account-service` tự migrate `V3__create_account_opening_workflow.sql` khi khởi động (tạo bảng request, idempotency, append-only audit).
+3. **Keycloak**: realm import từ `deploy/local/keycloak/realm-core-banking.json` đã gồm `core-banking-teller` (`:3002`), `core-banking-admin` (`:3001`) với 3 audience mapper (`account-service`, `identity-service`, `identity-provisioner`), và service account `account-service-branch-reader` (audience `branch-service`, role `branch-reference-reader`).
+4. **Seed staff local**: chạy `deploy/local/seed-user-provisioning-staff.sh` với `LOCAL_BRANCH_ID=<branch-uuid>` để gán `BANK_TELLER` v2 cho `teller-01` và `BRANCH_MANAGER` v2 cho `manager-01`.
+
+### 16.2 Quy trình nghiệp vụ
+- **Teller (Maker)** đăng nhập `http://localhost:3002/accounts/open`, nhập `partyId` (UUID `INDIVIDUAL`/`ACTIVE`), `accountNumber`, `kycReference`, `customerRequestReference`, bấm gửi → tạo `PENDING_APPROVAL` (chưa tạo tài khoản).
+- **Branch Manager (Checker)** đăng nhập `http://localhost:3001/accounts/approvals`, chọn dòng `PENDING_APPROVAL`, đối chiếu KYC rồi chọn **APPROVE** (tạo tài khoản nguyên tử + audit trong 1 TX) hoặc **REJECT** (bắt buộc nhập lý do).
+
+### 16.3 Xử lý mã lỗi thường gặp
+| HTTP / Code | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| `401` | Access token hết hạn hoặc thiếu audience | Auth.js tự refresh bằng `refresh_token`; nếu refresh thất bại thì redirect `/login`. Kiểm tra audience mappers trên Keycloak. |
+| `403 ACCOUNT_OPENING.MAKER_CHECKER_VIOLATION` | Người duyệt trùng người khởi tạo | Dùng tài khoản Branch Manager khác để duyệt. |
+| `403` (branch grant) | User thiếu grant `account-opening:*` trên `branchId` | Kiểm tra `role_assignment` v2 và `scope_id == branchId`. |
+| `409 ACCOUNT_OPENING.PENDING_NUMBER_EXISTS` / `ACCOUNT.NUMBER_EXISTS` | Trùng số tài khoản đang chờ duyệt hoặc đã tồn tại | Kiểm tra danh sách hiện có, đổi số tài khoản nếu là yêu cầu mới. |
+| `409` (idempotency conflict) | Cùng `Idempotency-Key` nhưng payload khác | Tải lại trạng thái yêu cầu cũ trước khi gửi lại với key mới. |
+| `422 ACCOUNT_OPENING.BRANCH_NOT_ELIGIBLE` | Chi nhánh không tồn tại hoặc không `ACTIVE` | Kiểm tra `ACCOUNT_OPENING_BRANCH_ID` và `branch_schema.branch`. |
+| `503 BRANCH.SERVICE_UNAVAILABLE` | `account-service` chưa bật/sai secret `branch-service` hoặc `branch-service` down | Kiểm tra `ACCOUNT_BRANCH_VALIDATION_ENABLED=true`, `ACCOUNT_BRANCH_CLIENT_SECRET`, và `:8082/actuator/health`. |

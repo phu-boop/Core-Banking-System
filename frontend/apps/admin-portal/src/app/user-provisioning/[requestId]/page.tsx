@@ -12,7 +12,7 @@ export default async function UserProvisioningRequestDetailPage({
   params: Promise<{ requestId: string }>;
 }) {
   const session = await auth();
-  if (!session) redirect("/login");
+  if (!session || session.error === "RefreshAccessTokenError") redirect("/login");
   const { requestId } = await params;
   if (!isUuid(requestId)) notFound();
   return (

@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 
 export default async function UserProvisioningOperationsPage() {
   const session = await auth();
-  if (!session) redirect("/login");
+  if (!session || session.error === "RefreshAccessTokenError") redirect("/login");
   return (
     <ChannelShell
       appName="ADMIN PORTAL"

@@ -1,3 +1,9 @@
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
+
 branch:
   identity:
     base-url: ${IDENTITY_SERVICE_BASE_URL:http://localhost:8080}

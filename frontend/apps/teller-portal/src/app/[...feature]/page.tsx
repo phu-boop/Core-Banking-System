@@ -12,7 +12,7 @@ export default async function TellerFeaturePage({
   params: Promise<{ feature: string[] }>;
 }) {
   const session = await auth();
-  if (!session) redirect("/login");
+  if (!session || session.error === "RefreshAccessTokenError") redirect("/login");
   const { feature: path } = await params;
   const content = tellerCapabilities[path.join("/")];
   if (!content) notFound();

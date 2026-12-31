@@ -69,3 +69,50 @@ test("the web client has a separate role for the Party-scoped user directory", (
   ));
   assert.deepEqual(clientRoles, ["user-directory-reader"]);
 });
+
+test("teller and admin portal clients use PKCE and include Account, Identity and Provisioner audiences", () => {
+  for (const [clientId, port] of [
+    ["core-banking-teller", "3002"],
+    ["core-banking-admin", "3001"],
+  ]) {
+    const client = realm.clients.find((item) => item.clientId === clientId);
+    assert.ok(client, `missing client ${clientId}`);
+    assert.equal(client.publicClient, true);
+    assert.equal(client.standardFlowEnabled, true);
+    assert.equal(client.directAccessGrantsEnabled, false);
+    assert.equal(client.attributes["pkce.code.challenge.method"], "S256");
+    assert.equal(client.attributes["post.logout.redirect.uris"], `http://localhost:${port}/login`);
+    assert.deepEqual(client.webOrigins, [`http://localhost:${port}`]);
+
+    const audiences = client.protocolMappers
+      .filter((mapper) => mapper.protocolMapper === "oidc-audience-mapper")
+      .map((mapper) => mapper.config["included.client.audience"])
+      .sort();
+    assert.deepEqual(audiences, [
+      "account-service",
+      "identity-provisioner",
+      "identity-service",
+    ]);
+  }
+});
+
+test("account-service-branch-reader service account has branch-service audience and reader role", () => {
+  const client = realm.clients.find((item) => item.clientId === "account-service-branch-reader");
+  assert.ok(client);
+  assert.equal(client.publicClient, false);
+  assert.equal(client.serviceAccountsEnabled, true);
+  assert.ok(client.protocolMappers.some(
+    (mapper) =>
+      mapper.protocolMapper === "oidc-audience-mapper" &&
+      mapper.config["included.client.audience"] === "branch-service" &&
+      mapper.config["access.token.claim"] === "true",
+  ));
+  assert.deepEqual(
+    realm.roles.client["branch-service"]?.map((role) => role.name),
+    ["branch-reference-reader"],
+  );
+  const serviceAccount = realm.users?.find(
+    (user) => user.serviceAccountClientId === "account-service-branch-reader",
+  );
+  assert.deepEqual(serviceAccount?.clientRoles?.["branch-service"], ["branch-reference-reader"]);
+});

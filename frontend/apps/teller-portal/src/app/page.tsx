@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 
 export default async function TellerHome() {
   const session = await auth();
-  if (!session) redirect("/login");
+  if (!session || session.error === "RefreshAccessTokenError") redirect("/login");
   return (
     <ChannelShell
       appName="TELLER PORTAL"

@@ -11,6 +11,5 @@ export async function getServerAccessToken(): Promise<string | null> {
     cookieName: "internet.authjs.session-token",
     secureCookie: process.env.NODE_ENV === "production",
   });
-  console.log("getServerAccessToken", { token });
   return typeof token?.accessToken === "string" ? token.accessToken : null;
 }
