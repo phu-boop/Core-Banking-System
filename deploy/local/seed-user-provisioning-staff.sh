@@ -75,9 +75,9 @@ MANAGER_IDENTITY_ID="e2000000-0000-4000-8000-000000000002"
 OPERATOR_IDENTITY_ID="e3000000-0000-4000-8000-000000000003"
 APPROVER_IDENTITY_ID="e4000000-0000-4000-8000-000000000004"
 
-# BANK_TELLER v2 và BRANCH_MANAGER v2 từ migration V22 (bao gồm user-provisioning:* + account-opening:* + branch:read)
-TELLER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000003"
-MANAGER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000004"
+# BANK_TELLER v3 và BRANCH_MANAGER v3 từ migration V23 (bao gồm user-provisioning:* + account-opening:* + party:lookup + branch:read)
+TELLER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000005"
+MANAGER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000006"
 
 # ---------------------------------------------------------------------------
 # Colors
@@ -386,6 +386,7 @@ db_ensure_grant "$TELLER_IDENTITY_ID" "user-provisioning:request" "$BRANCH_ID"
 db_ensure_grant "$TELLER_IDENTITY_ID" "user-provisioning:read"    "$BRANCH_ID"
 db_ensure_grant "$TELLER_IDENTITY_ID" "account-opening:request"   "$BRANCH_ID"
 db_ensure_grant "$TELLER_IDENTITY_ID" "account-opening:read"      "$BRANCH_ID"
+db_ensure_grant "$TELLER_IDENTITY_ID" "party:lookup"              "$BRANCH_ID"
 
 # ---------------------------------------------------------------------------
 # Manager-01
@@ -409,6 +410,7 @@ db_ensure_grant "$MANAGER_IDENTITY_ID" "user-provisioning:approve" "$BRANCH_ID"
 db_ensure_grant "$MANAGER_IDENTITY_ID" "user-provisioning:read"    "$BRANCH_ID"
 db_ensure_grant "$MANAGER_IDENTITY_ID" "account-opening:approve"   "$BRANCH_ID"
 db_ensure_grant "$MANAGER_IDENTITY_ID" "account-opening:read"      "$BRANCH_ID"
+db_ensure_grant "$MANAGER_IDENTITY_ID" "party:lookup"              "$BRANCH_ID"
 
 # ---------------------------------------------------------------------------
 # IAM Operator
@@ -446,8 +448,8 @@ echo -e "  ${GREEN}Users (mật khẩu tạm: ${TEMP_PASSWORD})${NC}"
 echo ""
 printf  "  %-16s %-30s %s\n" "Username" "Email" "Vai trò"
 printf  "  %-16s %-30s %s\n" "--------" "-----" "-------"
-printf  "  %-16s %-30s %s\n" "teller-01"   "teller-01@local.test"   "BANK_TELLER v2    → user-provisioning:request + account-opening:request BRANCH ${BRANCH_ID}"
-printf  "  %-16s %-30s %s\n" "manager-01"  "manager-01@local.test"  "BRANCH_MANAGER v2 → user-provisioning:approve + account-opening:approve BRANCH ${BRANCH_ID}"
+printf  "  %-16s %-30s %s\n" "teller-01"   "teller-01@local.test"   "BANK_TELLER v3    → user-provisioning:request + account-opening:request + party:lookup BRANCH ${BRANCH_ID}"
+printf  "  %-16s %-30s %s\n" "manager-01"  "manager-01@local.test"  "BRANCH_MANAGER v3 → user-provisioning:approve + account-opening:approve + party:lookup BRANCH ${BRANCH_ID}"
 printf  "  %-16s %-30s %s\n" "iam-operator" "iam-operator@local.test" "CLI role: operator (apply/activate)"
 printf  "  %-16s %-30s %s\n" "iam-approver" "iam-approver@local.test" "CLI role: approver (approve role assignment)"
 echo ""

@@ -496,4 +496,106 @@ class PartyEndpointIntegrationTests {
                 .expiresAt(now.plusSeconds(300))
                 .build();
     }
+
+    @Test
+    void branchLookupFiltersByBranchQueryAndTypeWithoutExposingSensitiveProfileData() throws Exception {
+        UUID branchA = UUID.fromString("a8986a90-7d56-4e69-bf56-4819347adc49");
+        UUID branchB = UUID.fromString("b8986a90-7d56-4e69-bf56-4819347adc49");
+        UUID matchId = UUID.fromString("11111111-2222-4333-8444-555555555551");
+        UUID wildcardId = UUID.fromString("11111111-2222-4333-8444-555555555552");
+        UUID orgId = UUID.fromString("11111111-2222-4333-8444-555555555553");
+        UUID otherBranchId = UUID.fromString("11111111-2222-4333-8444-555555555554");
+
+        insertLookupParty(matchId, "INDIVIDUAL", "ACTIVE", "Nguyen Van An", branchA);
+        insertLookupParty(wildcardId, "INDIVIDUAL", "ACTIVE", "Test 100% Customer", branchA);
+        insertLookupParty(orgId, "ORGANIZATION", "ACTIVE", "Cong ty Nguyen", branchA);
+        insertLookupParty(otherBranchId, "INDIVIDUAL", "ACTIVE", "Nguyen Branch B", branchB);
+        jdbcTemplate.update("""
+                INSERT INTO party_schema.individual_profile
+                    (party_id, first_name, last_name, date_of_birth, national_id_hash)
+                VALUES (?, 'An', 'Nguyen', DATE '1990-01-01', ?)
+                """, matchId, "0123456789abcdef0123456789abcdef");
+
+        when(jwtDecoder.decode("branch-lookup-token")).thenReturn(
+                jwt("branch-lookup-token", "teller-subject", List.of()));
+        when(identityPrincipalClient.currentPrincipal("branch-lookup-token")).thenReturn(
+                new IdentityPrincipal(UUID.randomUUID(), null, List.of(
+                        new IdentityGrant("party:lookup", "BRANCH", branchA.toString()))));
+
+        ResponseEntity<String> found = restTemplate.exchange(
+                "/v1/customers?branchId=" + branchA + "&q=nguyen&partyType=INDIVIDUAL&status=ACTIVE&limit=10",
+                HttpMethod.GET, bearerEntity("branch-lookup-token"), String.class);
+        assertThat(found.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode json = objectMapper.readTree(found.getBody());
+        assertThat(json.get("total").asLong()).isEqualTo(1);
+        assertThat(json.get("items").get(0).get("partyId").asText()).isEqualTo(matchId.toString());
+        assertThat(found.getBody())
+                .doesNotContain("national_id_hash")
+                .doesNotContain("0123456789abcdef0123456789abcdef")
+                .doesNotContain("1990-01-01")
+                .doesNotContain("Nguyen Branch B");
+
+        // Wildcard '%' must be escaped, not match all customers
+        ResponseEntity<String> literalPercent = restTemplate.exchange(
+                java.net.URI.create("/v1/customers?branchId=" + branchA + "&q=100%25"),
+                HttpMethod.GET, bearerEntity("branch-lookup-token"), String.class);
+        assertThat(literalPercent.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(objectMapper.readTree(literalPercent.getBody()).get("total").asLong()).isEqualTo(1);
+        assertThat(objectMapper.readTree(literalPercent.getBody()).get("items").get(0).get("partyId").asText())
+                .isEqualTo(wildcardId.toString());
+
+        // Cross-branch lookup must fail 403
+        ResponseEntity<String> forbidden = restTemplate.exchange(
+                "/v1/customers?branchId=" + branchB,
+                HttpMethod.GET, bearerEntity("branch-lookup-token"), String.class);
+        assertThat(forbidden.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        // Missing party:lookup grant (only SELF party:read) must fail 403
+        when(jwtDecoder.decode("self-only-token")).thenReturn(
+                jwt("self-only-token", "cust-subject", List.of()));
+        when(identityPrincipalClient.currentPrincipal("self-only-token")).thenReturn(
+                new IdentityPrincipal(UUID.randomUUID(), matchId, List.of(
+                        new IdentityGrant("party:read", "SELF", matchId.toString()))));
+        ResponseEntity<String> selfDenied = restTemplate.exchange(
+                "/v1/customers?branchId=" + branchA,
+                HttpMethod.GET, bearerEntity("self-only-token"), String.class);
+        assertThat(selfDenied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void branchLookupRejectsInvalidLimitAndHandlesIdentityUnavailable() throws Exception {
+        UUID branchA = UUID.fromString("a8986a90-7d56-4e69-bf56-4819347adc49");
+        when(jwtDecoder.decode("lookup-ok")).thenReturn(jwt("lookup-ok", "teller", List.of()));
+        when(identityPrincipalClient.currentPrincipal("lookup-ok")).thenReturn(
+                new IdentityPrincipal(UUID.randomUUID(), null, List.of(
+                        new IdentityGrant("party:lookup", "BRANCH", branchA.toString()))));
+
+        ResponseEntity<String> badLimit = restTemplate.exchange(
+                "/v1/customers?branchId=" + branchA + "&limit=99",
+                HttpMethod.GET, bearerEntity("lookup-ok"), String.class);
+        assertThat(badLimit.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+
+        when(jwtDecoder.decode("lookup-down")).thenReturn(jwt("lookup-down", "teller", List.of()));
+        when(identityPrincipalClient.currentPrincipal("lookup-down"))
+                .thenThrow(new IdentityServiceUnavailableException(new RuntimeException("down")));
+        ResponseEntity<String> unavailable = restTemplate.exchange(
+                "/v1/customers?branchId=" + branchA,
+                HttpMethod.GET, bearerEntity("lookup-down"), String.class);
+        assertThat(unavailable.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    private void insertLookupParty(
+            UUID partyId, String partyType, String status, String displayName, UUID branchId) {
+        jdbcTemplate.update("""
+                INSERT INTO party_schema.party
+                    (party_id, party_type, status, display_name, managing_branch_id, version)
+                VALUES (?, ?, ?, ?, ?, 0)
+                """, partyId, partyType, status, displayName, branchId);
+    }
+
+    private HttpEntity<Void> bearerEntity(String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return new HttpEntity<>(headers);
+    }
 }

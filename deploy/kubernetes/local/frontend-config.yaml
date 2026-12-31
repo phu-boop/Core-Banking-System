@@ -9,6 +9,7 @@ metadata:
 data:
   AUTH_KEYCLOAK_ISSUER: https://auth.example.com/realms/core-banking
   ACCOUNT_API_BASE_URL: http://account-service:8085
+  PARTY_SERVICE_BASE_URL: http://party-service:8081
   TRANSFER_API_BASE_URL: http://transfer-service:8091
   NOTIFICATION_API_BASE_URL: http://notification-service:8088
   IDENTITY_PROVISIONER_API_BASE_URL: http://identity-provisioner:8084

@@ -1,6 +1,9 @@
 package com.banking.platform.party.application;
 
+import com.banking.platform.party.domain.PartyLookupResponse;
 import com.banking.platform.party.domain.PartyResponse;
+import com.banking.platform.party.domain.PartyStatus;
+import com.banking.platform.party.domain.PartyType;
 import com.banking.platform.party.application.port.out.PartyIdempotencyStore;
 import com.banking.platform.party.application.port.out.PartyRepository;
 import com.banking.platform.party.web.CreatePartyRequest;
@@ -80,6 +83,30 @@ public class PartyService {
     public PartyResponse get(UUID partyId) {
         return repository.findById(partyId)
                 .orElseThrow(() -> new PartyNotFoundException(partyId));
+    }
+
+    @Transactional(readOnly = true)
+    public PartyLookupResponse lookupByBranch(
+            UUID branchId, String query, PartyType partyType, PartyStatus status, int limit) {
+        if (branchId == null) {
+            throw new InvalidPartyException("branchId is required");
+        }
+        if (limit < 1 || limit > 50) {
+            throw new InvalidPartyException("limit must be between 1 and 50");
+        }
+        String normalizedQuery = null;
+        if (query != null) {
+            String trimmed = query.trim();
+            if (trimmed.length() > 100) {
+                throw new InvalidPartyException("q must not exceed 100 characters");
+            }
+            if (!trimmed.isEmpty()) {
+                normalizedQuery = trimmed;
+            }
+        }
+        var items = repository.searchByBranch(branchId, normalizedQuery, partyType, status, limit);
+        long total = repository.countByBranch(branchId, normalizedQuery, partyType, status);
+        return new PartyLookupResponse(branchId, items, total);
     }
 
     @Transactional

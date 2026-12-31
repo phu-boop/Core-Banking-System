@@ -25,4 +25,15 @@ public class PartyAuthorizationService {
             throw new AccessDeniedException("Matching Identity Party grant is required");
         }
     }
+
+    public void requireBranchLookup(String accessToken, UUID branchId) {
+        IdentityPrincipal principal = identityPrincipalClient.currentPrincipal(accessToken);
+        boolean hasBranchGrant = principal.grants().stream().anyMatch(grant ->
+                "party:lookup".equals(grant.permission())
+                        && "BRANCH".equals(grant.scopeType())
+                        && branchId.toString().equals(grant.scopeId()));
+        if (!hasBranchGrant) {
+            throw new AccessDeniedException("Branch party:lookup grant is required");
+        }
+    }
 }

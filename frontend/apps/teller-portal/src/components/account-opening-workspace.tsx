@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
 import { StatusBadge } from "@corebank/ui/status-badge";
+import { CustomerLookupInput } from "./customer-lookup-input";
 import {
   accountOpeningErrorMessage,
   accountOpeningStatusLabel,
@@ -184,15 +185,10 @@ export function AccountOpeningWorkspace() {
         </div>
 
         <form className="bank-form" onSubmit={(e) => void handleSubmit(e)} noValidate>
-          <label>
-            Party ID (UUID khách hàng cá nhân ACTIVE) <span aria-hidden="true">*</span>
-            <input
-              required
-              value={form.partyId}
-              onChange={(e) => setForm((prev) => ({ ...prev, partyId: e.target.value }))}
-              placeholder="c1000000-0000-4000-8000-000000000001"
-            />
-          </label>
+          <CustomerLookupInput
+            onChange={(partyId) => setForm((prev) => ({ ...prev, partyId }))}
+            value={form.partyId}
+          />
           <label>
             Số tài khoản đề xuất (6–34 ký tự) <span aria-hidden="true">*</span>
             <input

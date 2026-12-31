@@ -16,6 +16,7 @@ import {
 } from "@corebank/api-contracts/user-provisioning";
 import type { ProvisioningList, ProvisioningRequest } from "@corebank/api-contracts/user-provisioning";
 import { ProvisioningErrorNotice, type ProvisioningErrorState } from "./provisioning-error-notice";
+import { CustomerLookupInput } from "./customer-lookup-input";
 import { toastForError } from "@/lib/api-error";
 
 const STATUS_FILTERS = [
@@ -324,17 +325,14 @@ export function UserProvisioningWorkspace() {
             </label>
 
             {form.requestType === "LINK_EXISTING_PARTY" ? (
-              <label className="full-row">
-                Party ID (UUID) <span aria-hidden="true">*</span>
-                <input
-                  autoComplete="off"
-                  maxLength={36}
-                  required
+              <div className="full-row">
+                <CustomerLookupInput
+                  label="Party ID (UUID)"
+                  onChange={(partyId) => updateField("partyId", partyId)}
                   value={form.partyId}
-                  onChange={(event) => updateField("partyId", event.target.value)}
                 />
                 <small>Party phải tồn tại và thuộc quyền xử lý của chi nhánh; backend sẽ kiểm tra lại.</small>
-              </label>
+              </div>
             ) : (
               <>
                 <label className="full-row">

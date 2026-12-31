@@ -2,9 +2,11 @@ package com.banking.platform.party.web;
 
 import com.banking.platform.party.application.PartyService;
 import com.banking.platform.party.application.PartyAuthorizationService;
+import com.banking.platform.party.domain.PartyLookupResponse;
 import com.banking.platform.party.domain.PartyResponse;
+import com.banking.platform.party.domain.PartyStatus;
+import com.banking.platform.party.domain.PartyType;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -46,6 +49,18 @@ public class PartyController {
         PartyResponse response = partyService.create(request, actor(jwt),
                 idempotencyKey, correlationId);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping
+    public PartyLookupResponse lookup(
+            @RequestParam UUID branchId,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) PartyType partyType,
+            @RequestParam(required = false) PartyStatus status,
+            @RequestParam(defaultValue = "20") int limit,
+            @AuthenticationPrincipal Jwt jwt) {
+        partyAuthorization.requireBranchLookup(jwt.getTokenValue(), branchId);
+        return partyService.lookupByBranch(branchId, q, partyType, status, limit);
     }
 
     @GetMapping("/{partyId}")

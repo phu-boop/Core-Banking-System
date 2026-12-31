@@ -92,6 +92,7 @@ test("teller and admin portal clients use PKCE and include Account, Identity and
       "account-service",
       "identity-provisioner",
       "identity-service",
+      "party-service",
     ]);
   }
 });

@@ -5,9 +5,12 @@ import com.banking.platform.party.application.UpdatePartyCommand;
 import com.banking.platform.party.application.port.out.PartyRepository;
 import com.banking.platform.party.domain.PartyResponse;
 import com.banking.platform.party.domain.PartyStatus;
+import com.banking.platform.party.domain.PartySummaryResponse;
 import com.banking.platform.party.domain.PartyType;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -63,6 +66,69 @@ public class JdbcPartyRepository implements PartyRepository {
                         rs.getTimestamp("updated_at").toInstant()),
                 partyId);
         return rows.stream().findFirst();
+    }
+
+    @Override
+    public List<PartySummaryResponse> searchByBranch(
+            UUID branchId, String query, PartyType partyType, PartyStatus status, int limit) {
+        List<Object> params = new ArrayList<>();
+        String where = buildBranchFilter(branchId, query, partyType, status, params);
+        params.add(limit);
+        return jdbcTemplate.query("""
+                SELECT party_id, party_type, status, display_name, managing_branch_id, created_at
+                FROM party_schema.party
+                """ + where + """
+                ORDER BY created_at DESC, party_id ASC
+                LIMIT ?
+                """,
+                (rs, rowNum) -> new PartySummaryResponse(
+                        rs.getObject("party_id", UUID.class),
+                        PartyType.valueOf(rs.getString("party_type")),
+                        PartyStatus.valueOf(rs.getString("status")),
+                        rs.getString("display_name"),
+                        rs.getObject("managing_branch_id", UUID.class),
+                        rs.getTimestamp("created_at").toInstant()),
+                params.toArray());
+    }
+
+    @Override
+    public long countByBranch(
+            UUID branchId, String query, PartyType partyType, PartyStatus status) {
+        List<Object> params = new ArrayList<>();
+        String where = buildBranchFilter(branchId, query, partyType, status, params);
+        Long total = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM party_schema.party " + where,
+                Long.class,
+                params.toArray());
+        return total == null ? 0L : total;
+    }
+
+    private static String buildBranchFilter(
+            UUID branchId, String query, PartyType partyType, PartyStatus status,
+            List<Object> params) {
+        StringBuilder where = new StringBuilder(" WHERE managing_branch_id = ? ");
+        params.add(branchId);
+        if (partyType != null) {
+            where.append(" AND party_type = ? ");
+            params.add(partyType.name());
+        }
+        if (status != null) {
+            where.append(" AND status = ? ");
+            params.add(status.name());
+        }
+        if (query != null && !query.isBlank()) {
+            String escaped = escapeLike(query);
+            where.append(" AND (display_name ILIKE ? ESCAPE '\\' OR party_id::text ILIKE ? ESCAPE '\\') ");
+            params.add("%" + escaped + "%");
+            params.add(escaped + "%");
+        }
+        return where.toString();
+    }
+
+    private static String escapeLike(String raw) {
+        return raw.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     @Transactional
