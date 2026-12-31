@@ -10,30 +10,39 @@ import com.banking.platform.transfer.integration.CorporateApprovalClient;
 import com.banking.platform.transfer.integration.PaymentSubmissionClient;
 import com.banking.platform.transfer.application.port.out.TransferRepository;
 import com.banking.platform.transfer.application.port.out.TransferRepository.IdempotencyRecord;
+import com.banking.platform.transfer.domain.PaymentSubmissionResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
 
 @Service
 public class ApprovalEnforcedTransferService {
+    private static final Logger LOGGER =
+            LoggerFactory.getLogger(ApprovalEnforcedTransferService.class);
+
     private final TransferRepository repository;
     private final CorporateApprovalClient corporate;
     private final ExecutionAdapter executionAdapter;
     private final PaymentSubmissionClient payment;
 
-    @Autowired
     public ApprovalEnforcedTransferService(TransferRepository repository,
                                            CorporateApprovalClient corporate,
                                            ExecutionAdapter executionAdapter) {
         this(repository, corporate, executionAdapter, null);
     }
 
+    @Autowired
     public ApprovalEnforcedTransferService(TransferRepository repository,
                                            CorporateApprovalClient corporate,
                                            ExecutionAdapter executionAdapter,
@@ -80,23 +89,7 @@ public class ApprovalEnforcedTransferService {
             repository.saveIdempotency(idempotencyKey, actor, request.organizationId(),
                     operation, payloadHash, transferId);
         }
-        if (transferStatus == TransferStatus.APPROVED
-                && "INTERBANK".equalsIgnoreCase(request.operationType())
-                && payment != null) {
-            com.banking.platform.transfer.domain.PaymentSubmissionResponse submission =
-                    payment.submit(transferId, request.operationReference(),
-                            request.amount(), request.currency(), accessToken, correlationId);
-            repository.updatePayment(transferId, submission.paymentId(),
-                    submission.status(),
-                    submission.status().equals("UNRESOLVED")
-                            ? TransferStatus.UNRESOLVED_INTERBANK
-                            : TransferStatus.PENDING_INTERBANK);
-            repository.audit(transferId, actor, "SUBMIT_INTERBANK",
-                    approval.approvalId(), approval.policyVersion(),
-                    "PENDING_INTERBANK:" + submission.status(), correlationId);
-            return repository.find(transferId).orElse(transfer);
-        }
-        return transfer;
+        return submitInterbankIfEligible(transfer, accessToken, actor, correlationId);
     }
 
     @Transactional(readOnly = true)
@@ -109,7 +102,11 @@ public class ApprovalEnforcedTransferService {
                                           String accessToken, String actor, String correlationId) {
         TransferRecord transfer = get(transferId);
         if (transfer.status() == TransferStatus.REJECTED
-                || transfer.status() == TransferStatus.EXECUTION_REQUESTED) {
+                || transfer.status() == TransferStatus.EXECUTION_REQUESTED
+                || transfer.status() == TransferStatus.PENDING_INTERBANK
+                || transfer.status() == TransferStatus.UNRESOLVED_INTERBANK
+                || transfer.status() == TransferStatus.INTERBANK_SETTLED
+                || transfer.status() == TransferStatus.INTERBANK_FAILED) {
             return transfer;
         }
         CorporateApprovalResponse approval = corporate.getRequest(
@@ -119,7 +116,76 @@ public class ApprovalEnforcedTransferService {
                 approval.policyVersion(), approval.status(), status);
         repository.audit(transfer.transferId(), actor, "REFRESH_APPROVAL",
                 approval.approvalId(), approval.policyVersion(), approval.status(), correlationId);
-        return get(transfer.transferId());
+        TransferRecord updated = get(transfer.transferId());
+        return submitInterbankIfEligible(updated, accessToken, actor, correlationId);
+    }
+
+    private TransferRecord submitInterbankIfEligible(TransferRecord transfer,
+                                                     String accessToken,
+                                                     String actor,
+                                                     String correlationId) {
+        if (transfer.status() != TransferStatus.APPROVED
+                || !"INTERBANK".equalsIgnoreCase(transfer.operationType())
+                || payment == null
+                || transfer.paymentRequestId() != null) {
+            return transfer;
+        }
+        UUID transferId = transfer.transferId();
+        String idempotencyKey = "transfer:" + transferId + ":payment-submit";
+        try {
+            PaymentSubmissionResponse submission = payment.submit(
+                    transferId, transfer.operationReference(), transfer.amount(),
+                    transfer.currency(), idempotencyKey, accessToken, correlationId);
+            if (submission == null || submission.paymentId() == null) {
+                LOGGER.warn("Interbank payment submission returned empty response; transferId={}",
+                        transferId);
+                repository.updatePayment(transferId, null, "UNRESOLVED_SUBMISSION",
+                        TransferStatus.UNRESOLVED_INTERBANK);
+                repository.audit(transferId, actor, "SUBMIT_INTERBANK",
+                        transfer.approvalRequestId(), transfer.approvalPolicyVersion(),
+                        "UNRESOLVED_INTERBANK:EMPTY_RESPONSE", correlationId);
+                return repository.find(transferId).orElse(transfer);
+            }
+            TransferStatus nextStatus = switch (submission.status()) {
+                case "SETTLED" -> TransferStatus.INTERBANK_SETTLED;
+                case "FAILED" -> TransferStatus.INTERBANK_FAILED;
+                case "UNRESOLVED" -> TransferStatus.UNRESOLVED_INTERBANK;
+                default -> TransferStatus.PENDING_INTERBANK;
+            };
+            repository.updatePayment(transferId, submission.paymentId(),
+                    submission.status(), nextStatus);
+            repository.audit(transferId, actor, "SUBMIT_INTERBANK",
+                    transfer.approvalRequestId(), transfer.approvalPolicyVersion(),
+                    nextStatus.name() + ":" + submission.status(), correlationId);
+            return repository.find(transferId).orElse(transfer);
+        } catch (HttpClientErrorException ex) {
+            if (ex.getStatusCode().value() == HttpStatus.REQUEST_TIMEOUT.value()
+                    || ex.getStatusCode().value() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+                LOGGER.warn("Interbank payment submission outcome unknown (HTTP {}); transferId={}",
+                        ex.getStatusCode().value(), transferId);
+                repository.updatePayment(transferId, null, "UNRESOLVED_SUBMISSION",
+                        TransferStatus.UNRESOLVED_INTERBANK);
+                repository.audit(transferId, actor, "SUBMIT_INTERBANK",
+                        transfer.approvalRequestId(), transfer.approvalPolicyVersion(),
+                        "UNRESOLVED_INTERBANK:HTTP_" + ex.getStatusCode().value(), correlationId);
+                return repository.find(transferId).orElse(transfer);
+            }
+            LOGGER.warn("Interbank payment submission rejected (HTTP {}); transferId={}",
+                    ex.getStatusCode().value(), transferId);
+            repository.audit(transferId, actor, "SUBMIT_INTERBANK_REJECTED",
+                    transfer.approvalRequestId(), transfer.approvalPolicyVersion(),
+                    "HTTP_" + ex.getStatusCode().value(), correlationId);
+            return repository.find(transferId).orElse(transfer);
+        } catch (RestClientException ex) {
+            LOGGER.warn("Interbank payment submission outcome is unresolved; transferId={}",
+                    transferId, ex);
+            repository.updatePayment(transferId, null, "UNRESOLVED_SUBMISSION",
+                    TransferStatus.UNRESOLVED_INTERBANK);
+            repository.audit(transferId, actor, "SUBMIT_INTERBANK",
+                    transfer.approvalRequestId(), transfer.approvalPolicyVersion(),
+                    "UNRESOLVED_INTERBANK:OUTCOME_UNKNOWN", correlationId);
+            return repository.find(transferId).orElse(transfer);
+        }
     }
 
     @Transactional

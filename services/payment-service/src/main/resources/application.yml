@@ -22,6 +22,9 @@ spring:
     default-schema: payment_schema
 
 payment:
+  provider:
+    mock:
+      enabled: ${PAYMENT_PROVIDER_MOCK_ENABLED:false}
   outbox:
     enabled: ${PAYMENT_OUTBOX_ENABLED:true}
     poll-delay-ms: ${PAYMENT_OUTBOX_POLL_DELAY_MS:1000}

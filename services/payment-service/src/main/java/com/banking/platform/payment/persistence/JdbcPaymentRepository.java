@@ -34,6 +34,12 @@ public class JdbcPaymentRepository implements PaymentRepository {
                 rs -> rs.next() ? Optional.of(map(rs)) : Optional.empty(), paymentId);
     }
 
+    @Override
+    public Optional<PaymentRecord> findForUpdate(UUID paymentId) {
+        return jdbc.query("SELECT * FROM payment_schema.payments WHERE payment_id=? FOR UPDATE",
+                rs -> rs.next() ? Optional.of(map(rs)) : Optional.empty(), paymentId);
+    }
+
     public Optional<IdempotencyRecord> findIdempotency(String key, String actor,
                                                         String operation, String businessScope) {
         return jdbc.query("SELECT payment_id,payload_hash FROM payment_schema.payment_idempotency " +
@@ -127,7 +133,12 @@ public class JdbcPaymentRepository implements PaymentRepository {
             if (held == 0) {
                 continue;
             }
-            updateStatus(submission.paymentId(), PaymentStatus.UNRESOLVED, null);
+            boolean updated = updateStatusIfNotTerminal(
+                    submission.paymentId(), PaymentStatus.UNRESOLVED, null);
+            if (!updated) {
+                resolveSubmission(submission.paymentId());
+                continue;
+            }
             recordOutcome(submission.paymentId(), UUID.randomUUID(), "UNRESOLVED",
                     "OUTBOX_LEASE_EXPIRED", null, submission.correlationId());
             audit(submission.paymentId(), submission.actor(), "PROVIDER_SUBMIT",
@@ -157,12 +168,12 @@ public class JdbcPaymentRepository implements PaymentRepository {
             return false;
         }
 
-        PaymentRecord current = find(dispatch.paymentId()).orElseThrow();
-        if (current.status() == PaymentStatus.SETTLED
-                || current.status() == PaymentStatus.FAILED) {
+        boolean transitioned = updateStatusIfNotTerminal(
+                dispatch.paymentId(), status, providerReference);
+        if (!transitioned) {
+            resolveSubmission(dispatch.paymentId());
             return true;
         }
-        updateStatus(dispatch.paymentId(), status, providerReference);
         if (status != PaymentStatus.PENDING_SUBMISSION) {
             recordOutcome(dispatch.paymentId(), UUID.randomUUID(), status.name(),
                     outcomeSource, providerReference, dispatch.correlationId());
@@ -186,6 +197,17 @@ public class JdbcPaymentRepository implements PaymentRepository {
     public void updateStatus(UUID paymentId, PaymentStatus status, String providerReference) {
         jdbc.update("UPDATE payment_schema.payments SET status=?,provider_reference=COALESCE(?,provider_reference),updated_at=? WHERE payment_id=?",
                 status.name(), providerReference, Timestamp.from(Instant.now()), paymentId);
+    }
+
+    @Override
+    public boolean updateStatusIfNotTerminal(
+            UUID paymentId, PaymentStatus status, String providerReference) {
+        int updated = jdbc.update(
+                "UPDATE payment_schema.payments "
+                        + "SET status=?, provider_reference=COALESCE(?,provider_reference), updated_at=? "
+                        + "WHERE payment_id=? AND status NOT IN ('SETTLED', 'FAILED')",
+                status.name(), providerReference, Timestamp.from(Instant.now()), paymentId);
+        return updated == 1;
     }
 
     public void recordOutcome(UUID paymentId, UUID outcomeId, String outcome,

@@ -179,4 +179,40 @@ class PaymentRepositoryIntegrationTests {
                 .extracting(record -> record.payloadHash())
                 .isEqualTo("payload-hash");
     }
+
+    @Test
+    void terminalStatusCannotBeOverwrittenByConditionalUpdateOrExpiredLease() {
+        UUID paymentId = UUID.randomUUID();
+        Instant now = Instant.now();
+        PaymentRecord payment = new PaymentRecord(
+                paymentId, UUID.randomUUID(), new BigDecimal("500.0000"), "VND",
+                "dest-reference", PaymentStatus.PENDING_SUBMISSION, null,
+                "correlation", now, now);
+
+        repository.insert(payment);
+        repository.enqueueSubmission(paymentId, "actor");
+        repository.claimNextSubmission(UUID.randomUUID(), now, now.plusSeconds(1));
+
+        assertThat(repository.updateStatusIfNotTerminal(
+                paymentId, PaymentStatus.SETTLED, "prov-ref-1")).isTrue();
+        assertThat(repository.updateStatusIfNotTerminal(
+                paymentId, PaymentStatus.FAILED, "prov-ref-stale")).isFalse();
+        assertThat(repository.find(paymentId))
+                .isPresent()
+                .get()
+                .extracting(PaymentRecord::status, PaymentRecord::providerReference)
+                .containsExactly(PaymentStatus.SETTLED, "prov-ref-1");
+
+        int held = repository.markExpiredSubmissionsForReconciliation(now.plusSeconds(2));
+        assertThat(held).isZero();
+        assertThat(repository.find(paymentId))
+                .isPresent()
+                .get()
+                .extracting(PaymentRecord::status)
+                .isEqualTo(PaymentStatus.SETTLED);
+        assertThat(jdbc.queryForObject("""
+                SELECT status FROM payment_schema.payment_submission_outbox
+                WHERE payment_id = ?
+                """, String.class, paymentId)).isEqualTo("COMPLETED");
+    }
 }

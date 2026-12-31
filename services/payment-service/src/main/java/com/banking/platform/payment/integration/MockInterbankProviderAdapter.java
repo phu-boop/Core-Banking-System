@@ -7,9 +7,13 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
+@Profile("!production")
+@ConditionalOnProperty(name = "payment.provider.mock.enabled", havingValue = "true")
 public class MockInterbankProviderAdapter implements InterbankProvider {
     private final Map<UUID, String> outcomes = new ConcurrentHashMap<>();
 

@@ -7,3 +7,6 @@ spring:
 payment:
   security:
     allow-http: true
+  provider:
+    mock:
+      enabled: true

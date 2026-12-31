@@ -18,10 +18,16 @@ public class PaymentSubmissionClient {
 
     public PaymentSubmissionResponse submit(UUID transferId, String destinationReference,
                                             BigDecimal amount, String currency,
-                                            String accessToken, String correlationId) {
+                                            String idempotencyKey, String accessToken,
+                                            String correlationId) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Idempotency-Key is required for interbank payment submission");
+        }
         return restClient.post()
                 .uri("/internal/payments")
                 .header("Authorization", "Bearer " + accessToken)
+                .header("Idempotency-Key", idempotencyKey)
                 .header("X-Correlation-Id", correlationId)
                 .body(new SubmitPaymentRequest(transferId, destinationReference, amount, currency, correlationId))
                 .retrieve()

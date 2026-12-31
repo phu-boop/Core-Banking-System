@@ -12,6 +12,8 @@ public interface PaymentRepository {
 
     Optional<PaymentRecord> find(UUID paymentId);
 
+    Optional<PaymentRecord> findForUpdate(UUID paymentId);
+
     Optional<IdempotencyRecord> findIdempotency(
             String key, String actor, String operation, String businessScope);
 
@@ -31,6 +33,9 @@ public interface PaymentRepository {
     void resolveSubmission(UUID paymentId);
 
     void updateStatus(UUID paymentId, PaymentStatus status, String providerReference);
+
+    boolean updateStatusIfNotTerminal(
+            UUID paymentId, PaymentStatus status, String providerReference);
 
     void recordOutcome(UUID paymentId, UUID outcomeId, String outcome,
                        String outcomeSource, String providerReference, String correlationId);

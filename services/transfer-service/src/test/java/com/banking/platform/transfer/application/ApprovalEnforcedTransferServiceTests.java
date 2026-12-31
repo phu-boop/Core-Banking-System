@@ -24,6 +24,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.web.client.ResourceAccessException;
 
 class ApprovalEnforcedTransferServiceTests {
     private TransferRepository repository;
@@ -130,20 +132,118 @@ class ApprovalEnforcedTransferServiceTests {
                 approvalId, organizationId, "INTERBANK", "dest-1", 1,
                 "APPROVED", null, Instant.now(), Instant.now());
         when(corporate.createRequest(any(), any(), any(), any(), any())).thenReturn(approval);
-        when(payment.submit(any(), any(), any(), any(), any(), any()))
+        when(payment.submit(any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(new PaymentSubmissionResponse(
                         paymentId, "PENDING_SUBMISSION", null, "corr"));
         when(repository.find(any())).thenAnswer(invocation ->
                 Optional.of(transfer((UUID) invocation.getArgument(0),
                         TransferStatus.PENDING_INTERBANK)));
 
-        TransferRecord result = service.submit(
-                request, "idem-interbank", "maker", "token", "corr");
+        service.submit(request, "idem-interbank", "maker", "token", "corr");
 
-        verify(payment).submit(any(), any(), any(), any(), any(), any());
-        verify(repository).updatePayment(any(), eq(paymentId),
+        ArgumentCaptor<UUID> transferIdCaptor = ArgumentCaptor.forClass(UUID.class);
+        ArgumentCaptor<String> idempotencyCaptor = ArgumentCaptor.forClass(String.class);
+        verify(payment).submit(transferIdCaptor.capture(), eq("dest-1"),
+                eq(new BigDecimal("100.00")), eq("VND"),
+                idempotencyCaptor.capture(), eq("token"), eq("corr"));
+        assertEquals("transfer:" + transferIdCaptor.getValue() + ":payment-submit",
+                idempotencyCaptor.getValue());
+        verify(repository).updatePayment(eq(transferIdCaptor.getValue()), eq(paymentId),
                 eq("PENDING_SUBMISSION"), eq(TransferStatus.PENDING_INTERBANK));
         verify(execution, never()).requestExecution(any());
+    }
+
+    @Test
+    void deferredApprovalRefreshSubmitsApprovedInterbankTransferWithIdempotencyKey() {
+        repository = mock(TransferRepository.class);
+        corporate = mock(CorporateApprovalClient.class);
+        execution = mock(ExecutionAdapter.class);
+        PaymentSubmissionClient payment = mock(PaymentSubmissionClient.class);
+        service = new ApprovalEnforcedTransferService(repository, corporate, execution, payment);
+
+        UUID transferId = UUID.randomUUID();
+        UUID organizationId = UUID.randomUUID();
+        UUID approvalId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+        Instant now = Instant.now();
+        TransferRecord pending = new TransferRecord(
+                transferId, organizationId, "INTERBANK", "dest-2",
+                new BigDecimal("250.00"), "VND", approvalId, 1, "PENDING",
+                TransferStatus.PENDING_APPROVAL, "maker", "corr", now, now);
+        TransferRecord approved = new TransferRecord(
+                transferId, organizationId, "INTERBANK", "dest-2",
+                new BigDecimal("250.00"), "VND", approvalId, 1, "APPROVED",
+                TransferStatus.APPROVED, "maker", "corr", now, now);
+        TransferRecord pendingInterbank = new TransferRecord(
+                transferId, organizationId, "INTERBANK", "dest-2",
+                new BigDecimal("250.00"), "VND", approvalId, 1, "APPROVED",
+                TransferStatus.PENDING_INTERBANK, "maker", "corr", now, now,
+                paymentId, "PENDING_SUBMISSION");
+        when(repository.find(transferId)).thenReturn(
+                Optional.of(pending), Optional.of(approved), Optional.of(pendingInterbank));
+        when(corporate.getRequest(organizationId, approvalId, "token", "corr"))
+                .thenReturn(new CorporateApprovalResponse(
+                        approvalId, organizationId, "INTERBANK", "dest-2", 1,
+                        "APPROVED", null, now, now));
+        when(payment.submit(transferId, "dest-2", new BigDecimal("250.00"), "VND",
+                "transfer:" + transferId + ":payment-submit", "token", "corr"))
+                .thenReturn(new PaymentSubmissionResponse(
+                        paymentId, "PENDING_SUBMISSION", null, "corr"));
+
+        TransferRecord result = service.refreshApproval(
+                organizationId, transferId, "token", "checker", "corr");
+
+        assertEquals(TransferStatus.PENDING_INTERBANK, result.status());
+        verify(payment).submit(transferId, "dest-2", new BigDecimal("250.00"), "VND",
+                "transfer:" + transferId + ":payment-submit", "token", "corr");
+        verify(repository).updatePayment(transferId, paymentId,
+                "PENDING_SUBMISSION", TransferStatus.PENDING_INTERBANK);
+    }
+
+    @Test
+    void paymentSubmissionTimeoutMarksTransferUnresolvedWithoutThrowing() {
+        repository = mock(TransferRepository.class);
+        corporate = mock(CorporateApprovalClient.class);
+        execution = mock(ExecutionAdapter.class);
+        PaymentSubmissionClient payment = mock(PaymentSubmissionClient.class);
+        service = new ApprovalEnforcedTransferService(repository, corporate, execution, payment);
+
+        UUID organizationId = UUID.randomUUID();
+        UUID approvalId = UUID.randomUUID();
+        SubmitTransferRequest request = new SubmitTransferRequest(
+                organizationId, "INTERBANK", "dest-timeout",
+                new BigDecimal("300.00"), "VND");
+        CorporateApprovalResponse approval = new CorporateApprovalResponse(
+                approvalId, organizationId, "INTERBANK", "dest-timeout", 1,
+                "APPROVED", null, Instant.now(), Instant.now());
+        when(corporate.createRequest(any(), any(), any(), any(), any())).thenReturn(approval);
+        when(payment.submit(any(), any(), any(), any(), any(), any(), any()))
+                .thenThrow(new ResourceAccessException("Read timed out"));
+        when(repository.find(any())).thenAnswer(invocation ->
+                Optional.of(transfer((UUID) invocation.getArgument(0),
+                        TransferStatus.UNRESOLVED_INTERBANK)));
+
+        TransferRecord result = service.submit(
+                request, "idem-timeout", "maker", "token", "corr");
+
+        assertEquals(TransferStatus.UNRESOLVED_INTERBANK, result.status());
+        verify(repository).updatePayment(any(), eq(null),
+                eq("UNRESOLVED_SUBMISSION"), eq(TransferStatus.UNRESOLVED_INTERBANK));
+        verify(execution, never()).requestExecution(any());
+    }
+
+    @Test
+    void refreshApprovalDoesNotOverwriteTerminalOrInFlightInterbankStatus() {
+        UUID transferId = UUID.randomUUID();
+        TransferRecord settled = transfer(transferId, TransferStatus.INTERBANK_SETTLED);
+        when(repository.find(transferId)).thenReturn(Optional.of(settled));
+
+        TransferRecord result = service.refreshApproval(
+                settled.organizationId(), transferId, "token", "checker", "corr");
+
+        assertEquals(TransferStatus.INTERBANK_SETTLED, result.status());
+        verify(corporate, never()).getRequest(any(), any(), any(), any());
+        verify(repository, never()).updateApproval(any(), any(), any(), any(), any());
     }
 
     private TransferRecord transfer(UUID transferId, TransferStatus status) {

@@ -23,7 +23,7 @@ test("web client uses authorization code with PKCE and an exact local callback",
   assert.deepEqual(client.webOrigins, ["http://localhost:3000"]);
 });
 
-test("web client access tokens include Identity, Account, Transfer and Notification audiences", () => {
+test("web client access tokens include Identity, Account, Transfer, Notification and Payment audiences", () => {
   const client = realm.clients.find((item) => item.clientId === "core-banking-web");
   const audienceMappers = client?.protocolMappers.filter(
     (mapper) => mapper.protocolMapper === "oidc-audience-mapper",
@@ -31,7 +31,7 @@ test("web client access tokens include Identity, Account, Transfer and Notificat
 
   assert.deepEqual(
     audienceMappers?.map((mapper) => mapper.config["included.client.audience"]).sort(),
-    ["account-service", "identity-service", "notification-service", "transfer-service"],
+    ["account-service", "identity-service", "notification-service", "payment-service", "transfer-service"],
   );
   assert.ok(audienceMappers?.every((mapper) => mapper.config["access.token.claim"] === "true"));
   assert.ok(audienceMappers?.every((mapper) => mapper.config["id.token.claim"] === "false"));
@@ -95,6 +95,7 @@ test("teller and admin portal clients use PKCE and include Account, Identity and
           "identity-provisioner",
           "identity-service",
           "party-service",
+          "payment-service",
         ]
       : [
           "account-service",

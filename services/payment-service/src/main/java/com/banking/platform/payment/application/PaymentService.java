@@ -70,7 +70,8 @@ public class PaymentService {
 
     @Transactional
     public PaymentRecord recordOutcome(UUID paymentId, PaymentOutcomeRequest request) {
-        PaymentRecord payment = get(paymentId);
+        PaymentRecord payment = repository.findForUpdate(paymentId)
+                .orElseThrow(() -> new NotFoundException(paymentId));
         boolean duplicateOutcome = repository.outcomeExists(paymentId, request.outcome(),
                 request.outcomeSource(), request.providerReference());
         if (payment.status() == PaymentStatus.SETTLED || payment.status() == PaymentStatus.FAILED) {
@@ -98,6 +99,11 @@ public class PaymentService {
             throw new IllegalArgumentException("Verified outcome source is required");
         }
 
+        boolean transitioned = repository.updateStatusIfNotTerminal(
+                paymentId, outcomeStatus, request.providerReference());
+        if (!transitioned) {
+            throw new ConflictException("Terminal payment outcome cannot be changed");
+        }
         repository.recordOutcome(paymentId, UUID.randomUUID(), outcomeStatus.name(),
                 request.outcomeSource(), request.providerReference(), request.correlationId());
         repository.audit(paymentId, request.outcomeSource(), "RECORD_OUTCOME", outcomeStatus.name(),
@@ -105,7 +111,6 @@ public class PaymentService {
         if (outcomeStatus == PaymentStatus.SETTLED || outcomeStatus == PaymentStatus.FAILED) {
             repository.resolveSubmission(paymentId);
         }
-        repository.updateStatus(paymentId, outcomeStatus, request.providerReference());
         return get(paymentId);
     }
 

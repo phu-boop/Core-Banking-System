@@ -39,35 +39,40 @@ class PaymentServiceTests {
     void timeoutOutcomeRemainsUnresolvedAndCreatesNoSettlement() {
         UUID paymentId = UUID.randomUUID();
         PaymentRecord payment = payment(paymentId, PaymentStatus.PENDING_SUBMISSION);
+        when(repository.findForUpdate(paymentId)).thenReturn(Optional.of(payment));
         when(repository.find(paymentId)).thenReturn(Optional.of(payment));
+        when(repository.updateStatusIfNotTerminal(paymentId, PaymentStatus.UNRESOLVED, null))
+                .thenReturn(true);
 
         service.recordOutcome(paymentId,
                 new PaymentOutcomeRequest("UNRESOLVED", "PROVIDER_QUERY", null, "corr"));
 
+        verify(repository).updateStatusIfNotTerminal(paymentId, PaymentStatus.UNRESOLVED, null);
         verify(repository).recordOutcome(eq(paymentId), any(), anyString(),
                 anyString(), isNull(), anyString());
-        verify(repository).updateStatus(paymentId, PaymentStatus.UNRESOLVED, null);
     }
 
     @Test
     void terminalOutcomeCannotBeChanged() {
         UUID paymentId = UUID.randomUUID();
         PaymentRecord settled = payment(paymentId, PaymentStatus.SETTLED);
-        when(repository.find(paymentId)).thenReturn(Optional.of(settled));
+        when(repository.findForUpdate(paymentId)).thenReturn(Optional.of(settled));
         when(repository.outcomeExists(paymentId, "FAILED", "PROVIDER_CALLBACK", "ref"))
                 .thenReturn(false);
 
         assertThrows(PaymentExceptions.ConflictException.class,
                 () -> service.recordOutcome(paymentId,
                         new PaymentOutcomeRequest("FAILED", "PROVIDER_CALLBACK", "ref", "corr")));
-        verify(repository, never()).updateStatus(any(), any(), any());
+        verify(repository, never()).updateStatusIfNotTerminal(any(), any(), any());
+        verify(repository, never()).recordOutcome(any(), any(), anyString(),
+                anyString(), any(), anyString());
     }
 
     @Test
     void duplicateUnresolvedOutcomeIsIdempotent() {
         UUID paymentId = UUID.randomUUID();
         PaymentRecord unresolved = payment(paymentId, PaymentStatus.UNRESOLVED);
-        when(repository.find(paymentId)).thenReturn(Optional.of(unresolved));
+        when(repository.findForUpdate(paymentId)).thenReturn(Optional.of(unresolved));
         when(repository.outcomeExists(paymentId, "UNRESOLVED", "PROVIDER_QUERY", null))
                 .thenReturn(true);
 
@@ -77,7 +82,27 @@ class PaymentServiceTests {
         org.junit.jupiter.api.Assertions.assertEquals(unresolved, result);
         verify(repository, never()).recordOutcome(any(), any(), anyString(),
                 anyString(), isNull(), anyString());
-        verify(repository, never()).updateStatus(any(), any(), any());
+        verify(repository, never()).updateStatusIfNotTerminal(any(), any(), any());
+    }
+
+    @Test
+    void concurrentTerminalTransitionRejectsStaleOutcomeWithoutSideEffects() {
+        UUID paymentId = UUID.randomUUID();
+        PaymentRecord pending = payment(paymentId, PaymentStatus.PENDING_SUBMISSION);
+        when(repository.findForUpdate(paymentId)).thenReturn(Optional.of(pending));
+        when(repository.outcomeExists(paymentId, "FAILED", "PROVIDER_CALLBACK", "ref-stale"))
+                .thenReturn(false);
+        when(repository.updateStatusIfNotTerminal(paymentId, PaymentStatus.FAILED, "ref-stale"))
+                .thenReturn(false);
+
+        assertThrows(PaymentExceptions.ConflictException.class,
+                () -> service.recordOutcome(paymentId,
+                        new PaymentOutcomeRequest("FAILED", "PROVIDER_CALLBACK", "ref-stale", "corr")));
+        verify(repository, never()).recordOutcome(any(), any(), anyString(),
+                anyString(), any(), anyString());
+        verify(repository, never()).audit(any(), any(), anyString(), anyString(),
+                any(), any(), any());
+        verify(repository, never()).resolveSubmission(any());
     }
 
     @Test
