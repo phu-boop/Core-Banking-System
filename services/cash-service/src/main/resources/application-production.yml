@@ -1,0 +1,9 @@
+cash:
+  security:
+    allow-http: false
+  identity:
+    allow-http: false
+  account:
+    allow-http: false
+  ledger:
+    allow-http: false

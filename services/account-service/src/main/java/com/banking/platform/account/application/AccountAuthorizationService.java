@@ -33,6 +33,12 @@ public class AccountAuthorizationService {
         }
     }
 
+    public void requireStaffEligibilityRead(Jwt jwt) {
+        if (!hasClientRole(jwt, "account-service", "account-eligibility-reader")) {
+            throw new AccessDeniedException("Staff account eligibility read authority is required");
+        }
+    }
+
     public void requireRead(Jwt jwt, AccountResponse account) {
         UUID partyId = requireSelfReadPartyId(jwt);
         if (!partyId.equals(account.partyId())) {

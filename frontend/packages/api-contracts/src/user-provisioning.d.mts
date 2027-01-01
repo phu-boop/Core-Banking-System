@@ -45,6 +45,19 @@ export type ProvisioningList = {
   total: number;
 };
 
+export type AssignableRoleVersion = {
+  roleVersionId: string;
+  roleCode: string;
+  displayName: string;
+  category: string;
+  version: number;
+  status: "PUBLISHED";
+};
+
+export type AssignableRoleVersionList = {
+  items: AssignableRoleVersion[];
+};
+
 export type CreateProvisioningInput = {
   requestType: ProvisioningRequestType;
   username: string;
@@ -110,6 +123,7 @@ export function validateListQuery(
 ): ProvListQuery | null;
 export function parseProvisioningResponse(value: unknown): ProvisioningRequest | null;
 export function parseProvisioningListResponse(value: unknown): ProvisioningList | null;
+export function parseRoleVersionOptions(value: unknown): AssignableRoleVersionList | null;
 export function maskUsername(value: unknown): string;
 export function maskEmail(value: unknown): string;
 export function sanitizeProvisioningResponse(

@@ -5,16 +5,22 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { StatusBadge } from "@corebank/ui/status-badge";
 import {
+  describeProvisioningError,
   isUuid,
   parseProvisioningListResponse,
   parseProvisioningResponse,
+  parseRoleVersionOptions,
   provisioningRequestTypeLabel,
   provisioningStatusLabel,
   provisioningStatusTone,
   requestProvisioningBff,
   validateCreateRequestInput,
 } from "@corebank/api-contracts/user-provisioning";
-import type { ProvisioningList, ProvisioningRequest } from "@corebank/api-contracts/user-provisioning";
+import type {
+  AssignableRoleVersion,
+  ProvisioningList,
+  ProvisioningRequest,
+} from "@corebank/api-contracts/user-provisioning";
 import { ProvisioningErrorNotice, type ProvisioningErrorState } from "./provisioning-error-notice";
 import { CustomerLookupInput } from "./customer-lookup-input";
 import { toastForError } from "@/lib/api-error";
@@ -64,6 +70,11 @@ const EMPTY_FORM: FormState = {
 type ListState =
   | { status: "loading" }
   | { status: "ready"; branchId: string | null; list: ProvisioningList }
+  | { status: "error"; error: ProvisioningErrorState };
+
+type RoleVersionState =
+  | { status: "loading" }
+  | { status: "ready"; items: AssignableRoleVersion[] }
   | { status: "error"; error: ProvisioningErrorState };
 
 function extractRequest(payload: unknown): ProvisioningRequest | null {
@@ -130,6 +141,45 @@ export function UserProvisioningWorkspace() {
   const [page, setPage] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
   const [listState, setListState] = useState<ListState>({ status: "loading" });
+  const [roleRefreshKey, setRoleRefreshKey] = useState(0);
+  const [roleVersionState, setRoleVersionState] = useState<RoleVersionState>({
+    status: "loading",
+  });
+
+  useEffect(() => {
+    let active = true;
+    void requestProvisioningBff("/api/user-provisioning/role-versions")
+      .then((result) => {
+        if (!active) return;
+        if (!result.ok) {
+          setRoleVersionState({ status: "error", error: toErrorState(result) });
+          return;
+        }
+        const parsed = parseRoleVersionOptions(result.payload);
+        if (!parsed) {
+          setRoleVersionState({
+            status: "error",
+            error: { status: 502, error: "invalid_response" },
+          });
+          return;
+        }
+        setRoleVersionState({ status: "ready", items: parsed.items });
+      })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        if (cause instanceof TypeError) {
+          setRoleVersionState({
+            status: "error",
+            error: { status: 503, error: "unavailable" },
+          });
+          return;
+        }
+        throw cause;
+      });
+    return () => {
+      active = false;
+    };
+  }, [roleRefreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -231,6 +281,10 @@ export function UserProvisioningWorkspace() {
       setBusy(false);
     }
   }
+
+  const selectedRoleVersion = roleVersionState.status === "ready"
+    ? roleVersionState.items.find((item) => item.roleVersionId === form.initialRoleVersionId) ?? null
+    : null;
 
   const totalPages = listState.status === "ready"
     ? Math.max(1, Math.ceil(listState.list.total / listState.list.size))
@@ -387,16 +441,69 @@ export function UserProvisioningWorkspace() {
               </>
             )}
 
-            <label>
-              Role version ID (tùy chọn)
-              <input
-                autoComplete="off"
-                maxLength={36}
-                value={form.initialRoleVersionId}
-                onChange={(event) => updateField("initialRoleVersionId", event.target.value)}
-              />
-              <small>Chỉ nhập khi IAM cung cấp UUID role version đã publish.</small>
-            </label>
+            <div className="full-row">
+              <label>
+                Role ban đầu (tùy chọn)
+                <select
+                  disabled={roleVersionState.status === "loading"}
+                  value={form.initialRoleVersionId}
+                  onChange={(event) => updateField("initialRoleVersionId", event.target.value)}
+                >
+                  <option value="">
+                    {roleVersionState.status === "loading"
+                      ? "Đang tải danh sách role đã publish…"
+                      : "Không gán role ban đầu (mặc định)"}
+                  </option>
+                  {roleVersionState.status === "ready"
+                    ? roleVersionState.items.map((item) => (
+                      <option key={item.roleVersionId} value={item.roleVersionId}>
+                        {item.roleCode} v{item.version} — {item.displayName} ({item.category})
+                      </option>
+                    ))
+                    : null}
+                </select>
+              </label>
+              {roleVersionState.status === "loading" ? (
+                <small>Đang lấy danh sách role version PUBLISHED có đủ quyền ACTIVE…</small>
+              ) : null}
+              {roleVersionState.status === "ready" && roleVersionState.items.length === 0 ? (
+                <small>
+                  Hiện chưa có role version PUBLISHED nào có đủ quyền ACTIVE. Bạn vẫn có thể gửi yêu cầu
+                  không gán role ban đầu.
+                </small>
+              ) : null}
+              {roleVersionState.status === "ready" && selectedRoleVersion ? (
+                <small>
+                  Đã chọn: <strong>{selectedRoleVersion.roleCode} v{selectedRoleVersion.version}</strong>{" "}
+                  · Mã version: <code>{selectedRoleVersion.roleVersionId}</code>
+                </small>
+              ) : null}
+              {roleVersionState.status === "ready" &&
+              roleVersionState.items.length > 0 &&
+              !selectedRoleVersion ? (
+                <small>
+                  Chỉ hiển thị các role version đã PUBLISHED và có tất cả permission ACTIVE.
+                </small>
+              ) : null}
+              {roleVersionState.status === "error" ? (
+                <small className="field-error" role="status">
+                  Không tải được danh sách role ({describeProvisioningError(
+                    roleVersionState.error.error,
+                    roleVersionState.error.code,
+                  )}). Bạn vẫn có thể gửi yêu cầu không gán role ban đầu.{" "}
+                  <button
+                    className="link-button"
+                    onClick={() => {
+                      setRoleVersionState({ status: "loading" });
+                      setRoleRefreshKey((value) => value + 1);
+                    }}
+                    type="button"
+                  >
+                    Tải lại danh sách role
+                  </button>
+                </small>
+              ) : null}
+            </div>
             <label className="full-row">
               Ghi chú (tùy chọn)
               <textarea

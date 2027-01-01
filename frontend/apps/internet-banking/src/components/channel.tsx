@@ -4,16 +4,17 @@ import { UnreadNotificationBadge } from "./unread-notification-badge";
 
 const navigation: ChannelNavigationItem[] = [
   { href: "/", label: "Tổng quan", description: "Tài chính cá nhân" },
-  { href: "/accounts", label: "Tài khoản", description: "Số dư đã ghi sổ" },
-  { href: "/transfers/internal", label: "Chuyển tiền", description: "Chuyển khoản nội bộ" },
-  { href: "/corporate", label: "Corporate", description: "Dịch vụ doanh nghiệp" },
+  { href: "/accounts", label: "Tài khoản", description: "Số dư đã ghi sổ", group: "Ngân hàng số" },
+  { href: "/transfers/internal", label: "Chuyển tiền", description: "Chuyển khoản nội bộ", group: "Ngân hàng số" },
+  { href: "/corporate", label: "Corporate", description: "Dịch vụ doanh nghiệp", group: "Ngân hàng số" },
   {
     href: "/notifications",
     label: "Thông báo",
     description: "Hộp thư của bạn",
+    group: "Theo dõi",
     badge: <UnreadNotificationBadge />,
   },
-  { href: "/transactions", label: "Lịch sử", description: "Chưa có API lịch sử" },
+  { href: "/transactions", label: "Lịch sử", description: "Chưa có API lịch sử", group: "Theo dõi" },
 ];
 
 export function InternetBankingShell({

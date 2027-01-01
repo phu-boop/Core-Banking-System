@@ -5,7 +5,9 @@
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": false,
-  "requiredCredentials": ["password"],
+  "requiredCredentials": [
+    "password"
+  ],
   "smtpServer": {
     "from": "noreply@core-banking.local",
     "host": "mailpit",
@@ -75,7 +77,9 @@
         "http://localhost:3000/login",
         "http://localhost:3000/*"
       ],
-      "webOrigins": ["http://localhost:3000"],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:3000/login"
@@ -153,7 +157,9 @@
         "http://localhost:3002/login",
         "http://localhost:3002/*"
       ],
-      "webOrigins": ["http://localhost:3002"],
+      "webOrigins": [
+        "http://localhost:3002"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:3002/login"
@@ -202,6 +208,17 @@
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
+        },
+        {
+          "name": "cash-service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "cash-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
         }
       ]
     },
@@ -220,7 +237,9 @@
         "http://localhost:3001/login",
         "http://localhost:3001/*"
       ],
-      "webOrigins": ["http://localhost:3001"],
+      "webOrigins": [
+        "http://localhost:3001"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:3001/login"
@@ -291,12 +310,100 @@
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
+        },
+        {
+          "name": "audit-service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "audit-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "branch-service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "branch-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "reporting-service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "reporting-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "cash-service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "cash-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
         }
       ]
     },
     {
       "clientId": "branch-service",
       "name": "Branch Service Resource Server",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "bearerOnly": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "payment-service",
+      "name": "Payment Service Resource Server",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "bearerOnly": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "audit-service",
+      "name": "Audit Service Resource Server",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "bearerOnly": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "reporting-service",
+      "name": "Reporting Service Resource Server",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "bearerOnly": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "cash-service",
+      "name": "Cash Service Resource Server",
       "enabled": true,
       "protocol": "openid-connect",
       "bearerOnly": true,
@@ -328,6 +435,54 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "cash-service-ledger-writer",
+      "name": "Cash Service Ledger Writer",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "replace-with-local-cash-ledger-secret",
+      "protocolMappers": [
+        {
+          "name": "ledger-service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "ledger-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "cash-service-eligibility-reader",
+      "name": "Cash Service Account Eligibility Reader",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "replace-with-local-cash-account-secret",
+      "protocolMappers": [
+        {
+          "name": "account-service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "account-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -336,7 +491,30 @@
       "enabled": true,
       "serviceAccountClientId": "account-service-branch-reader",
       "clientRoles": {
-        "branch-service": ["branch-reference-reader"]
+        "branch-service": [
+          "branch-reference-reader"
+        ]
+      }
+    },
+    {
+      "username": "service-account-cash-service-ledger-writer",
+      "enabled": true,
+      "serviceAccountClientId": "cash-service-ledger-writer",
+      "clientRoles": {
+        "ledger-service": [
+          "ledger-journal-writer",
+          "ledger-journal-reader"
+        ]
+      }
+    },
+    {
+      "username": "service-account-cash-service-eligibility-reader",
+      "enabled": true,
+      "serviceAccountClientId": "cash-service-eligibility-reader",
+      "clientRoles": {
+        "account-service": [
+          "account-eligibility-reader"
+        ]
       }
     }
   ],
@@ -346,6 +524,72 @@
         {
           "name": "branch-reference-reader",
           "description": "May read branch reference status for trusted internal services"
+        },
+        {
+          "name": "branch-catalog-admin",
+          "description": "May create branch catalog entries with audit attribution"
+        }
+      ],
+      "payment-service": [
+        {
+          "name": "payment:submit",
+          "description": "May submit interbank payment instructions"
+        },
+        {
+          "name": "payment:read",
+          "description": "May read payment submission status"
+        },
+        {
+          "name": "payment:reconcile",
+          "description": "May trigger reconciliation against the external payment provider"
+        },
+        {
+          "name": "payment:outcome:record",
+          "description": "May record verified external payment outcomes from authorized sources"
+        }
+      ],
+      "audit-service": [
+        {
+          "name": "audit:read",
+          "description": "May query immutable audit records within authorized admin operations"
+        },
+        {
+          "name": "audit:write",
+          "description": "May ingest durable audit records from trusted internal services"
+        }
+      ],
+      "reporting-service": [
+        {
+          "name": "report:account:read",
+          "description": "May query and export account projection reports"
+        },
+        {
+          "name": "report:transaction:read",
+          "description": "May query and export transaction projection reports"
+        },
+        {
+          "name": "report:audit:read",
+          "description": "May query and export audit projection reports"
+        },
+        {
+          "name": "report:operational:read",
+          "description": "May query and export operational projection reports"
+        }
+      ],
+      "account-service": [
+        {
+          "name": "account-eligibility-reader",
+          "description": "May read masked staff account eligibility for trusted internal services"
+        }
+      ],
+      "ledger-service": [
+        {
+          "name": "ledger-journal-writer",
+          "description": "May post balanced double-entry journals to Ledger"
+        },
+        {
+          "name": "ledger-journal-reader",
+          "description": "May read journals and reconcile operations by operationKey"
         }
       ],
       "identity-provisioner-cli": [

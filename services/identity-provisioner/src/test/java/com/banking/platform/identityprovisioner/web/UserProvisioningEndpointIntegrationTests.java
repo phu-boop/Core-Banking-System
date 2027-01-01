@@ -968,6 +968,79 @@ class UserProvisioningEndpointIntegrationTests {
     }
 
     // ================================================================
+    // Assignable role versions lookup
+    // ================================================================
+
+    @Test
+    void listsOnlyPublishedActivePermissionRoleVersionsForAuthorizedBranchStaff() throws Exception {
+        ResponseEntity<String> unauthenticated = restTemplate.getForEntity(
+                "/internal/v1/user-provisioning/role-versions?branchId=" + BRANCH_ID, String.class);
+        assertThat(unauthenticated.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        ResponseEntity<String> forbidden = get(
+                "/internal/v1/user-provisioning/role-versions?branchId=" + BRANCH_ID,
+                "operator-token");
+        assertThat(forbidden.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(forbidden.getBody()).contains("GRANT_REQUIRED");
+
+        UUID draftRoleVersionId = UUID.randomUUID();
+        UUID emptyPublishedRoleVersionId = UUID.randomUUID();
+        UUID validRoleVersionId = UUID.randomUUID();
+        try (Connection connection = migratorConnection();
+             var statement = connection.createStatement()) {
+            statement.execute("""
+                    INSERT INTO identity_schema.role_catalog
+                        (role_code, display_name, category, description, status)
+                    VALUES
+                        ('TEST_DRAFT_ROLE', 'Test Draft Role', 'CUSTOMER', 'Draft test role', 'ACTIVE'),
+                        ('TEST_EMPTY_ROLE', 'Test Empty Role', 'CUSTOMER', 'Empty published role', 'ACTIVE'),
+                        ('TEST_VALID_ROLE', 'Test Valid Role', 'CUSTOMER', 'Valid published role', 'ACTIVE')
+                    ON CONFLICT (role_code) DO NOTHING
+                    """);
+            statement.execute("""
+                    INSERT INTO identity_schema.role_version
+                        (role_version_id, role_code, version, status, created_by, published_by, published_at)
+                    VALUES
+                        ('%s', 'TEST_DRAFT_ROLE', 1, 'DRAFT', 'TEST', NULL, NULL),
+                        ('%s', 'TEST_EMPTY_ROLE', 1, 'PUBLISHED', 'TEST', 'TEST', CURRENT_TIMESTAMP),
+                        ('%s', 'TEST_VALID_ROLE', 1, 'DRAFT', 'TEST', NULL, NULL)
+                    """.formatted(draftRoleVersionId, emptyPublishedRoleVersionId, validRoleVersionId));
+            statement.execute("""
+                    INSERT INTO identity_schema.role_version_permission (role_version_id, permission_code)
+                    VALUES ('%s', 'branch:read')
+                    """.formatted(validRoleVersionId));
+            statement.execute("""
+                    UPDATE identity_schema.role_version
+                    SET status = 'PUBLISHED', published_by = 'TEST', published_at = CURRENT_TIMESTAMP
+                    WHERE role_version_id = '%s'
+                    """.formatted(validRoleVersionId));
+        }
+
+        ResponseEntity<String> ok = get(
+                "/internal/v1/user-provisioning/role-versions?branchId=" + BRANCH_ID,
+                "teller-token");
+        assertThat(ok.getStatusCode())
+                .withFailMessage("Role versions response: %s", ok.getBody())
+                .isEqualTo(HttpStatus.OK);
+
+        var items = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(ok.getBody()).get("items");
+        assertThat(items).isNotNull();
+        assertThat(items.isArray()).isTrue();
+
+        List<String> returnedIds = new java.util.ArrayList<>();
+        for (var item : items) {
+            assertThat(item.get("status").asText()).isEqualTo("PUBLISHED");
+            assertThat(item.get("version").asInt()).isGreaterThan(0);
+            returnedIds.add(item.get("roleVersionId").asText());
+        }
+        assertThat(returnedIds).contains(validRoleVersionId.toString());
+        assertThat(returnedIds).doesNotContain(
+                draftRoleVersionId.toString(),
+                emptyPublishedRoleVersionId.toString());
+    }
+
+    // ================================================================
     // Helpers
     // ================================================================
 

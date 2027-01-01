@@ -75,9 +75,9 @@ MANAGER_IDENTITY_ID="e2000000-0000-4000-8000-000000000002"
 OPERATOR_IDENTITY_ID="e3000000-0000-4000-8000-000000000003"
 APPROVER_IDENTITY_ID="e4000000-0000-4000-8000-000000000004"
 
-# BANK_TELLER v4 và BRANCH_MANAGER v4 từ migration V24 (thêm account-lifecycle:*)
-TELLER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000007"
-MANAGER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000008"
+# BANK_TELLER v5 và BRANCH_MANAGER v5 từ migration V25 (thêm cash:* & receipt:*)
+TELLER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000009"
+MANAGER_ROLE_VERSION_ID="20000000-0000-4000-8000-000000000010"
 
 # ---------------------------------------------------------------------------
 # Colors
@@ -452,8 +452,8 @@ echo -e "  ${GREEN}Users (mật khẩu tạm: ${TEMP_PASSWORD})${NC}"
 echo ""
 printf  "  %-16s %-30s %s\n" "Username" "Email" "Vai trò"
 printf  "  %-16s %-30s %s\n" "--------" "-----" "-------"
-printf  "  %-16s %-30s %s\n" "teller-01"   "teller-01@local.test"   "BANK_TELLER v4    → user-provisioning + account-opening + account-lifecycle + party:lookup BRANCH ${BRANCH_ID}"
-printf  "  %-16s %-30s %s\n" "manager-01"  "manager-01@local.test"  "BRANCH_MANAGER v4 → user-provisioning + account-opening + account-lifecycle + party:lookup BRANCH ${BRANCH_ID}"
+printf  "  %-16s %-30s %s\n" "teller-01"   "teller-01@local.test"   "BANK_TELLER v5    → user-provisioning + account-opening + account-lifecycle + cash/receipt + party:lookup BRANCH ${BRANCH_ID}"
+printf  "  %-16s %-30s %s\n" "manager-01"  "manager-01@local.test"  "BRANCH_MANAGER v5 → user-provisioning + account-opening + account-lifecycle + cash/receipt + party:lookup BRANCH ${BRANCH_ID}"
 printf  "  %-16s %-30s %s\n" "iam-operator" "iam-operator@local.test" "CLI role: operator (apply/activate)"
 printf  "  %-16s %-30s %s\n" "iam-approver" "iam-approver@local.test" "CLI role: approver (approve role assignment)"
 echo ""

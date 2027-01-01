@@ -9,6 +9,7 @@ import {
   parseBffError,
   parseProvisioningListResponse,
   parseProvisioningResponse,
+  parseRoleVersionOptions,
   provisioningRequestTypeLabel,
   provisioningStatusLabel,
   provisioningStatusTone,
@@ -373,4 +374,82 @@ test("browser BFF request never receives backend token and maps BFF errors", asy
     error: "conflict",
     code: "REQUEST_NOT_PENDING",
   });
+});
+
+test("parses assignable published role version options strictly", () => {
+  const valid = parseRoleVersionOptions({
+    items: [
+      {
+        roleVersionId: requestId,
+        roleCode: "RETAIL_CUSTOMER",
+        displayName: "Retail Customer",
+        category: "CUSTOMER",
+        version: 2,
+        status: "PUBLISHED",
+      },
+      {
+        roleVersionId: branchId,
+        roleCode: "BANK_TELLER",
+        displayName: "Bank Teller",
+        category: "EMPLOYEE",
+        version: 5,
+        status: "PUBLISHED",
+        extraField: "ignored",
+      },
+    ],
+  });
+  assert.ok(valid);
+  assert.equal(valid.items.length, 2);
+  assert.equal(valid.items[0].roleCode, "RETAIL_CUSTOMER");
+  assert.equal(valid.items[0].version, 2);
+  assert.equal("extraField" in valid.items[1], false);
+
+  assert.deepEqual(parseRoleVersionOptions({ items: [] }), { items: [] });
+  assert.equal(parseRoleVersionOptions(null), null);
+  assert.equal(parseRoleVersionOptions({ items: "bad" }), null);
+  assert.equal(
+    parseRoleVersionOptions({
+      items: [
+        {
+          roleVersionId: requestId,
+          roleCode: "RETAIL_CUSTOMER",
+          displayName: "Retail Customer",
+          category: "CUSTOMER",
+          version: 1,
+          status: "DRAFT",
+        },
+      ],
+    }),
+    null,
+  );
+  assert.equal(
+    parseRoleVersionOptions({
+      items: [
+        {
+          roleVersionId: "not-a-uuid",
+          roleCode: "RETAIL_CUSTOMER",
+          displayName: "Retail Customer",
+          category: "CUSTOMER",
+          version: 1,
+          status: "PUBLISHED",
+        },
+      ],
+    }),
+    null,
+  );
+  assert.equal(
+    parseRoleVersionOptions({
+      items: [
+        {
+          roleVersionId: requestId,
+          roleCode: "RETAIL_CUSTOMER",
+          displayName: "Retail Customer",
+          category: "CUSTOMER",
+          version: 0,
+          status: "PUBLISHED",
+        },
+      ],
+    }),
+    null,
+  );
 });

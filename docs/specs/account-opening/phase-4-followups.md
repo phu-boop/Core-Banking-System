@@ -11,7 +11,21 @@ Danh sách 4 nhóm việc tiếp theo để ổn định, tái lập môi trư�
 
 ## 1. Tự động refresh Keycloak access token (Auth.js)
 
-**Vấn đề:** Keycloak cấp access token mặc định sống **5 phút**, trong khi session Auth.js sống **1 giờ** (`maxAge: 60 * 60`). Sau 5 phút, user vẫn ở trạng thái đăng nhập nhưng mọi API backend trả `401`.
+**Vấn đề:** Keycloak cấp access token mặc định sống **5 phút**, trong khi session Auth.js sống **1 giờ** (`maxAge: 60 * 60`). Sau 5 phút, user vẫn ở trạng thái đăng nhập nhưngservice`, `identity-service`, `identity-provisioner`, …) và frontend (`@corebank/api-contracts`, `@corebank/auth-utils`, `internet-banking`, `admin-portal`, `teller-portal`).
+- [x] Hạ `spring.datasource.hikari.maximum-pool-size: 4` (`minimum-idle: 1`) trong `application-local.yml` cho toàn bộ 13 backend services có datasource (tạo mới cho `identity-provisioner` và `service-template`).
+- [x] Cập nhật `docs/specs/account-opening/feature-spec.md`: cập nhật trạng thái Phase 1–4 và thêm **Mục 16 (Runbook ngắn gọn)**.
+
+---
+
+## 4. Dọn code & kiểm chứng
+
+**Phạm vi:**
+- [x] Xóa `console.log("session", session);` trong `frontend/apps/teller-portal/src/app/user-provisioning/page.tsx`.
+- [x] Xóa dòng `signIn` dư trong `frontend/apps/teller-portal/src/auth.ts` (hết warning ESLint).
+- [x] Xóa `console.log("getServerAccessToken", { token });` trong `frontend/apps/internet-banking/src/lib/server-session.ts`.
+- [x] Kiểm thử `account-service` `mvn verify`, frontend `test`/`lint`/`typecheck`, và cập nhật `graphify`.
+- [x] Commit các thay đổi sau khi bạn xác nhận.
+ mọi API backend trả `401`.
 
 **Phạm vi:**
 - [x] `frontend/packages/auth-utils/`: thêm helper dùng chung `refreshKeycloakAccessToken` (`keycloak-refresh.mjs`, `keycloak-refresh.d.mts`, export `./keycloak-refresh`).

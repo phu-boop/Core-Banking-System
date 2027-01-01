@@ -64,28 +64,32 @@ public class JdbcAuditRepository implements AuditRepository {
                                     String organizationId, String branchId, int limit) {
         StringBuilder sql = new StringBuilder("SELECT * FROM audit_schema.audit_records WHERE 1=1");
         List<Object> args = new ArrayList<>();
-        if (actorId != null) {
+        if (isNotBlank(actorId)) {
             sql.append(" AND actor_id = ?");
-            args.add(actorId);
+            args.add(actorId.trim());
         }
-        if (resourceType != null) {
+        if (isNotBlank(resourceType)) {
             sql.append(" AND resource_type = ?");
-            args.add(resourceType);
+            args.add(resourceType.trim());
         }
-        if (resourceId != null) {
+        if (isNotBlank(resourceId)) {
             sql.append(" AND resource_id = ?");
-            args.add(resourceId);
+            args.add(resourceId.trim());
         }
-        if (organizationId != null) {
+        if (isNotBlank(organizationId)) {
             sql.append(" AND organization_id = ?");
-            args.add(organizationId);
+            args.add(organizationId.trim());
         }
-        if (branchId != null) {
+        if (isNotBlank(branchId)) {
             sql.append(" AND branch_id = ?");
-            args.add(branchId);
+            args.add(branchId.trim());
         }
         sql.append(" ORDER BY occurred_at DESC LIMIT ?");
         args.add(Math.max(1, Math.min(limit, 200)));
         return jdbc.query(sql.toString(), mapper, args.toArray());
+    }
+
+    private static boolean isNotBlank(String value) {
+        return value != null && !value.isBlank();
     }
 }

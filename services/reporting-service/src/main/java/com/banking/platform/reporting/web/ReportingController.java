@@ -39,20 +39,33 @@ public class ReportingController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "100") int pageSize,
             @AuthenticationPrincipal Jwt jwt) {
+        String org = normalizeOptional(organizationId);
+        String acc = normalizeOptional(accountId);
+        String branch = normalizeOptional(branchId);
+        String ch = normalizeOptional(channel);
         authorization.requireRead(jwt, reportType);
-        authorization.requireScope(jwt, organizationId, accountId, branchId);
+        authorization.requireScope(jwt, org, acc, branch);
         return service.query(reportType, new ReportRequest(
-                organizationId, accountId, branchId, channel,
-                from, to, page, pageSize));
+                org, acc, branch, ch, from, to, page, pageSize));
     }
 
     @PostMapping("/v1/reports/{reportType}/exports")
     public ExportJob export(@PathVariable String reportType,
                             @RequestBody ExportRequest request,
                             @AuthenticationPrincipal Jwt jwt) {
+        String org = normalizeOptional(request.organizationId());
+        String acc = normalizeOptional(request.accountId());
+        String branch = normalizeOptional(request.branchId());
+        String ch = normalizeOptional(request.channel());
         authorization.requireRead(jwt, reportType);
-        authorization.requireScope(jwt, request.organizationId(),
-                request.accountId(), request.branchId());
-        return service.export(reportType, request);
+        authorization.requireScope(jwt, org, acc, branch);
+        return service.export(reportType, new ExportRequest(
+                request.exportKey(), org, acc, branch, ch,
+                request.from(), request.to(), request.format()));
+    }
+
+    private static String normalizeOptional(String value) {
+        if (value == null || value.isBlank()) return null;
+        return value.trim();
     }
 }

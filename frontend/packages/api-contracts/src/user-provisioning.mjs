@@ -329,6 +329,32 @@ export function parseProvisioningListResponse(value) {
   return { items, page: value.page, size: value.size, total: value.total };
 }
 
+function parseAssignableRoleVersion(value) {
+  if (!isRecord(value)) return null;
+  if (!isUuid(value.roleVersionId)) return null;
+  const roleCode = trimmedText(value.roleCode);
+  const displayName = trimmedText(value.displayName);
+  const category = trimmedText(value.category);
+  if (!roleCode || !displayName || !category) return null;
+  if (!Number.isSafeInteger(value.version) || value.version < 1) return null;
+  if (value.status !== "PUBLISHED") return null;
+  return {
+    roleVersionId: value.roleVersionId,
+    roleCode,
+    displayName,
+    category,
+    version: value.version,
+    status: "PUBLISHED",
+  };
+}
+
+export function parseRoleVersionOptions(value) {
+  if (!isRecord(value) || !Array.isArray(value.items)) return null;
+  const items = value.items.map(parseAssignableRoleVersion);
+  if (items.some((item) => item === null)) return null;
+  return { items };
+}
+
 export function maskUsername(username) {
   if (typeof username !== "string") return "";
   if (username.includes("***")) return username;

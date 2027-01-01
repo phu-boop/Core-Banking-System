@@ -3,6 +3,8 @@ package com.banking.platform.account.web;
 import com.banking.platform.account.application.AccountService;
 import com.banking.platform.account.application.AccountAuthorizationService;
 import com.banking.platform.account.domain.AccountEligibilityResponse;
+import com.banking.platform.account.domain.AccountResponse;
+import com.banking.platform.account.domain.AccountStatus;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -30,5 +32,32 @@ public class AccountEligibilityController {
             @AuthenticationPrincipal Jwt jwt) {
         authorization.requireRead(jwt, service.get(accountId));
         return service.eligibility(accountId);
+    }
+
+    @GetMapping("/{accountId}/staff-eligibility")
+    public StaffAccountEligibilityResponse staffEligibility(
+            @PathVariable UUID accountId,
+            @AuthenticationPrincipal Jwt jwt) {
+        authorization.requireStaffEligibilityRead(jwt);
+        AccountResponse account = service.get(accountId);
+        return new StaffAccountEligibilityResponse(
+                account.accountId(),
+                maskAccountNumber(account.accountNumber()),
+                account.currency(),
+                account.status(),
+                account.status() == AccountStatus.ACTIVE);
+    }
+
+    private static String maskAccountNumber(String accountNumber) {
+        if (accountNumber == null || accountNumber.length() <= 4) return "****";
+        return "****" + accountNumber.substring(accountNumber.length() - 4);
+    }
+
+    public record StaffAccountEligibilityResponse(
+            UUID accountId,
+            String maskedAccountNumber,
+            String currency,
+            AccountStatus status,
+            boolean eligible) {
     }
 }

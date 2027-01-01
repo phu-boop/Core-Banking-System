@@ -1,0 +1,77 @@
+spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  http:
+    client:
+      connect-timeout: 2s
+      read-timeout: 5s
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:./services/cash-service/.env[.properties]
+  application:
+    name: cash-service
+  datasource:
+    url: ${CASH_DATASOURCE_URL}
+    username: ${CASH_DATASOURCE_USERNAME}
+    password: ${CASH_DATASOURCE_PASSWORD}
+  flyway:
+    enabled: true
+    schemas: cash_schema
+    default-schema: cash_schema
+  security:
+    oauth2:
+      client:
+        registration:
+          ledger-service:
+            provider: keycloak
+            client-id: ${CASH_LEDGER_CLIENT_ID:cash-service-ledger-writer}
+            client-secret: ${CASH_LEDGER_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+          account-service:
+            provider: keycloak
+            client-id: ${CASH_ACCOUNT_CLIENT_ID:cash-service-eligibility-reader}
+            client-secret: ${CASH_ACCOUNT_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_TOKEN_URI:}
+
+cash:
+  security:
+    issuer-uri: ${KEYCLOAK_ISSUER_URI}
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
+    audience: ${CASH_TOKEN_AUDIENCE:cash-service}
+    allow-http: ${LOCAL_DEV_ALLOW_HTTP:false}
+  identity:
+    base-url: ${IDENTITY_SERVICE_BASE_URL:}
+    allow-http: ${LOCAL_DEV_ALLOW_HTTP:false}
+  account:
+    base-url: ${ACCOUNT_SERVICE_BASE_URL:}
+    allow-http: ${LOCAL_DEV_ALLOW_HTTP:false}
+  ledger:
+    base-url: ${LEDGER_BASE_URL:}
+    allow-http: ${LOCAL_DEV_ALLOW_HTTP:false}
+  approval:
+    withdrawal-threshold-vnd: ${CASH_WITHDRAWAL_APPROVAL_THRESHOLD_VND:50000000}
+
+server:
+  port: ${SERVER_PORT:8094}
+
+management:
+  tracing:
+    propagation:
+      type: w3c
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+      show-details: never

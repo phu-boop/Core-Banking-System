@@ -3,6 +3,7 @@ package com.banking.platform.identityprovisioner.application.port.out;
 import com.banking.platform.identityprovisioner.domain.ProvisioningCommand;
 import com.banking.platform.identityprovisioner.domain.ProvisioningResponse;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -12,6 +13,8 @@ public interface ProvisioningRepository {
     Optional<Target> findActiveTarget(UUID userId);
 
     Optional<RoleVersion> findAssignableRoleVersion(UUID roleVersionId);
+
+    List<AssignableRoleVersion> findAssignableRoleVersions();
 
     Optional<Assignment> findActiveAssignment(UUID assignmentId, UUID targetUserId);
 
@@ -53,6 +56,10 @@ public interface ProvisioningRepository {
 
     record RoleVersion(UUID roleVersionId, String roleCode,
                        long permissionCount, long activePermissionCount) {
+    }
+
+    record AssignableRoleVersion(UUID roleVersionId, String roleCode, String displayName,
+                                 String category, int version, String status) {
     }
 
     record Assignment(UUID assignmentId, UUID userId, UUID roleVersionId,

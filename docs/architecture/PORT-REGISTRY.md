@@ -25,6 +25,7 @@ Tất cả microservice đều dùng `HTTP` (TLS kết thúc tại lớp edge/tu
 | **Transfer Service** (`transfer-service`) | `8091` | `8091` | `8091` | Không (`ClusterIP` nội bộ) | HTTP | Internal | Retail internal & corporate transfer orchestration |
 | **Payment Service** (`payment-service`) | `8092` | `8092` | `8092` | Không (`ClusterIP` nội bộ) | HTTP | Internal | External/interbank payment boundary & reconciliation |
 | **Reporting Service** (`reporting-service`) | `8093` | `8093` | `8093` | Không (`ClusterIP` nội bộ) | HTTP | Internal | Reporting queries & export jobs |
+| **Cash Service** (`cash-service`) | `8094` | `8094` | `8094` | Không (`ClusterIP` nội bộ) | HTTP | Internal | Teller cash deposit, withdrawal, receipt & history |
 | **Service Template** (`service-template`) | `8080` *(mẫu)* | `8080` *(mẫu)* | N/A | N/A | HTTP | Template only | Scaffolding mẫu cho service mới (không chạy chung runtime với `identity-service`) |
 
 > **Lưu ý về chuẩn hóa vừa thực hiện:** Trước đây `transfer-service` bị trùng `8085` (với `account-service`) và bị override thành `8087` (trùng `audit-service`); `payment-service` bị trùng `8086` (với `ledger-service`); `reporting-service` bị trùng `8088` (với `notification-service`). Hiện tại 13/13 service đều có port riêng 1:1 từ Local → Docker → Kubernetes.

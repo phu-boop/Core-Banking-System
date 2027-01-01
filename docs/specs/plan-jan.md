@@ -1,0 +1,137 @@
+# Kế hoạch Triển khai — Tháng 1/2027 (Core Banking System)
+
+**Cập nhật:** 2027-01-01  
+**Nhánh làm việc:** `modernize/java-20261222124829`
+
+> Ghi chú trạng thái nhanh:
+> - Đã commit: `96884b2` (Corporate Approval BFF/UI), `a31e39e` (Interbank Transfer hardening #1–#5).
+> - Đang chờ bạn tự commit: phân quyền `payment-service` mục `#6` (`payment:submit`, `payment:read`, `payment:reconcile`, `payment:outcome:record`).
+
+---
+
+## Baseline đã hoàn thành
+
+- [x] **Self-registration & OTP lifecycle** (`identity-provisioner`, `notification-service`, `internet-banking`)
+- [x] **Retail account list & balance** (`account-service`, `ledger-service`, `internet-banking`)
+- [x] **Retail internal transfer & `TransferFailed` in-app notification + unread badge** (`transfer-service`, `notification-service`, `internet-banking`)
+- [x] **User Provisioning Maker–Checker** (`identity-provisioner`, `teller-portal`, `admin-portal`)
+- [x] **Account Opening Maker–Checker** Phase 1–4 (`account-service`, `teller-portal`, `admin-portal`)
+- [x] **Branch-scoped Customer Lookup** (`party-service`, `teller-portal`, `admin-portal`)
+- [x] **Account Lifecycle Block / Unblock / Close Maker–Checker** (`account-service`, `teller-portal`, `admin-portal`)
+- [x] **Corporate Approval BFF & UI** (`corporate-service`, `admin-portal` `/corporate/approvals`)
+- [x] **Interbank Transfer backend hardening (#1–#5)** (`transfer-service` + `payment-service`: `Idempotency-Key`, mock provider guard, deferred submit, timeout → `UNRESOLVED_INTERBANK`, `FOR UPDATE` + conditional terminal status update)
+- [~] **Payment Service least-privilege auth (#6)** *(code & test pass 27/27, chờ commit)*
+
+---
+
+## Danh sách công việc tiếp theo (làm từng bước)
+
+### 1. Admin Portal — Tra cứu Audit (`/audit`) *(khuyến nghị #1)*
+- **Trạng thái:** `[x] Đã hoàn thành (chờ commit)`
+- **Sẵn sàng:** Backend `GET /v1/audit/records` (`actorId`, `resourceType`, `resourceId`, `organizationId`, `branchId`, `limit`) tại [`services/audit-service/.../AuditController.java`](../../services/audit-service/src/main/java/com/banking/platform/audit/web/AuditController.java).
+- **Ghi chú:** Giữ nguyên `capabilities.mjs` (để không phá test hiện có); route tĩnh `/audit` ghi đè `[feature]/page.tsx`. Khi chạy live, nhớ gán role `audit:read` trên Keycloak UI.
+- **Checklist:**
+  - [x] Rà soát `AuditAuthorizationService` — hỗ trợ Keycloak `resource_access[audience].roles` (`audit:read`/`audit:write`) song song legacy claims; bỏ qua filter rỗng
+  - [x] Ghi nhận audit-of-audit structured log (`AUDIT_SEARCH`) cho mỗi lượt tra cứu; schema chỉ chứa metadata (không PII/secret)
+  - [x] Đồng bộ audience `audit-service` & bearer-only client roles (`audit:read`, `audit:write`) trong `deploy/local/keycloak/realm-core-banking.json`
+  - [x] Thêm shared contract `@corebank/api-contracts/audit` + test
+  - [x] Thêm BFF `GET /api/audit/records` + trang `/audit` trên `admin-portal` (đã có sẵn trong `navigation.mjs`)
+  - [x] Đồng bộ `AUDIT_SERVICE_BASE_URL` trong `.env.example`, `.env` local và `deploy/kubernetes/local/frontend-config.yaml`
+  - [x] Chạy `audit-service` `mvn verify`, `frontend` tests, lint/typecheck, `graphify update .`
+
+---
+
+### 2. Admin Portal — Quản lý Chi nhánh (`/branches`) *(nhanh nhất)*
+- **Trạng thái:** `[x] Đã hoàn thành (chờ commit)`
+- **Sẵn sàng:** Backend `GET /v1/branches`, `GET /v1/branches/{branchId}`, `POST /v1/branches` tại [`services/branch-service/.../BranchController.java`](../../services/branch-service/src/main/java/com/banking/platform/branch/web/BranchController.java).
+- **Ghi chú:** Giữ nguyên `capabilities.mjs`; route tĩnh `/branches` ghi đè `[feature]/page.tsx`. Khi chạy live, nhớ thêm audience `branch-service` cho `core-banking-admin` và gán role `branch-catalog-admin` chỉ cho admin được phép tạo chi nhánh.
+- **Checklist:**
+  - [x] Đồng bộ audience `branch-service` và client role `branch-catalog-admin` (không gán mặc định) trong `realm-core-banking.json`
+  - [x] Cập nhật `frontend/test/keycloak-client.test.mjs`
+  - [x] Thêm shared contract `@corebank/api-contracts/branch` + test
+  - [x] Thêm BFF `/api/branches` (`GET`/`POST`, same-origin) + `/api/branches/[branchId]` (`GET`) trên `admin-portal`
+  - [x] Đồng bộ `BRANCH_SERVICE_BASE_URL` trong `.env.example`, `.env` local và `deploy/kubernetes/local/frontend-config.yaml`
+  - [x] Thêm trang `/branches` (danh sách, lọc trạng thái, phân trang, xem chi tiết, tạo mới có kiểm soát)
+  - [x] Chạy `branch-service` `mvn verify`, `frontend` tests, lint/typecheck, `graphify update .`
+
+---
+
+### 3. Admin Portal — Báo cáo & Export (`/reports`)
+- **Trạng thái:** `[x] Đã hoàn thành (chờ commit)`
+- **Sẵn sàng:** Backend `GET /v1/reports/{reportType}` và `POST /v1/reports/{reportType}/exports` tại [`services/reporting-service/.../ReportingController.java`](../../services/reporting-service/src/main/java/com/banking/platform/reporting/web/ReportingController.java) (tham chiếu [`phase-7-channels-operations/feature-spec.md`](phase-7-channels-operations/feature-spec.md)).
+- **Ghi chú:** Khi chạy live, thêm audience `reporting-service` cho `core-banking-admin` và gán các client role `report:<type>:read` phù hợp (+ scope claims `organizations`/`accounts`/`branches` khi lọc theo scope).
+- **Checklist:**
+  - [x] Rà soát `ReportingAuthorizationService` — hỗ trợ Keycloak `resource_access[audience].roles` (`report:*:read`) song song `report_permissions`; normalize filter rỗng trên `ReportingController`
+  - [x] Giữ rõ `generatedAt` và `sourceWatermark` (projection read model, không thay thế Ledger)
+  - [x] Đồng bộ audience `reporting-service` và bearer-only client roles trong `realm-core-banking.json`
+  - [x] Thêm shared contract `@corebank/api-contracts/reporting` + test
+  - [x] Thêm BFF `GET /api/reports/[reportType]` & `POST /api/reports/[reportType]/exports` (same-origin, chống trùng bằng `exportKey`)
+  - [x] Đồng bộ `REPORTING_SERVICE_BASE_URL` trong `.env.example`, `.env` local và `deploy/kubernetes/local/frontend-config.yaml`
+  - [x] Thêm trang `/reports` trên `admin-portal` + cập nhật `navigation.mjs`
+  - [x] Chạy `reporting-service` `mvn verify`, `frontend` tests, lint/typecheck, `graphify update .`
+
+---
+
+### 4. Internet Banking / Admin — Chuyển khoản Doanh nghiệp & Liên ngân hàng (UI/BFF)
+- **Trạng thái:** `[x] Đã hoàn thành (chờ commit)`
+- **Sẵn sàng:** Backend `transfer-service` + `payment-service` đã hardening xong mục `#1–#6` (tham chiếu [`interbank-transfer/feature-spec.md`](interbank-transfer/feature-spec.md) và [`corporate-approval/feature-spec.md`](corporate-approval/feature-spec.md)).
+- **Ghi chú:** Giữ nguyên contract retail transfer (vẫn từ chối `INTERBANK_SETTLED` cho retail). Tạo contract riêng `@corebank/api-contracts/corporate-transfer` để không phá test retail hiện có.
+- **Checklist:**
+  - [x] Chốt scope UI: `internet-banking` `/corporate` (maker submit + lookup + refresh approval + refresh payment; interbank chỉ VND)
+  - [x] Giữ nguyên phân quyền Keycloak (`transfer-service`, `payment-service` — tách biệt `payment:outcome:record`)
+  - [x] Thêm shared contract `@corebank/api-contracts/corporate-transfer` hỗ trợ `PENDING_INTERBANK`, `UNRESOLVED_INTERBANK`, `INTERBANK_SETTLED`, `INTERBANK_FAILED`
+  - [x] Xây BFF `/api/transfers/corporate/**` (same-origin, bắt buộc `Idempotency-Key`) + UI cảnh báo `UNRESOLVED_INTERBANK` không báo failed giả
+  - [x] Cập nhật tests, lint/typecheck, `graphify update .`
+
+---
+
+### 5. Teller Portal — Tiền mặt tại quầy (`cash/deposit`, `cash/withdrawal`, `receipts`, `history`)
+- **Trạng thái:** `[x] Đã hoàn thành (chờ commit)`
+- **Tài liệu:** [`docs/specs/teller-cash/feature-spec.md`](teller-cash/feature-spec.md)
+- **Ghi chú:** Khi chạy live, nhớ migrate `identity_schema` lên **V25**, cấu hình 2 service client Keycloak (`cash-service-ledger-writer`, `cash-service-eligibility-reader`), thêm audience `cash-service` trên 2 portal client và mở 1 row `cash_schema.cash_drawers` (`status='OPEN'`) cho chi nhánh `HCM-001`.
+- **Checklist:**
+  - [x] Viết spec chi tiết `docs/specs/teller-cash/feature-spec.md`
+  - [x] Duyệt 5 quyết định mở trong §8 (`cash-service :8094`, rút ≥ 50tr VND, GL theo chi nhánh, balance Ledger + `enforceSufficientFunds`, receipt JSON/HTML in trình duyệt)
+  - [x] Implement `identity V25`, `account-service` `/staff-eligibility`, `services/cash-service` (`:8094`) + Flyway `cash_schema V1` + unit/IT tests
+  - [x] Implement `@corebank/api-contracts/teller-cash`, BFF & UI trên `teller-portal` (`/cash/deposit`, `/cash/withdrawal`, `/receipts`, `/history`) và `admin-portal` (`/cash/approvals`)
+  - [x] Chạy `mvn verify` (`cash-service`, `account-service`, `identity-provisioner`), `frontend` tests, lint/typecheck, `graphify update .`
+
+---
+
+### 6. Kiểm thử E2E Live trên Stack thật *(đã rà soát hạ tầng — sẵn sàng chạy sau khi sync Keycloak & `.env`)*
+- **Trạng thái:** `[~] Đã kiểm tra Docker/DB & hoàn tất realm JSON (chờ bạn sync Keycloak UI, tạo `cash-service/.env` và khởi động services)`
+- **Hiện trạng đo được (2027-01-01):**
+  - Docker infra **healthy:** `postgres:5432`, `keycloak:8180`, `kafka:9092/9094`, `kafka-ui:8089`, `mailpit:1025/8025`.
+  - Chưa có backend Spring Boot (`8080–8094`) hay frontend Next.js (`3000–3002`) nào đang chạy.
+  - DB `core_banking` Flyway hiện tại: `identity_schema` **V24** (`BANK_TELLER` & `BRANCH_MANAGER` v4), `account_schema` **V3**, `party_schema` **V1**, `branch_schema` **V1**, `ledger_schema` **V2**, `audit_schema` **V2**, `reporting_schema` **V2** (chưa có `cash_schema`).
+  - `services/cash-service/.env` chưa tạo (cần copy từ `services/cash-service/.env.example`).
+- **Đồng bộ Keycloak UI (`http://localhost:8180`) trước khi chạy:**
+  - `core-banking-teller`: thêm audience `party-service`, `cash-service`.
+  - `core-banking-admin`: thêm audience `party-service`, `corporate-service`, `payment-service`, `audit-service`, `branch-service`, `reporting-service`, `cash-service`.
+  - `core-banking-web`: thêm audience `payment-service`.
+  - Khai báo bearer-only clients & roles (chỉ gán cho account/service-account được phép):
+    - `payment-service` (`payment:submit`, `payment:read`, `payment:reconcile`, `payment:outcome:record`)
+    - `audit-service` (`audit:read`, `audit:write`)
+    - `branch-service` (`branch-catalog-admin` bổ sung cạnh `branch-reference-reader`)
+    - `reporting-service` (`report:account:read`, `report:transaction:read`, `report:audit:read`, `report:operational:read`)
+    - `account-service` (`account-eligibility-reader`) & `ledger-service` (`ledger-journal-writer`, `ledger-journal-reader`)
+  - Tạo 2 service account clients (đã khai báo sẵn trong `realm-core-banking.json`): `cash-service-ledger-writer` và `cash-service-eligibility-reader`.
+- **Checklist luồng E2E:**
+  - [ ] Start backend services để Flyway tự migrate (`identity V25`, `account V4`, `party V2`, `cash V1`), nâng cấp 2 row `role_assignment` test lên v5, và insert 1 row `cash_schema.cash_drawers` (`status='OPEN'`) cho `HCM-001`
+  - [ ] `account-opening` (Teller lập yêu cầu → Admin duyệt → Account mở)
+  - [ ] `customer-lookup` (tìm kiếm khách hàng theo branch scope, autocomplete ở form)
+  - [ ] `account-lifecycle` (Block / Unblock / Close Maker–Checker)
+  - [ ] `corporate-approval` (Admin `/corporate/approvals`: policy, activate, decision, history)
+  - [ ] `interbank-transfer` + `payment-service` (timeout → `UNRESOLVED_INTERBANK`, phân quyền `403`, terminal status không bị ghi đè)
+  - [ ] `audit` (Admin `/audit`), `branches` (Admin `/branches`), `reports` (Admin `/reports`)
+  - [ ] `teller-cash` (Teller `/cash/deposit`, `/cash/withdrawal`, `/receipts`, `/history` & Admin `/cash/approvals` rút ≥ `50.000.000 VND`)
+
+---
+
+## Quy ước làm việc khi triển khai từng mục
+
+- Chạy `graphify query` trước khi tìm/đọc source code mới; chạy `graphify update .` sau khi sửa code.
+- Chạy `mvn verify` **tuần tự từng service** (tránh xung đột Testcontainers Ryuk).
+- Không commit file `.env`, không log raw access/refresh/ID tokens hoặc PII.
+- Không nhận `branchId` trực tiếp từ browser trong BFF — luôn derive từ session/staff scope ở server.
+- Không sửa `capabilities.mjs` nếu chưa cập nhật đồng bộ với tests đang assert trạng thái cũ.

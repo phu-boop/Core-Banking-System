@@ -13,6 +13,8 @@ import com.banking.platform.identityprovisioner.config.ProvisionerSecurityProper
 import com.banking.platform.identityprovisioner.application.port.out.UserProvisioningRepository;
 import com.banking.platform.identityprovisioner.application.port.out.UserProvisioningRepository.IdempotencyRecord;
 import com.banking.platform.identityprovisioner.application.port.out.UserProvisioningRepository.StepRecord;
+import com.banking.platform.identityprovisioner.domain.AssignableRoleVersionListResponse;
+import com.banking.platform.identityprovisioner.domain.AssignableRoleVersionResponse;
 import com.banking.platform.identityprovisioner.domain.CreateUserProvisioningRequest;
 import com.banking.platform.identityprovisioner.domain.UserProvisioningActivateRequest;
 import com.banking.platform.identityprovisioner.domain.UserProvisioningApplyRequest;
@@ -190,6 +192,23 @@ public class UserProvisioningService {
                 .map(UserProvisioningRequest::toResponse)
                 .toList();
         return new UserProvisioningListResponse(responses, page, size, total);
+    }
+
+    @Transactional(readOnly = true)
+    public AssignableRoleVersionListResponse listAssignableRoleVersions(UUID branchId, Jwt jwt) {
+        authorizationService.requireReadGrant(jwt, branchId);
+        List<AssignableRoleVersionResponse> items = provisioningRepository
+                .findAssignableRoleVersions()
+                .stream()
+                .map(rv -> new AssignableRoleVersionResponse(
+                        rv.roleVersionId(),
+                        rv.roleCode(),
+                        rv.displayName(),
+                        rv.category(),
+                        rv.version(),
+                        rv.status()))
+                .toList();
+        return new AssignableRoleVersionListResponse(items);
     }
 
     // ================================================================

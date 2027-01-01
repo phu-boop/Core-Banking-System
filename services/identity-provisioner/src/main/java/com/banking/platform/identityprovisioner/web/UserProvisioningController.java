@@ -1,6 +1,7 @@
 package com.banking.platform.identityprovisioner.web;
 
 import com.banking.platform.identityprovisioner.application.UserProvisioningService;
+import com.banking.platform.identityprovisioner.domain.AssignableRoleVersionListResponse;
 import com.banking.platform.identityprovisioner.domain.CreateUserProvisioningRequest;
 import com.banking.platform.identityprovisioner.domain.UserProvisioningActivateRequest;
 import com.banking.platform.identityprovisioner.domain.UserProvisioningApplyRequest;
@@ -37,6 +38,8 @@ import org.springframework.web.bind.annotation.RestController;
  *       {@code user-provisioning:request} scope {@code BRANCH} matching the request's branchId.
  *       Enforced inside the service, not via @PreAuthorize (grant is a business-level check).
  *   <li>GET /requests/** — same; requires {@code user-provisioning:read} or related grant.
+ *   <li>GET /role-versions — requires {@code user-provisioning:read} or related grant;
+ *       returns assignable PUBLISHED role versions with active permissions.
  *   <li>POST /requests/{id}/decisions — requires {@code user-provisioning:approve} grant.
  *   <li>POST /requests/{id}/apply — requires Keycloak client role {@code operator} AND
  *       active Identity mapping.
@@ -90,6 +93,16 @@ public class UserProvisioningController {
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal Jwt jwt) {
         return service.listRequests(branchId, status, page, size, jwt);
+    }
+
+    /**
+     * List assignable published role versions whose permissions are all ACTIVE.
+     */
+    @GetMapping("/role-versions")
+    public AssignableRoleVersionListResponse listAssignableRoleVersions(
+            @RequestParam UUID branchId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.listAssignableRoleVersions(branchId, jwt);
     }
 
     /**

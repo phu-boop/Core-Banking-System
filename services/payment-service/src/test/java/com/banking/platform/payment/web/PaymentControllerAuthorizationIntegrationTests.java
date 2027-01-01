@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.banking.platform.payment.PaymentServiceApplication;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,7 +91,7 @@ class PaymentControllerAuthorizationIntegrationTests {
 
     @Test
     void submitGetAndReconcileUnresolvedPaymentEndToEnd() throws Exception {
-        stubJwt();
+        stubJwt("operator-token", "payment:submit", "payment:reconcile");
         UUID transferId = UUID.randomUUID();
         String body = """
                 {"transferId":"%s","destinationReference":"TIMEOUT",
@@ -101,7 +102,7 @@ class PaymentControllerAuthorizationIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body)
                         .header("Idempotency-Key", "idem-" + transferId)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer operator-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING_SUBMISSION"))
                 .andReturn().getResponse().getContentAsString();
@@ -109,12 +110,12 @@ class PaymentControllerAuthorizationIntegrationTests {
                 .readTree(response).get("paymentId").asText();
 
         mockMvc.perform(get("/internal/payments/" + paymentId)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer operator-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paymentId").value(paymentId));
 
         mockMvc.perform(post("/internal/payments/" + paymentId + "/reconcile")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer operator-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UNRESOLVED"));
 
@@ -124,16 +125,102 @@ class PaymentControllerAuthorizationIntegrationTests {
                 """, Integer.class)).isEqualTo(1);
     }
 
-    private void stubJwt() {
+    @Test
+    void missingClientRolesAreRejectedWithRfc9457Forbidden() throws Exception {
+        stubJwt("no-role-token");
+        UUID transferId = UUID.randomUUID();
+        UUID paymentId = UUID.randomUUID();
+
+        mockMvc.perform(post("/internal/payments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"transferId":"%s","destinationReference":"dest-1",
+                                 "amount":"100.00","currency":"VND","correlationId":"corr"}
+                                """.formatted(transferId))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer no-role-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(403));
+
+        mockMvc.perform(get("/internal/payments/" + paymentId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer no-role-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(post("/internal/payments/" + paymentId + "/reconcile")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer no-role-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(post("/internal/payments/" + paymentId + "/outcomes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"outcome":"SETTLED","outcomeSource":"PROVIDER_CALLBACK",
+                                 "providerReference":"ref-1","correlationId":"corr"}
+                                """)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer no-role-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void submitterCannotRecordOutcomeOrReconcileAndOutcomeRoleIsEnforced() throws Exception {
+        stubJwt("submitter-token", "payment:submit");
+        stubJwt("outcome-token", "payment:outcome:record");
+        UUID transferId = UUID.randomUUID();
+
+        String response = mockMvc.perform(post("/internal/payments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"transferId":"%s","destinationReference":"dest-1",
+                                 "amount":"100.00","currency":"VND","correlationId":"corr"}
+                                """.formatted(transferId))
+                        .header("Idempotency-Key", "idem-" + transferId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer submitter-token"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String paymentId = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(response).get("paymentId").asText();
+
+        mockMvc.perform(post("/internal/payments/" + paymentId + "/reconcile")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer submitter-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(post("/internal/payments/" + paymentId + "/outcomes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"outcome":"SETTLED","outcomeSource":"PROVIDER_CALLBACK",
+                                 "providerReference":"ref-1","correlationId":"corr"}
+                                """)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer submitter-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(post("/internal/payments/" + paymentId + "/outcomes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"outcome":"SETTLED","outcomeSource":"PROVIDER_CALLBACK",
+                                 "providerReference":"ref-1","correlationId":"corr"}
+                                """)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer outcome-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SETTLED"));
+    }
+
+    private void stubJwt(String tokenValue, String... roles) {
         Instant now = Instant.now();
-        Jwt jwt = Jwt.withTokenValue("test-token")
+        Jwt.Builder builder = Jwt.withTokenValue(tokenValue)
                 .header("alg", "none")
                 .issuer(ISSUER)
                 .audience(List.of("payment-service"))
                 .subject("payment-operator")
                 .issuedAt(now)
-                .expiresAt(now.plusSeconds(300))
-                .build();
-        when(jwtDecoder.decode("test-token")).thenReturn(jwt);
+                .expiresAt(now.plusSeconds(300));
+        if (roles.length > 0) {
+            builder.claim("resource_access", Map.of(
+                    "payment-service", Map.of("roles", List.of(roles))));
+        }
+        when(jwtDecoder.decode(tokenValue)).thenReturn(builder.build());
     }
 }

@@ -26,6 +26,26 @@
     "./corporate-approval": {
       "types": "./src/corporate-approval.d.mts",
       "import": "./src/corporate-approval.mjs"
+    },
+    "./audit": {
+      "types": "./src/audit.d.mts",
+      "import": "./src/audit.mjs"
+    },
+    "./branch": {
+      "types": "./src/branch.d.mts",
+      "import": "./src/branch.mjs"
+    },
+    "./reporting": {
+      "types": "./src/reporting.d.mts",
+      "import": "./src/reporting.mjs"
+    },
+    "./corporate-transfer": {
+      "types": "./src/corporate-transfer.d.mts",
+      "import": "./src/corporate-transfer.mjs"
+    },
+    "./teller-cash": {
+      "types": "./src/teller-cash.d.mts",
+      "import": "./src/teller-cash.mjs"
     }
   },
   "scripts": {

@@ -170,6 +170,17 @@
 			"detail": "Run Reporting Service on Spring Boot"
 		},
 		{
+			"label": "Dev: Cash Service",
+			"type": "shell",
+			"command": "set -a; source services/cash-service/.env; set +a; exec ./mvnw -f services/cash-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=local",
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"detail": "Run Cash Service on Spring Boot"
+		},
+		{
 			"label": "Dev: Banking Frontends",
 			"dependsOn": [
 				"npm: dev - Internet Banking",

@@ -130,6 +130,29 @@ class ReportingEndpointAuthorizationIntegrationTests {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void keycloakClientRolesAllowAuthorizedReportAndBlankFiltersAreIgnored() throws Exception {
+        stubJwt("kc-reporter",
+                Map.of("resource_access", Map.of(
+                        "reporting-service", Map.of("roles", List.of("report:operational:read")))),
+                Map.of());
+
+        mockMvc.perform(get("/v1/reports/OPERATIONAL")
+                        .param("from", "2026-01-01T00:00:00Z")
+                        .param("to", "2026-01-10T23:59:59Z")
+                        .param("organizationId", "   ")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reportType").value("OPERATIONAL"))
+                .andExpect(jsonPath("$.rows").isArray());
+
+        mockMvc.perform(get("/v1/reports/AUDIT")
+                        .param("from", "2026-01-01T00:00:00Z")
+                        .param("to", "2026-01-10T23:59:59Z")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+                .andExpect(status().isForbidden());
+    }
+
     private void stubJwt(String subject, Map<String, Object> claims, Map<String, Object> scopes) {
         Map<String, Object> allClaims = new java.util.HashMap<>(claims);
         allClaims.putAll(scopes);

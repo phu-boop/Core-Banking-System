@@ -1,6 +1,7 @@
 package com.banking.platform.identityprovisioner.persistence;
 
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository;
+import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.AssignableRoleVersion;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.Assignment;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.Operator;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.RoleVersion;
@@ -75,6 +76,33 @@ public class JdbcProvisioningRepository implements ProvisioningRepository {
                 rs.getLong("permission_count"),
                 rs.getLong("active_permission_count")), roleVersionId);
         return rows.stream().findFirst();
+    }
+
+    public List<AssignableRoleVersion> findAssignableRoleVersions() {
+        return jdbcTemplate.query("""
+                SELECT rv.role_version_id, rv.role_code, rc.display_name, rc.category,
+                       rv.version, rv.status
+                FROM identity_schema.role_version rv
+                JOIN identity_schema.role_catalog rc
+                  ON rc.role_code = rv.role_code
+                LEFT JOIN identity_schema.role_version_permission rvp
+                  ON rvp.role_version_id = rv.role_version_id
+                LEFT JOIN identity_schema.permission_catalog pc
+                  ON pc.permission_code = rvp.permission_code
+                WHERE rv.status = 'PUBLISHED'
+                  AND rc.status = 'ACTIVE'
+                GROUP BY rv.role_version_id, rv.role_code, rc.display_name, rc.category,
+                         rv.version, rv.status
+                HAVING count(rvp.permission_code) > 0
+                   AND count(rvp.permission_code) = count(*) FILTER (WHERE pc.status = 'ACTIVE')
+                ORDER BY rv.role_code ASC, rv.version DESC
+                """, (rs, rowNum) -> new AssignableRoleVersion(
+                rs.getObject("role_version_id", UUID.class),
+                rs.getString("role_code"),
+                rs.getString("display_name"),
+                rs.getString("category"),
+                rs.getInt("version"),
+                rs.getString("status")));
     }
 
     public Optional<Assignment> findActiveAssignment(UUID assignmentId, UUID targetUserId) {

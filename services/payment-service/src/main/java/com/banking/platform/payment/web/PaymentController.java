@@ -7,6 +7,7 @@ import com.banking.platform.payment.domain.PaymentRecord;
 import com.banking.platform.payment.domain.SubmitPaymentRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +31,7 @@ public class PaymentController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('payment:submit')")
     public PaymentRecord submit(@RequestBody SubmitPaymentRequest request,
                                 @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
                                 @AuthenticationPrincipal Jwt jwt,
@@ -39,11 +41,13 @@ public class PaymentController {
     }
 
     @GetMapping("/{paymentId}")
+    @PreAuthorize("hasAnyAuthority('payment:read', 'payment:submit', 'payment:reconcile')")
     public PaymentRecord get(@PathVariable UUID paymentId) {
         return service.get(paymentId);
     }
 
     @PostMapping("/{paymentId}/reconcile")
+    @PreAuthorize("hasAuthority('payment:reconcile')")
     public PaymentRecord reconcile(@PathVariable UUID paymentId,
                                    @AuthenticationPrincipal Jwt jwt,
                                    HttpServletRequest servletRequest) {
@@ -51,6 +55,7 @@ public class PaymentController {
     }
 
     @PostMapping("/{paymentId}/outcomes")
+    @PreAuthorize("hasAuthority('payment:outcome:record')")
     public PaymentRecord outcome(@PathVariable UUID paymentId,
                                  @RequestBody PaymentOutcomeRequest request,
                                  @AuthenticationPrincipal Jwt jwt) {
