@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 export default async function CorporatePage() {
   const session = await auth();
-  if (!session) redirect("/login");
+  if (!session || session.error === "RefreshAccessTokenError") redirect("/login");
   return (
     <InternetBankingShell activeHref="/corporate" userName={session.user?.name ?? session.user?.email ?? "Khách hàng"}>
       <header className="page-heading">

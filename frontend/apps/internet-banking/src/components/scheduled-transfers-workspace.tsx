@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { formatVnd, parseAccounts, type AccountSummary } from "@corebank/api-contracts";
@@ -15,6 +16,10 @@ type ScheduledItem = {
   nextRunDate: string;
   note: string | null;
   status: "ACTIVE" | "PAUSED" | "CANCELLED" | "COMPLETED";
+  lastExecutedAt?: string | null;
+  lastTransferId?: string | null;
+  lastError?: string | null;
+  attemptCount?: number;
 };
 
 function defaultTomorrow() {
@@ -212,6 +217,7 @@ export function ScheduledTransfersWorkspace() {
                   <th>Đích</th>
                   <th>Số tiền</th>
                   <th>Trạng thái</th>
+                  <th>Lần chạy cuối</th>
                   <th>Thao tác</th>
                 </tr>
               </thead>
@@ -229,6 +235,23 @@ export function ScheduledTransfersWorkspace() {
                       <StatusBadge tone={item.status === "ACTIVE" ? "success" : item.status === "PAUSED" ? "warning" : "neutral"}>
                         {item.status}
                       </StatusBadge>
+                    </td>
+                    <td>
+                      {item.lastTransferId ? (
+                        <div>
+                          <Link className="link-button" href={`/transfers/${item.lastTransferId}`}>
+                            {item.lastTransferId.slice(0, 8)}…
+                          </Link>
+                        </div>
+                      ) : null}
+                      {item.lastExecutedAt ? (
+                        <div className="muted-note">{new Date(item.lastExecutedAt).toLocaleString("vi-VN")}</div>
+                      ) : null}
+                      {item.lastError ? (
+                        <div className="field-error" style={{ fontSize: 12 }}>{item.lastError}</div>
+                      ) : !item.lastExecutedAt && !item.lastTransferId ? (
+                        <span className="muted-note">Chưa chạy</span>
+                      ) : null}
                     </td>
                     <td>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

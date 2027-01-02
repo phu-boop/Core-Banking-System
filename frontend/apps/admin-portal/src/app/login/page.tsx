@@ -14,8 +14,10 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  if (await auth()) redirect("/");
+  const session = await auth();
+  if (session && session.error !== "RefreshAccessTokenError") redirect("/");
   const { error } = await searchParams;
+  const expired = session?.error === "RefreshAccessTokenError";
   return (
     <main className="login-screen">
       <section className="login-card">
@@ -33,6 +35,7 @@ export default async function LoginPage({
         <p className="eyebrow">TRUY CẬP AN TOÀN</p>
         <h1>Đăng nhập quản trị</h1>
         <p>Đăng nhập qua OIDC client riêng của kênh Admin. Quyền quản trị được backend xác minh.</p>
+        {expired ? <p className="state-box error" role="alert">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</p> : null}
         {error ? <p className="state-box error" role="alert">Chưa cấu hình Keycloak client cho Admin Portal.</p> : null}
         <form action={signInWithKeycloak}><button className="bank-button" type="submit">Tiếp tục với Keycloak</button></form>
         <p className="muted-note">Cần client, callback URL và roles được realm administrator provision.</p>

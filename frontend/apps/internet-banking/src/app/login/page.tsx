@@ -11,8 +11,10 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  if (await auth()) redirect("/");
+  const session = await auth();
+  if (session && session.error !== "RefreshAccessTokenError") redirect("/");
   const { error } = await searchParams;
+  const expired = session?.error === "RefreshAccessTokenError";
   return (
     <main className="login-screen">
       <section className="login-card" aria-labelledby="login-title">
@@ -30,6 +32,7 @@ export default async function LoginPage({
         <p className="eyebrow">TRUY CẬP AN TOÀN</p>
         <h1 id="login-title">Đăng nhập an toàn</h1>
         <p>Xác thực qua Keycloak. Mật khẩu không được gửi hoặc lưu trong ứng dụng.</p>
+        {expired ? <p className="state-box error" role="alert">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</p> : null}
         {error ? <p className="state-box error" role="alert">Không thể hoàn tất đăng nhập. Hãy thử lại hoặc kiểm tra cấu hình.</p> : null}
         <form action={signInWithKeycloak}>
           <button className="bank-button" type="submit">Tiếp tục với Keycloak</button>

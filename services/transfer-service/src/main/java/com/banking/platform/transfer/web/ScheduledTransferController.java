@@ -2,10 +2,10 @@ package com.banking.platform.transfer.web;
 
 import com.banking.platform.transfer.application.ChannelAuthorizationService;
 import com.banking.platform.transfer.application.TransferExceptions;
+import com.banking.platform.transfer.application.port.out.ScheduledTransferRepository;
+import com.banking.platform.transfer.application.port.out.ScheduledTransferRepository.ScheduledTransferItem;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.Date;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -13,7 +13,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,37 +29,22 @@ public class ScheduledTransferController {
     private static final Set<String> FREQUENCIES = Set.of("ONCE", "DAILY", "WEEKLY", "MONTHLY");
     private static final Set<String> MUTABLE_STATUSES = Set.of("ACTIVE", "PAUSED", "CANCELLED");
 
-    private final JdbcTemplate jdbc;
+    private final ScheduledTransferRepository repository;
     private final ChannelAuthorizationService channelAuthorization;
 
     public ScheduledTransferController(
-            JdbcTemplate jdbc,
+            ScheduledTransferRepository repository,
             ChannelAuthorizationService channelAuthorization) {
-        this.jdbc = jdbc;
+        this.repository = repository;
         this.channelAuthorization = channelAuthorization;
     }
 
     @GetMapping
     public List<ScheduledTransferResponse> list(@AuthenticationPrincipal Jwt jwt) {
         channelAuthorization.requireActivePrincipal(jwt);
-        return jdbc.query("""
-                SELECT schedule_id, source_account_id, destination_account_id, amount,
-                       currency, frequency, next_run_date, note, status, created_at, updated_at
-                FROM transfer_schema.scheduled_transfer
-                WHERE owner_subject = ?
-                ORDER BY next_run_date ASC, created_at DESC
-                """, (rs, rowNum) -> new ScheduledTransferResponse(
-                rs.getObject("schedule_id", UUID.class),
-                rs.getObject("source_account_id", UUID.class),
-                rs.getObject("destination_account_id", UUID.class),
-                rs.getBigDecimal("amount"),
-                rs.getString("currency"),
-                rs.getString("frequency"),
-                rs.getDate("next_run_date").toLocalDate(),
-                rs.getString("note"),
-                rs.getString("status"),
-                rs.getTimestamp("created_at").toInstant(),
-                rs.getTimestamp("updated_at").toInstant()), jwt.getSubject());
+        return repository.findByOwner(jwt.getSubject()).stream()
+                .map(ScheduledTransferController::toResponse)
+                .toList();
     }
 
     @PostMapping
@@ -84,6 +68,9 @@ public class ScheduledTransferController {
         if (request.nextRunDate() == null) {
             throw new TransferExceptions.ValidationException("nextRunDate is required");
         }
+        if (request.processingBranchId() != null) {
+            channelAuthorization.requireP2pSubmit(jwt, request.processingBranchId(), request.sourceAccountId());
+        }
         String note = request.note() == null || request.note().isBlank()
                 ? null
                 : request.note().trim().substring(0, Math.min(200, request.note().trim().length()));
@@ -91,19 +78,26 @@ public class ScheduledTransferController {
         UUID scheduleId = UUID.randomUUID();
         BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
         Instant now = Instant.now();
-        jdbc.update("""
-                INSERT INTO transfer_schema.scheduled_transfer (
-                    schedule_id, owner_subject, source_account_id, destination_account_id,
-                    amount, currency, frequency, next_run_date, note, status, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, 'VND', ?, ?, ?, 'ACTIVE', ?, ?)
-                """,
-                scheduleId, jwt.getSubject(), request.sourceAccountId(), request.destinationAccountId(),
-                amount, freq, Date.valueOf(request.nextRunDate()), note,
-                Timestamp.from(now), Timestamp.from(now));
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(new ScheduledTransferResponse(
-                scheduleId, request.sourceAccountId(), request.destinationAccountId(),
-                amount, "VND", freq, request.nextRunDate(), note, "ACTIVE", now, now));
+        ScheduledTransferItem item = new ScheduledTransferItem(
+                scheduleId,
+                jwt.getSubject(),
+                request.sourceAccountId(),
+                request.destinationAccountId(),
+                request.processingBranchId(),
+                amount,
+                "VND",
+                freq,
+                request.nextRunDate(),
+                note,
+                "ACTIVE",
+                null,
+                null,
+                null,
+                0,
+                now,
+                now);
+        repository.insert(item);
+        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(item));
     }
 
     @PatchMapping("/{scheduleId}/status")
@@ -118,39 +112,38 @@ public class ScheduledTransferController {
         if (!MUTABLE_STATUSES.contains(nextStatus)) {
             throw new TransferExceptions.ValidationException("status must be ACTIVE, PAUSED or CANCELLED");
         }
-        int updated = jdbc.update("""
-                UPDATE transfer_schema.scheduled_transfer
-                SET status = ?, updated_at = ?
-                WHERE schedule_id = ? AND owner_subject = ?
-                """, nextStatus, Timestamp.from(Instant.now()), scheduleId, jwt.getSubject());
+        int updated = repository.updateStatus(scheduleId, jwt.getSubject(), nextStatus, Instant.now());
         if (updated == 0) {
             throw new TransferExceptions.NotFoundException(scheduleId);
         }
-        return jdbc.query("""
-                SELECT schedule_id, source_account_id, destination_account_id, amount,
-                       currency, frequency, next_run_date, note, status, created_at, updated_at
-                FROM transfer_schema.scheduled_transfer
-                WHERE schedule_id = ? AND owner_subject = ?
-                """, (rs, rowNum) -> new ScheduledTransferResponse(
-                rs.getObject("schedule_id", UUID.class),
-                rs.getObject("source_account_id", UUID.class),
-                rs.getObject("destination_account_id", UUID.class),
-                rs.getBigDecimal("amount"),
-                rs.getString("currency"),
-                rs.getString("frequency"),
-                rs.getDate("next_run_date").toLocalDate(),
-                rs.getString("note"),
-                rs.getString("status"),
-                rs.getTimestamp("created_at").toInstant(),
-                rs.getTimestamp("updated_at").toInstant()), scheduleId, jwt.getSubject())
-                .stream()
-                .findFirst()
+        return repository.findByIdAndOwner(scheduleId, jwt.getSubject())
+                .map(ScheduledTransferController::toResponse)
                 .orElseThrow(() -> new TransferExceptions.NotFoundException(scheduleId));
+    }
+
+    private static ScheduledTransferResponse toResponse(ScheduledTransferItem item) {
+        return new ScheduledTransferResponse(
+                item.scheduleId(),
+                item.sourceAccountId(),
+                item.destinationAccountId(),
+                item.amount(),
+                item.currency(),
+                item.frequency(),
+                item.nextRunDate(),
+                item.note(),
+                item.status(),
+                item.lastExecutedAt(),
+                item.lastTransferId(),
+                item.lastError(),
+                item.attemptCount(),
+                item.createdAt(),
+                item.updatedAt());
     }
 
     public record CreateScheduleRequest(
             UUID sourceAccountId,
             UUID destinationAccountId,
+            UUID processingBranchId,
             BigDecimal amount,
             String frequency,
             LocalDate nextRunDate,
@@ -170,6 +163,10 @@ public class ScheduledTransferController {
             LocalDate nextRunDate,
             String note,
             String status,
+            Instant lastExecutedAt,
+            UUID lastTransferId,
+            String lastError,
+            int attemptCount,
             Instant createdAt,
             Instant updatedAt) {
     }

@@ -5,12 +5,28 @@ import { useEffect, useState } from "react";
 import { parseNotifications, parseNotification, type NotificationItem } from "@corebank/api-contracts";
 import { parseProblem, toastForError } from "@/lib/api-error";
 import { toast } from "sonner";
+import { NOTIFICATIONS_UPDATED_EVENT } from "./unread-notification-badge";
 
 type State = { status: "loading" } | { status: "ready"; notifications: NotificationItem[] } |
   { status: "unauthorized" | "forbidden" | "unavailable" | "invalid-response" };
 
+function templateHeading(templateCode: string): string {
+  switch (templateCode) {
+    case "TRANSFER_FAILED":
+      return "Chuyển tiền không hoàn tất";
+    case "TRANSFER_SETTLED":
+    case "P2P_RECEIVED":
+      return "Biến động chuyển tiền thành công";
+    case "OPS_TEST_EMAIL":
+      return "Thông báo kiểm thử vận hành";
+    default:
+      return templateCode.replaceAll("_", " ");
+  }
+}
+
 function failureMessage(code: string) {
   if (code === "INSUFFICIENT_FUNDS") return "Ledger từ chối giao dịch do tài khoản nguồn không đủ số dư.";
+  if (!code || code === "NONE") return "Thông báo trạng thái từ Notification Service.";
   return "Transfer Service ghi nhận giao dịch không hoàn tất.";
 }
 
@@ -78,6 +94,7 @@ export function NotificationInbox({ notificationId }: { notificationId?: string 
       setState((current) => current.status === "ready"
         ? { status: "ready", notifications: current.notifications.map((item) => item.notificationId === id ? notification : item) }
         : current);
+      window.dispatchEvent(new Event(NOTIFICATIONS_UPDATED_EVENT));
     } catch (error) {
       if (error instanceof TypeError) {
         toast.error("Không thể đánh dấu đã đọc", { description: "Dịch vụ tạm thời không khả dụng" });
@@ -131,7 +148,7 @@ export function NotificationInbox({ notificationId }: { notificationId?: string 
               <span className="eyebrow">TRANSFER · {item.templateCode}</span>
               <span className={`status-badge ${item.readAt ? "" : "status-warning"}`}>{item.readAt ? "Đã đọc" : "Chưa đọc"}</span>
             </div>
-            <h2>Chuyển tiền không hoàn tất</h2>
+            <h2>{templateHeading(item.templateCode)}</h2>
             <p>{failureMessage(item.failureCode)}</p>
             <dl className="notification-details">
               <div><dt>Mã chuyển tiền</dt><dd><code>{item.resourceId}</code></dd></div>

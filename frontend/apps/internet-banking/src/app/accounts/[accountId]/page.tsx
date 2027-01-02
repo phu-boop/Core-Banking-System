@@ -8,7 +8,7 @@ export default async function AccountDetailPage(
   { params }: { params: Promise<{ accountId: string }> },
 ) {
   const session = await auth();
-  if (!session) redirect("/login");
+  if (!session || session.error === "RefreshAccessTokenError") redirect("/login");
   const { accountId } = await params;
   if (!isUuid(accountId)) notFound();
   return (

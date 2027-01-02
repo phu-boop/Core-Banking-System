@@ -26,9 +26,19 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "validation_failed" }, { status: 400, headers: NO_STORE });
   }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return NextResponse.json({ error: "validation_failed" }, { status: 400, headers: NO_STORE });
+  }
+  const safePayload = { ...(body as Record<string, unknown>) };
+  delete safePayload.processingBranchId;
+  delete safePayload.branchId;
+  const configuredBranchId = process.env.TRANSFER_PROCESSING_BRANCH_ID?.trim();
+  if (configuredBranchId) {
+    safePayload.processingBranchId = configuredBranchId;
+  }
   const result = await callBackend("TRANSFER_API_BASE_URL", "/v1/scheduled-transfers", token, {
     method: "POST",
-    body,
+    body: safePayload,
   });
   if (!result.ok) {
     return NextResponse.json(backendErrorBody(result), { status: result.status, headers: NO_STORE });

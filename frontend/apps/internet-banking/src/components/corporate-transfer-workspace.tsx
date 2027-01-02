@@ -47,7 +47,19 @@ export function CorporateTransferWorkspace() {
   const [operationReference, setOperationReference] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("VND");
-  const [pendingKey, setPendingKey] = useState<{ fingerprint: string; key: string } | null>(null);
+  const [pendingKey, setPendingKey] = useState<{ fingerprint: string; key: string } | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const saved = window.sessionStorage.getItem("cb:pending-corp-transfer");
+      if (!saved) return null;
+      const parsed = JSON.parse(saved) as { fingerprint?: string; key?: string };
+      return typeof parsed.fingerprint === "string" && typeof parsed.key === "string"
+        ? { fingerprint: parsed.fingerprint, key: parsed.key }
+        : null;
+    } catch {
+      return null;
+    }
+  });
   const [listOrgId, setListOrgId] = useState("");
   const [beneficiaries, setBeneficiaries] = useState<SavedBeneficiary[]>([]);
   const [myOrgs, setMyOrgs] = useState<{ organizationId: string; name?: string }[]>([]);
@@ -144,6 +156,7 @@ export function CorporateTransferWorkspace() {
     const idempotencyKey =
       pendingKey?.fingerprint === fingerprint ? pendingKey.key : generateIdempotencyKey();
     setPendingKey({ fingerprint, key: idempotencyKey });
+    try { window.sessionStorage.setItem("cb:pending-corp-transfer", JSON.stringify({ fingerprint, key: idempotencyKey })); } catch { /* ignore */ }
 
     setBusy(true);
     const result = await requestCorporateTransferBff("/api/transfers/corporate", {
@@ -154,7 +167,10 @@ export function CorporateTransferWorkspace() {
     setBusy(false);
 
     if (!result.ok) {
-      if (result.status !== 503) setPendingKey(null);
+      if (result.status !== 503) {
+        setPendingKey(null);
+        try { window.sessionStorage.removeItem("cb:pending-corp-transfer"); } catch { /* ignore */ }
+      }
       setError(corporateTransferErrorMessage(result.problem?.code, result.error, result.problem?.detail));
       return;
     }
@@ -165,6 +181,7 @@ export function CorporateTransferWorkspace() {
       return;
     }
     setPendingKey(null);
+    try { window.sessionStorage.removeItem("cb:pending-corp-transfer"); } catch { /* ignore */ }
     setTransfer(parsed);
     setLookupId(parsed.transferId);
     setNotice(`Đã ghi nhận giao dịch ${parsed.transferId} (trạng thái: ${corporateTransferStatusLabel(parsed.status)}).`);

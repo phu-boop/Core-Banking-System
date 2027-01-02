@@ -41,6 +41,21 @@ export function P2pTransferForm() {
   const [error, setError] = useState<string | null>(null);
   const [transfer, setTransfer] = useState<RetailTransfer | null>(null);
   const idempotency = useRef<{ fingerprint: string; key: string } | null>(null);
+  const P2P_STORAGE_KEY = "cb:pending-p2p-transfer";
+
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(P2P_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { fingerprint?: string; key?: string };
+        if (typeof parsed.fingerprint === "string" && typeof parsed.key === "string") {
+          idempotency.current = { fingerprint: parsed.fingerprint, key: parsed.key };
+        }
+      }
+    } catch {
+      // sessionStorage may be unavailable.
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -117,6 +132,11 @@ export function P2pTransferForm() {
     const fingerprint = JSON.stringify(body);
     if (idempotency.current?.fingerprint !== fingerprint) {
       idempotency.current = { fingerprint, key: `p2p-${crypto.randomUUID()}` };
+      try {
+        window.sessionStorage.setItem(P2P_STORAGE_KEY, JSON.stringify(idempotency.current));
+      } catch {
+        // Ignore storage errors.
+      }
     }
     setBusy(true);
     try {
@@ -142,6 +162,9 @@ export function P2pTransferForm() {
       if (parsed) {
         setTransfer(parsed);
         idempotency.current = null;
+        if (parsed.status === "SETTLED" || parsed.status === "FAILED") {
+          try { window.sessionStorage.removeItem(P2P_STORAGE_KEY); } catch { /* ignore */ }
+        }
       } else {
         setError("Phản hồi không hợp lệ từ Transfer Service.");
       }

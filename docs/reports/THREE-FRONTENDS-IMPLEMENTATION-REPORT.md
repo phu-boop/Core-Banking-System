@@ -1,6 +1,16 @@
 # Three Frontends Implementation Report
 
-**Status:** Implemented and locally verified. Keycloak client provisioning and authenticated integration with deployed banking services remain **NOT VERIFIED**.
+> [!NOTE]
+> **Historical baseline notice (updated after P1 frontend remediation):** Sections 1–11 below capture the initial three-portal scaffold snapshot. Current state supersedes the original blockers:
+> - **All three portals** (`internet-banking`, `admin-portal`, `teller-portal`) now integrate with their backend services via same-origin BFF routes, including transaction history (with incoming/outgoing P2P), P2P transfers, scheduled transfers CRUD, beneficiaries, corporate maker-checker/organization workflows, account opening/lifecycle, cash workflows, limits & fee engine + audit, reports exports, notifications inbox, and staff inbox. (Phase 8 outbox/dead-letter, K8s manifests, and CI are out of scope here.)
+> - **Auth.js Keycloak token refresh** is implemented across **all three portals** (`@corebank/auth-utils/keycloak-refresh`), including `RefreshAccessTokenError` redirect handling and `/login` redirect-loop prevention.
+> - **Transfer idempotency-key recovery across page reloads** is implemented via `sessionStorage` in `retail-transfer-form.tsx`, `p2p-transfer-form.tsx`, and `corporate-transfer-workspace.tsx`.
+> - **Unread notification badge** refreshes immediately after `markRead` via `corebank:notifications-updated` in `internet-banking`, and `notification-inbox.tsx` maps `templateCode` dynamically.
+> - **Dependency audit:** `npm --prefix frontend audit --omit=dev` currently reports **0 vulnerabilities**.
+> - **Frontend unit tests:** `npm --prefix frontend test` passes **167/167**.
+> - Remaining runtime/deployment items: filling the 3 blank secrets in `services/cash-service/.env` (`:8094`), syncing `deploy/local/keycloak/realm-core-banking.json` into live Keycloak, granting `transfer-policy:manage` in Identity DB for `/limits` updates, and implementing the `@Scheduled` runner for `V10` scheduled transfers.
+
+**Status (initial snapshot):** Implemented and locally verified. Keycloak client provisioning and authenticated integration with deployed banking services remain **NOT VERIFIED** in that initial snapshot.
 **Scope:** Independent Internet Banking, Admin Portal, and Teller Portal applications. No backend services, API contracts, database schemas, or production data were changed.
 
 ## 1. Executive summary

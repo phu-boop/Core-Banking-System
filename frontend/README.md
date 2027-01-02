@@ -1,6 +1,15 @@
 # Core Banking frontend
 
-Next.js + TypeScript workspace with Keycloak sign-in and server-side connections to Identity, Account and retail Transfer Services. Customer account data is read-only; transfer UI supports retail internal transfers only. Customer onboarding, interbank transfers and approvals are not integrated.
+Next.js + TypeScript monorepo workspace containing the three channel portals under `frontend/apps/` and shared packages under `frontend/packages/` (the legacy root `src/` app is retained for backward compatibility):
+
+- **`apps/internet-banking` (`:3000`)** — Customer portal (`core-banking-web`): accounts, posted balances, self-service account opening, retail internal transfers, P2P transfers, scheduled transfers (CRUD), beneficiaries, corporate maker-checker/organization workspace, transaction history, notifications inbox (with live unread badge refresh), and profile.
+- **`apps/admin-portal` (`:3001`)** — Operations & Admin portal (`core-banking-admin`): IAM user provisioning approvals/operations, users/roles, branches, accounts/approvals/lifecycle/emergency block, ledger lookup, transfer limits & fees (`/limits` + audit), corporate approvals/organizations, cash approvals, payments, reports exports, notifications (manual send + staff inbox), audit, and API docs hub. (Phase 8 outbox backlog / dead-letter operations remain delegated separately.)
+- **`apps/teller-portal` (`:3002`)** — Branch Teller portal (`core-banking-teller`): customer lookup & duplicate soft-match check, account open/lifecycle/list, cash deposit/withdrawal/drawer, receipts, history, user provisioning requests, and staff inbox.
+
+All three portals use Auth.js v5 with Keycloak OIDC (Authorization Code + PKCE S256), distinct HTTP-only session cookies, automatic Keycloak access-token refresh (`@corebank/auth-utils/keycloak-refresh`), `RefreshAccessTokenError` redirect handling (including `/login` loop prevention), and server-side same-origin BFF routes that never expose bearer tokens to browser JavaScript.
+
+> [!NOTE]
+> The detailed setup notes below originally documented the retained legacy root app (`src/`). For current per-app scripts, run `npm run dev:internet-banking`, `npm run dev:admin-portal`, `npm run dev:teller-portal`, and the matching `build:*` / `typecheck:*` scripts.
 
 ## Run locally
 

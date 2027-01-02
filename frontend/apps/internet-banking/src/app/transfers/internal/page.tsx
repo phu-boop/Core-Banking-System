@@ -10,7 +10,7 @@ async function signInAgain() {
 
 export default async function InternalTransferPage() {
   const session = await auth();
-  if (!session) redirect("/login");
+  if (!session || session.error === "RefreshAccessTokenError") redirect("/login");
   return (
     <InternetBankingShell
       activeHref="/transfers/internal"

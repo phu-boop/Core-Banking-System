@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.banking.platform.transfer.application.port.out.RetailTransferRepository;
 import com.banking.platform.transfer.application.port.out.TransferRepository;
+import com.banking.platform.transfer.application.port.out.ScheduledTransferRepository;
+import com.banking.platform.transfer.application.port.out.ScheduledTransferRepository.ScheduledTransferItem;
 import com.banking.platform.transfer.application.port.out.TransferEventOutboxRepository;
 import com.banking.platform.transfer.domain.RetailTransferRecord;
 import com.banking.platform.transfer.domain.RetailTransferType;
@@ -33,6 +35,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -94,6 +97,7 @@ class TransferRepositoryIntegrationTests {
         registry.add("spring.flyway.schemas", () -> "transfer_schema");
         registry.add("spring.flyway.default-schema", () -> "transfer_schema");
         registry.add("transfer.events.outbox.enabled", () -> "false");
+        registry.add("transfer.scheduled.enabled", () -> "false");
         registry.add("spring.kafka.bootstrap-servers", () -> "localhost:9092");
     }
 
@@ -105,6 +109,9 @@ class TransferRepositoryIntegrationTests {
 
     @Autowired
     TransferEventOutboxRepository eventOutbox;
+
+    @Autowired
+    ScheduledTransferRepository scheduledTransferRepository;
 
     @Autowired
     DataSource dataSource;
@@ -793,6 +800,53 @@ class TransferRepositoryIntegrationTests {
                 new HttpEntity<>(Map.of("status", "PAUSED"), userHeaders), String.class);
         assertThat(schedPaused.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(mapper.readTree(schedPaused.getBody()).path("status").asText()).isEqualTo("PAUSED");
+    }
+
+    @Test
+    void scheduledTransferRepositoryClaimsDueWithLeaseAndTracksExecution() {
+        UUID scheduleId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        Instant now = Instant.now();
+        LocalDate dueDate = LocalDate.of(2027, 1, 2);
+        ScheduledTransferItem item = new ScheduledTransferItem(
+                scheduleId, "sched-owner-" + UUID.randomUUID(),
+                UUID.randomUUID(), UUID.randomUUID(), branchId,
+                new BigDecimal("50000.00"), "VND", "MONTHLY", dueDate,
+                "Runner test", "ACTIVE", null, null, null, 0, now, now);
+        scheduledTransferRepository.insert(item);
+
+        // Claim sets lease so a second immediate claim cannot double-pick the same row.
+        var claimed = scheduledTransferRepository.claimNextDue(dueDate, now, now.plusSeconds(120));
+        assertThat(claimed).isPresent();
+        assertThat(claimed.get().scheduleId()).isEqualTo(scheduleId);
+        assertThat(claimed.get().attemptCount()).isEqualTo(1);
+        assertThat(scheduledTransferRepository.claimNextDue(dueDate, now, now.plusSeconds(120)))
+                .isEmpty();
+
+        // Mark failed keeps it ACTIVE and records lastError + retry backoff.
+        UUID failedTransferId = UUID.randomUUID();
+        scheduledTransferRepository.markExecutionFailed(
+                scheduleId, failedTransferId, "TRANSFER_FAILED:INSUFFICIENT_FUNDS",
+                now.plusSeconds(300), now);
+        var afterFail = scheduledTransferRepository.findByIdAndOwner(scheduleId, item.ownerSubject());
+        assertThat(afterFail).isPresent();
+        assertThat(afterFail.get().status()).isEqualTo("ACTIVE");
+        assertThat(afterFail.get().lastTransferId()).isEqualTo(failedTransferId);
+        assertThat(afterFail.get().lastError()).isEqualTo("TRANSFER_FAILED:INSUFFICIENT_FUNDS");
+
+        // After backoff expires, re-claim and mark succeeded advances next_run_date and clears error.
+        var reclaimed = scheduledTransferRepository.claimNextDue(dueDate, now.plusSeconds(301), now.plusSeconds(420));
+        assertThat(reclaimed).isPresent();
+        UUID settledTransferId = UUID.randomUUID();
+        scheduledTransferRepository.markExecutionSucceeded(
+                scheduleId, "ACTIVE", dueDate.plusMonths(1), settledTransferId, now.plusSeconds(302));
+        var afterSuccess = scheduledTransferRepository.findByIdAndOwner(scheduleId, item.ownerSubject());
+        assertThat(afterSuccess).isPresent();
+        assertThat(afterSuccess.get().status()).isEqualTo("ACTIVE");
+        assertThat(afterSuccess.get().nextRunDate()).isEqualTo(dueDate.plusMonths(1));
+        assertThat(afterSuccess.get().lastTransferId()).isEqualTo(settledTransferId);
+        assertThat(afterSuccess.get().lastError()).isNull();
+        assertThat(afterSuccess.get().attemptCount()).isZero();
     }
 
     @Test

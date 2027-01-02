@@ -51,6 +51,11 @@ transfer:
   reconcile:
     enabled: false
     delay-ms: 60000
+  scheduled:
+    enabled: ${TRANSFER_SCHEDULED_ENABLED:true}
+    poll-delay-ms: ${TRANSFER_SCHEDULED_POLL_DELAY_MS:60000}
+    default-processing-branch-id: ${TRANSFER_SCHEDULED_DEFAULT_BRANCH_ID:}
+    retry-delay-minutes: ${TRANSFER_SCHEDULED_RETRY_DELAY_MINUTES:15}
   identity:
     base-url: ${TRANSFER_IDENTITY_BASE_URL:${IDENTITY_SERVICE_BASE_URL:}}
     allow-http: false

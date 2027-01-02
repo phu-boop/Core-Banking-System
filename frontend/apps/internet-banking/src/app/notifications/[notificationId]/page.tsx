@@ -9,7 +9,7 @@ export default async function NotificationDetailPage({
   params: Promise<{ notificationId: string }>;
 }) {
   const session = await auth();
-  if (!session) redirect("/login");
+  if (!session || session.error === "RefreshAccessTokenError") redirect("/login");
   const { notificationId } = await params;
   return (
     <InternetBankingShell

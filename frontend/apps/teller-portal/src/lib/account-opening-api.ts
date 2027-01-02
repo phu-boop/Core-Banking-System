@@ -41,7 +41,6 @@ export async function callAccountOpeningService(
       process.env.NODE_ENV === "production",
     );
   } catch (error) {
-    console.log("error" ,error);
     if (error instanceof TypeError || error instanceof InvalidSecureUrlError) {
       return { ok: false, status: 503, error: "configuration_missing" };
     }

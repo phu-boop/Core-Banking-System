@@ -136,6 +136,21 @@ export function RetailTransferForm({
   const [transfer, setTransfer] = useState<RetailTransfer | null>(null);
   const [attempt, setAttempt] = useState(0);
   const idempotency = useRef<{ fingerprint: string; key: string } | null>(null);
+  const STORAGE_KEY = "cb:pending-internal-transfer";
+
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { fingerprint?: string; key?: string };
+        if (typeof parsed.fingerprint === "string" && typeof parsed.key === "string") {
+          idempotency.current = { fingerprint: parsed.fingerprint, key: parsed.key };
+        }
+      }
+    } catch {
+      // sessionStorage may be unavailable.
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -213,6 +228,11 @@ export function RetailTransferForm({
     const fingerprint = JSON.stringify(body);
     if (idempotency.current?.fingerprint !== fingerprint) {
       idempotency.current = { fingerprint, key: crypto.randomUUID() };
+      try {
+        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(idempotency.current));
+      } catch {
+        // Ignore storage errors.
+      }
     }
     setBusy(true);
     setError(null);
@@ -221,6 +241,9 @@ export function RetailTransferForm({
       if (result.status === "ok") {
         setTransfer(result.transfer);
         setReviewing(false);
+        if (result.transfer.status === "SETTLED" || result.transfer.status === "FAILED") {
+          try { window.sessionStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+        }
       } else {
         const problem = parseProblem(result.payload);
         toastForError(result.status, problem, {
