@@ -1,6 +1,7 @@
 # Frontend Gap Review and Incremental Plan
 
 **Reviewed:** 2027-01-02  
+**Status:** PARTIALLY IMPLEMENTED — the listed code/documentation tasks are recorded complete; live E2E remains pending runtime prerequisites. This dated plan is not a live verification result.
 **Scope:** `teller-portal`, `admin-portal`, `internet-banking`, and their related feature specs  
 **Constraint:** No CI/CD changes.
 

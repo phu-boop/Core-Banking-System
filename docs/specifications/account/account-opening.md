@@ -56,7 +56,7 @@ Nguồn tham khảo:
 
 ## 2. Baseline source trước triển khai (historical, 2026-12-23)
 
-Bảng và khoảng trống dưới đây được giữ lại để giải thích quyết định thiết kế ban đầu. Trạng thái hiện tại được tóm tắt ở đầu tài liệu và trong [`plan-jan.md`](../plan-jan.md).
+Bảng và khoảng trống dưới đây được giữ lại để giải thích quyết định thiết kế ban đầu. Trạng thái hiện tại được tóm tắt ở đầu tài liệu và trong [`plan-jan.md`](../../plans/active/plan-jan-2027-01.md).
 
 ### 2.1 Quyền tạo tài khoản tại thời điểm baseline
 
@@ -709,13 +709,13 @@ flowchart TD
 - Teller tạo request → manager approve → account xuất hiện trong list của khách; khách thấy đúng masked number/status.
 - Teller tạo request → manager reject → không có tài khoản; teller/manager xem được trạng thái REJECTED.
 - Teller maker hủy request pending → trạng thái `CANCELLED` hiển thị trong workspace.
-- Các luồng frontend/API contract có kiểm thử riêng; live E2E vẫn cần runtime và cấu hình môi trường, theo dõi tại [`plan-jan.md`](../plan-jan.md).
+- Các luồng frontend/API contract có kiểm thử riêng; live E2E vẫn cần runtime và cấu hình môi trường, theo dõi tại [`plan-jan.md`](../../plans/active/plan-jan-2027-01.md).
 
 ---
 
 ## 11. Kế hoạch triển khai theo bước (Implementation Checklist)
 
-> **Trạng thái hiện tại:** Phase 1–4 đã được triển khai trong source: account-opening API, Identity/branch authorization, Teller request UI, Admin approval UI, BFF, integration tests và runbook. Các checkbox phía dưới là kế hoạch ban đầu được lưu lại, không phải danh sách việc còn thiếu. Việc rollout/live verification và các policy ngoài MVP được theo dõi tại [`plan-jan.md`](../plan-jan.md).
+> **Trạng thái hiện tại:** Phase 1–4 đã được triển khai trong source: account-opening API, Identity/branch authorization, Teller request UI, Admin approval UI, BFF, integration tests và runbook. Các checkbox phía dưới là kế hoạch ban đầu được lưu lại, không phải danh sách việc còn thiếu. Việc rollout/live verification và các policy ngoài MVP được theo dõi tại [`plan-jan.md`](../../plans/active/plan-jan-2027-01.md).
 
 ### Phase 0 — Chốt quyết định & điều kiện tiên quyết
 
@@ -844,8 +844,8 @@ Các quyết định còn mở trước khi mở rộng/production:
 - `services/identity-service/src/main/java/com/banking/platform/identity/application/IdentityPrincipalService.java`
 - `docs/database/AUTHORIZATION-DATA-DICTIONARY.md`
 - `docs/api/API-CONTRACTS.md`
-- `docs/reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md`
-- `docs/architecture/SOURCE_CODE_ANALYSIS.md`
+- `docs/reports/archive/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md`
+- `docs/reports/archive/SOURCE_CODE_ANALYSIS-2026-12-23.md`
 - `frontend/apps/teller-portal/src/app/accounts/open/page.tsx`
 - `frontend/apps/admin-portal/src/app/accounts/approvals/page.tsx`
 - `deploy/local/keycloak/realm-core-banking.json`

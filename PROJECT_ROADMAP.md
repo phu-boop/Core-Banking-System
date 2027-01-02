@@ -1,5 +1,7 @@
 # PROJECT_ROADMAP.md
 
+**Last reviewed:** 2027-01-03.
+
 ## Mục tiêu dự án
 
 Xây dựng hệ thống Core Banking MVP cho Retail và Corporate Banking bằng kiến trúc microservices Java 21/Spring Boot 3, với:
@@ -15,7 +17,7 @@ Loan nằm ngoài MVP.
 
 ## Trạng thái tổng thể
 
-**ON TRACK** — Phases 0-6 and the API Documentation slice have build/test evidence. Phase 7 implementation remains open for channel authorization, Audit integration tests, Notification and Reporting; production decisions remain OPEN.
+**PARTIALLY IMPLEMENTED** — Phase 7's bounded implementation is present in repository source and feature evidence. Phase 8 release readiness is in progress; production decisions and live E2E remain OPEN/UNVERIFIED. This roadmap review did not run tests or verify a live environment.
 
 ## Các phase
 
@@ -28,8 +30,8 @@ Loan nằm ngoài MVP.
 | 4 | Retail internal transfer and Teller | Complete — bounded first slice | Retail transfer and Ledger execution, 12 Transfer tests |
 | 5 | Corporate approval and transfer enforcement | Complete — bounded first slice | Corporate approval and approval-enforced Transfer implementation |
 | 6 | Interbank transfer | Complete — provider-neutral sandbox | 70-test smoke evidence + mock provider; real provider remains deferred |
-| 7 | Channels, Audit, Notification and Reporting | Complete — bounded first slice | Reporting, Audit, Notification and cross-service smoke evidence pass |
-| 8 | Production readiness | In progress | T001-T007 release gate, all service image builds, local Kubernetes manifests and secret references implemented; production choices remain OPEN |
+| 7 | Channels, Audit, Notification and Reporting | IMPLEMENTED — bounded first slice | Current feature evidence is in [Channels and Operations](docs/specifications/features/channels-operations.md) and the [January plan](docs/plans/active/plan-jan-2027-01.md); live E2E is not implied |
+| 8 | Production readiness | PARTIALLY IMPLEMENTED | Operational procedures and local release-readiness work exist; owner decisions, live E2E and production rehearsal evidence remain OPEN/UNVERIFIED |
 | Later | Loan | Deferred | Out of MVP |
 
 ## Phases 0-2
@@ -44,13 +46,13 @@ Loan nằm ngoài MVP.
 
 - Objective: Service foundation and schema-per-service.
 - Acceptance: Service template builds/tests, migration ownership and CI are verified.
-- Evidence: `docs/plan/phase/Phase-1-Technical-Foundation.md`.
+- Historical evidence reference: `docs/plan/phase/Phase-1-Technical-Foundation.md` (UNVERIFIED; the referenced file is absent from this repository).
 
 ### Phase 2
 
 - Objective: Identity, Party/Customer, Corporate and Branch first slice.
 - Acceptance: Owner-side authorization, logical references and audit tests pass.
-- Evidence: `docs/plan/phase/Phase-2-Identity-Party-Corporate-Branch.md`.
+- Historical evidence reference: `docs/plan/phase/Phase-2-Identity-Party-Corporate-Branch.md` (UNVERIFIED; the referenced file is absent from this repository).
 
 ## Phases 3-6
 
@@ -58,27 +60,27 @@ Loan nằm ngoài MVP.
 
 - Objective: Account lifecycle and Ledger double-entry.
 - Acceptance: Debit/Credit balance, immutable posting and reversal.
-- Evidence: `docs/plan/phase/Phase-3-Account-Ledger.md` and Ledger/Account tests.
+- Historical plan reference: `docs/plan/phase/Phase-3-Account-Ledger.md` (UNVERIFIED; absent from this repository). Ledger/Account test files remain in source; no tests were rerun for this roadmap review.
 
 ### Phase 4
 
 - Objective: Retail internal transfer and Teller.
 - Acceptance: Idempotent transfer, Ledger posting and timeout as processing/unresolved.
-- Evidence: `docs/plan/phase/Phase-4-Retail-Internal-Transfer.md` and Transfer tests.
+- Historical plan reference: `docs/plan/phase/Phase-4-Retail-Internal-Transfer.md` (UNVERIFIED; absent from this repository). Transfer test files remain in source; no tests were rerun for this roadmap review.
 
 ### Phase 5
 
 - Objective: Corporate approval and approval-enforced Transfer.
 - Acceptance: Maker-Checker, immutable policy version, append-only history and no execution before approval.
-- Evidence: Corporate approval and corporate transfer checkpoints.
-- Dedicated implementation plan: `docs/plan/phase/corporate-approval/plan.md`.
+- Evidence: Corporate approval feature implementation is recorded in source and the [Corporate Approval specification](docs/specifications/features/corporate-approval.md).
+- Historical plan reference: `docs/plan/phase/corporate-approval/plan.md` (UNVERIFIED; absent from this repository).
 
 ### Phase 6
 
 - Objective: Provider-neutral interbank boundary.
 - Acceptance: Submission idempotency, unresolved timeout, outcome deduplication and no Ledger/settlement side effects.
-- Evidence: `docs/plan/phase/interbank-transfer/checkpoints/SMOKE_TEST_VERDICT.md`.
-- Historical scope: `docs/plan/phase/Phase-6-Interbank-Transfer.md`.
+- Historical smoke-verdict reference: `docs/plan/phase/interbank-transfer/checkpoints/SMOKE_TEST_VERDICT.md` (UNVERIFIED; absent from this repository).
+- Historical scope reference: `docs/plan/phase/Phase-6-Interbank-Transfer.md` (UNVERIFIED; absent from this repository). Current requirements remain in the [Interbank Transfer specification](docs/specifications/transfer/interbank-transfer.md).
 
 ## Phase 7
 
@@ -110,19 +112,19 @@ Complete channel-aware operations and provider-neutral Audit, Notification and R
 
 ### Current evidence
 
-- Phase 7 spec: `docs/specs/phase-7-channels-operations/feature-spec.md`.
-- Phase 7 plan: `docs/plan/phase/channels-operations/plan.md`.
-- Audit module unit tests pass.
-- Centralized API Documentation report: `docs/api-documentation/IMPLEMENTATION_REPORT.md`.
-- Full workspace passes 101 tests.
+- Phase 7 spec: [Channels and Operations](docs/specifications/features/channels-operations.md).
+- Current implementation/backlog evidence: [January plan](docs/plans/active/plan-jan-2027-01.md).
+- Historical Phase 7 plan reference: `docs/plan/phase/channels-operations/plan.md` (UNVERIFIED; absent from this repository).
+- The API Documentation implementation record is archived at [API Documentation Implementation Report](docs/reports/archive/API-DOCUMENTATION-IMPLEMENTATION-REPORT-2026-11-22.md).
+- Test totals in older status snapshots differ; no full workspace suite was run during this roadmap review.
 
 ## Phase 8
 
 - Objective: Production release readiness.
 - Acceptance: Security review, load/concurrency tests, HA/DR, monitoring, backup/restore, deployment and rollback.
-- Status: Planning.
-- Spec: `docs/specs/phase-8-production-readiness/feature-spec.md`.
-- Plan: `docs/plan/phase/production-readiness/plan.md`.
+- Status: PARTIALLY IMPLEMENTED; production approval and live E2E remain open.
+- Spec: [Production Readiness](docs/specifications/features/production-readiness.md).
+- Historical plan reference: `docs/plan/phase/production-readiness/plan.md` (UNVERIFIED; absent from this repository).
 
 ## Critical dependencies and open decisions
 
@@ -140,9 +142,9 @@ Complete channel-aware operations and provider-neutral Audit, Notification and R
 
 - `CURRENT_STATUS.md`: current execution state and next action.
 - `PROJECT_ROADMAP.md`: phase-level objectives, dependencies and milestones.
-- `docs/adr/`: accepted architectural decisions and historical rationale.
+- `docs/decisions/`: accepted architectural decisions and historical rationale.
 - `docs/architecture/`: architecture and contract references.
-- `docs/specs/<feature>/`: feature requirements.
-- `docs/plan/phase/<feature>/`: implementation plan and checkpoint evidence for active/historical slices.
+- `docs/specifications/`: domain, API, identity, account, transfer, teller and feature specifications.
+- `docs/plans/active/` and `docs/plans/archive/`: current and superseded implementation plans.
 
-Detailed historical plans remain preserved; they must not override this roadmap or `CURRENT_STATUS.md` when their status text is stale.
+Some historical `docs/plan/phase/` references are absent from the repository and are marked UNVERIFIED above; no replacement documents are inferred. Current status is summarized in [CURRENT_STATUS.md](./CURRENT_STATUS.md).

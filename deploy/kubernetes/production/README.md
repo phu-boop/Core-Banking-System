@@ -9,4 +9,4 @@ A production overlay is intentionally not generated yet. The release owner must 
 - Ingress/TLS, network policy and public API Gateway boundary.
 - Rollout and rollback strategy.
 
-Do not copy the local overlay into production or deploy its `:ci` image tags. Track approvals in [OPEN-DECISIONS.md](../../../docs/architecture/OPEN-DECISIONS.md) and complete the Phase 8 release checklist before production.
+Do not copy the local overlay into production or deploy its `:ci` image tags. Track approvals in [Open Decisions](../../../docs/decisions/open-decisions.md) and complete the Phase 8 release checklist before production.

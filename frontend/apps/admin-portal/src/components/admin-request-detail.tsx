@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { FieldHint } from "@corebank/ui/field-hint";
 import { StatusBadge } from "@corebank/ui/status-badge";
 import {
   parseProvisioningResponse,
@@ -486,11 +487,23 @@ export function AdminRequestDetail({ requestId }: { requestId: string }) {
               còn bắt buộc và separation of duties; cần client role <code>operator</code> + Identity mapping active.
             </p>
             <label>
-              Activation reference <span aria-hidden="true">*</span>
+              <span className="field-label-inline">
+                <span>
+                  Activation reference <span aria-hidden="true">*</span>
+                </span>
+                <FieldHint
+                  tone="danger"
+                  badge="Chưa tích hợp"
+                  label="Giải thích Activation reference"
+                  text="Chưa tích hợp luồng OTP/email kích hoạt tự động. Hiện nhập mã biên bản hoặc ticket xác minh trước khi bật tài khoản Keycloak (tối đa 128 ký tự)."
+                  example="ACT-HCM001-20270103-001"
+                />
+              </span>
               <input
                 autoComplete="off"
                 disabled={busyAction !== null}
                 maxLength={128}
+                placeholder="vd: ACT-HCM001-20270103-001"
                 onChange={(event) => setActivationReference(event.target.value)}
                 value={activationReference}
               />

@@ -86,7 +86,7 @@ flowchart TD
 - **Risks:** Runner compromised → RBAC tối thiểu + ephemeral; secret lộ → mask/rotate; deploy đồng thời → concurrency lock.
 
 ### Phase 7 — Monitoring, rollback & hardening
-- **Prerequisites:** Gate 4; benchmark tài nguyên ( [`resource-optimization.md`](./resource-optimization.md) ); backup/restore drill ( [`database-migration-strategy.md`](./database-migration-strategy.md) ).
+- **Prerequisites:** Gate 4; benchmark tài nguyên ( [`resource-optimization.md`](./resource-optimization.md) ); backup/restore drill ( [`database-migration-strategy.md`](../database/database-migration-strategy.md) ).
 - **Files cần đổi:** manifests (probes tuning, PodDisruptionBudget nếu multi-replica, NetworkPolicy siết), docs runbook, tùy chọn Prometheus/Grafana hoặc `kubectl top` + alert, cosign/signing, Dependabot cho base image.
 - **Tasks:** Dashboard CPU/RAM/JVM/DB; alert OOMKilled/CrashLoop/failed migration; restore drill; rotate token; review `LOCAL_DEV_ALLOW_HTTP` & Access policy; đánh giá có cần Argo CD không.
 - **Acceptance Criteria:** Có runbook incident + rollback (app & DB); restore backup thành công; không cảnh báo OOMKilled khi chạy tải demo; mọi secret có chủ sở hữu & lịch rotate.
@@ -113,5 +113,5 @@ flowchart TD
 - [ ] Không có secret/token nào trong Git, Dockerfile, image hay log.
 
 ## 6) Tài liệu liên quan
-- [`README.md`](./README.md) · [`kubernetes-current-state-audit.md`](./kubernetes-current-state-audit.md) · [`local-cluster-comparison.md`](./local-cluster-comparison.md) · [`docker-ghcr-spec.md`](./docker-ghcr-spec.md) · [`cloudflare-tunnel-spec.md`](./cloudflare-tunnel-spec.md) · [`cd-pipeline-spec.md`](./cd-pipeline-spec.md) · [`database-migration-strategy.md`](./database-migration-strategy.md) · [`resource-optimization.md`](./resource-optimization.md)
-- Bộ CI/CD tổng quát: [`../README.md`](../README.md), [`../implementation-roadmap.md`](../implementation-roadmap.md)
+- [`README.md`](./README.md) · [`kubernetes-current-state-audit.md`](../../reports/archive/KUBERNETES-CURRENT-STATE-AUDIT-AS-IS.md) · [`local-cluster-comparison.md`](./local-cluster-comparison.md) · [`docker-ghcr-spec.md`](./docker-ghcr-spec.md) · [`cloudflare-tunnel-spec.md`](./cloudflare-tunnel-spec.md) · [`cd-pipeline-spec.md`](./cd-pipeline-spec.md) · [`database-migration-strategy.md`](../database/database-migration-strategy.md) · [`resource-optimization.md`](./resource-optimization.md)
+- Bộ CI/CD tổng quát: [`../README.md`](../ci-cd/README.md), [`../implementation-roadmap.md`](../ci-cd/implementation-roadmap.md)

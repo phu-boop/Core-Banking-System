@@ -42,26 +42,23 @@ is approved.
 - `services/account-service/src/test/java/com/banking/platform/account/application/AccountAuthorizationServiceTests.java`
 - `services/account-service/src/test/java/com/banking/platform/account/application/AccountServiceTests.java`
 - `services/account-service/src/test/java/com/banking/platform/account/web/AccountEndpointIntegrationTests.java`
-- `docs/specs/admin-branches-accounts/api-contract.md`
+- UNVERIFIED historical reference: `docs/specs/admin-branches-accounts/api-contract.md` (no matching document was found in the repository).
 
 ## Upstream Artifacts Consumed
 
-- `docs/plans/three-frontends/tasks/T016-admin-branches.md` — read scope,
-  catalog role boundary, and branch write constraints.
-- `docs/plans/three-frontends/tasks/T017-admin-accounts.md` — exact-account
-  staff scope and account-operation controls.
-- `docs/specs/admin-users-roles/api-contract.md` — Admin channel versus private
-  provisioning boundary.
-- `docs/adr/ADR-014-role-permission-and-identity-grant-framework.md` — active
+- UNVERIFIED historical references: `docs/plans/three-frontends/tasks/T016-admin-branches.md`,
+  `docs/plans/three-frontends/tasks/T017-admin-accounts.md`, and
+  `docs/specs/admin-users-roles/api-contract.md` (no matching documents were found).
+- `docs/decisions/ADR-014-role-permission-and-identity-grant-framework.md` — active
   Identity grant model, supported scopes, and Corporate approval boundary.
-- `docs/database/AUTHORIZATION-DATA-DICTIONARY.md` — active `account:read`,
+- `docs/security/AUTHORIZATION-DATA-DICTIONARY.md` — active `account:read`,
   `account:manage`, and `branch:read` permission semantics.
-- `docs/specs/phase-7-channels-operations/feature-spec.md` — explicit Admin
+- `docs/specifications/features/channels-operations.md` — explicit Admin
   permission and durable audit requirements.
 
 ## Evidence Mapping
 
-- `T016-admin-branches.md#Acceptance` → branch list/detail require Admin role
+- UNVERIFIED historical reference: `T016-admin-branches.md#Acceptance` → branch list/detail require Admin role
   and explicit branch scopes; create requires both channel and catalog roles.
 - `T017-admin-accounts.md#Acceptance` → exact account lookup and operations
   are separated from customer `SELF` APIs; tested mismatched account scope

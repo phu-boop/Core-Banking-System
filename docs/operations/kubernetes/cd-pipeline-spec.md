@@ -70,7 +70,7 @@ flowchart TD
 - Audit log: lưu run ID + digest + actor trong GitHub Actions summary.
 
 ## 5) Migration, rollback & approval gates
-- **Approval gate** trước: (1) publish GHCR public/private change, (2) deploy lên namespace public, (3) chạy migration Job có thay đổi schema, (4) bất kỳ thao tác destructive/rollback DB. Chi tiết tại [`database-migration-strategy.md`](./database-migration-strategy.md).
+- **Approval gate** trước: (1) publish GHCR public/private change, (2) deploy lên namespace public, (3) chạy migration Job có thay đổi schema, (4) bất kỳ thao tác destructive/rollback DB. Chi tiết tại [`database-migration-strategy.md`](../database/database-migration-strategy.md).
 - **Journal & deterministic rollback (R2):**
   - State v2 (`active_tx` + `history` 20 tx gần nhất) lưu `tx_id`, `status`, `namespace`, `cd_run_id`, `actor`, `publish_run_id`, `ci_run_id`, `git_sha`, `previous_images`, `target_images`, `workloads[svc]` và `rollback.errors`; ghi atomic dưới `fcntl.flock`, **không chứa secret**.
   - `previous_images` được chụp **từ cluster** trước `kubectl set image` đầu tiên → rollback dùng `previous_images` của **chính tx thất bại** qua `deploy-digests.sh --rollback --tx-id <tx_id> [--state-file <path>]`; sửa lỗi off-by-one của state `previous` cũ (vốn khôi phục nhầm thế hệ N−1 khi deploy N+1 fail sau N thành công) và khôi phục đúng `:ci` lúc bootstrap. Không có `--tx-id` → rollback tx thành công gần nhất trong `history`.

@@ -35,4 +35,4 @@ Corporate approval is **configurable**, supports **multiple approval levels**, u
 
 - ADR-002 includes Corporate Banking.
 - ADR-003 defines Admin/Teller channels, but channel permissions remain separately designed.
-- See [Open Decisions](../architecture/OPEN-DECISIONS.md) for remaining approval thresholds, role/mandate catalog, and integration details.
+- See [Open Decisions](./open-decisions.md) for remaining approval thresholds, role/mandate catalog, and integration details.

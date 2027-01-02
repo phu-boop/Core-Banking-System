@@ -81,7 +81,7 @@ Services that previously omitted this bean (`reporting-service`) now declare it.
 
 ### Error code catalog
 
-A versioned catalog is maintained in `docs/architecture/ERROR-HANDLING-CONTRACT.md`. Codes follow the pattern `<DOMAIN>.<SPECIFIC_ERROR>` (e.g., `AUTH.ACCESS_DENIED`, `TRANSFER.INSUFFICIENT_FUNDS`, `VALIDATION.CONSTRAINT_VIOLATION`). Clients branch on `code`, never on `title` or `detail`.
+A versioned catalog is maintained in `docs/specifications/api/ERROR-HANDLING-CONTRACT.md`. Codes follow the pattern `<DOMAIN>.<SPECIFIC_ERROR>` (e.g., `AUTH.ACCESS_DENIED`, `TRANSFER.INSUFFICIENT_FUNDS`, `VALIDATION.CONSTRAINT_VIOLATION`). Clients branch on `code`, never on `title` or `detail`.
 
 ## Alternatives considered
 

@@ -20,7 +20,7 @@ Read-only identity mapping, principal resolution, and the shared Role/Permission
 - The runtime database role is read-only. Mapping and grant provisioning requires a separately approved privileged process; that process and its audit trail are not implemented here.
 - This service does not store passwords, issue tokens, infer grants from client-supplied claims, or trust client-submitted organization/branch/permission context.
 - Supported assignment scopes are `SELF`, `ACCOUNT`, `ORGANIZATION` and `BRANCH`. There is no `GLOBAL` scope; system-wide privileges are not assignable in this catalog version.
-- Account Service's initial self-service account-read slice consumes `account:read` with `scopeType=SELF` and `scopeId` equal to the mapped `partyId`. The service also compares that Party ID with the account owner. Other resource-service authorization paths are not yet migrated from their provisional JWT claim conventions; see [ADR-013](../../docs/adr/ADR-013-identity-authoritative-user-authorization.md).
+- Account Service's initial self-service account-read slice consumes `account:read` with `scopeType=SELF` and `scopeId` equal to the mapped `partyId`. The service also compares that Party ID with the account owner. Other resource-service authorization paths are not yet migrated from their provisional JWT claim conventions; see [ADR-013](../../docs/decisions/ADR-013-identity-authoritative-user-authorization.md).
 
 ## Configuration
 

@@ -29,12 +29,12 @@ Các mục có trạng thái **OPEN** dưới đây chưa được chủ dự á
 
 ### 2. Customer managing branch
 
-- **Status:** RESOLVED by [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md).
+- **Status:** RESOLVED by [ADR-012](./ADR-012-phase-2-identity-party-corporate-branch.md).
 - Customer có một primary managing branch tại một thời điểm, khác transaction-processing branch. Reassignment là thao tác explicit và phải audit.
 - Thời điểm phải gán branch, reassignment workflow/effective date và cross-branch operations vẫn OPEN; xem mục 9.
 
 ### 3. Approval policy snapshot
-- **Status:** RESOLVED by [ADR-007](../adr/ADR-007-configurable-corporate-approval.md), approved 2026-11-20.
+- **Status:** RESOLVED by [ADR-007](./ADR-007-configurable-corporate-approval.md), approved 2026-11-20.
 - Each request is bound to the immutable policy version selected at submission; a later version does not change pending requests.
 - Approval levels run sequentially and all required levels must approve. Rejection is terminal; resubmission creates a new request and preserves prior history.
 - Expiry and delegation are excluded from the MVP.
@@ -52,7 +52,7 @@ Các mục có trạng thái **OPEN** dưới đây chưa được chủ dự á
 
 ### 5. Identity Provider
 
-- **Status:** RESOLVED by [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md).
+- **Status:** RESOLVED by [ADR-012](./ADR-012-phase-2-identity-party-corporate-branch.md).
 - Keycloak là Identity Provider ban đầu, dùng OIDC; Authorization Code + PKCE cho interactive users và Client Credentials cho service identities.
 - Keycloak hosting, deployment, environment configuration và production security/compliance review chưa được chốt ở đây.
 
@@ -66,7 +66,7 @@ Các mục có trạng thái **OPEN** dưới đây chưa được chủ dự á
 
 ### 7. Internal communication
 
-- **Synchronous APIs:** REST is ACCEPTED for the first implementation slice by [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md); gRPC is excluded from that slice.
+- **Synchronous APIs:** REST is ACCEPTED for the first implementation slice by [ADR-012](./ADR-012-phase-2-identity-party-corporate-branch.md); gRPC is excluded from that slice.
 - Event transport is still OPEN under item 6; this decision does not choose Kafka/RabbitMQ or define delivery semantics.
 
 ### 8. Production Kubernetes provider, cluster topology and rollout details
@@ -100,11 +100,11 @@ Các mục có trạng thái **OPEN** dưới đây chưa được chủ dự á
 - **Ảnh hưởng:** Workload identity, secret synchronization, encryption at rest, IAM/RBAC, vận hành và chi phí.
 - **Lựa chọn:** AWS Secrets Manager hoặc Vault; cách tích hợp workload identity/RBAC phụ thuộc Kubernetes provider đã chọn trong quyết định 8.
 - **Recommendation (PROPOSED):** Chọn theo môi trường triển khai thực tế; trước production cần xác định encryption at rest, workload identity và policy truy cập tối thiểu.
-- **Status:** OPEN cho provider external secret store và chi tiết workload identity. Hướng tích hợp đã được ghi nhận tại [ADR-011](../adr/ADR-011-phase-based-secret-management.md); IAM/RBAC cụ thể vẫn cần chọn theo provider.
+- **Status:** OPEN cho provider external secret store và chi tiết workload identity. Hướng tích hợp đã được ghi nhận tại [ADR-011](./ADR-011-phase-based-secret-management.md); IAM/RBAC cụ thể vẫn cần chọn theo provider.
 
 ## Phase 2 implementation details still OPEN
 
-The decisions in [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md) establish approved boundaries, not complete service specifications. The following details remain open and are tracked in the [Phase 2 Decision Gate](../plan/phase/Phase-2-Decision-Gate.md):
+The decisions in [ADR-012](./ADR-012-phase-2-identity-party-corporate-branch.md) establish approved boundaries, not complete service specifications. The following details remain open. The historical reference `docs/plan/phase/Phase-2-Decision-Gate.md` is UNVERIFIED because the file is absent from this repository; no replacement document is inferred.
 
 - Keycloak user population/provisioning flows, MFA/federation, hosting and environment-specific configuration.
 - Full role catalog, detailed permission vocabulary and grant inheritance.
@@ -122,4 +122,4 @@ The decisions in [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branc
 - ACCEPTED: VND only, Internal + Interbank, configurable corporate approval, Loan excluded from MVP, multi-branch.
 - ACCEPTED cho local development: Ubuntu 24.04, Docker, Minikube, Kubernetes Secret và Spring Boot đọc secrets qua environment variables.
 - Các mục còn trạng thái OPEN/PROPOSED vẫn cần quyết định trước phần việc phụ thuộc; các hàng 2, 5 và 7 đã được giải quyết trong ADR-012.
-- Xem [architecture overview](./BANKING_ARCHITECTURE.md) và [ADRs](../adr/README.md).
+- Xem [architecture overview](../architecture/BANKING_ARCHITECTURE.md) và [ADRs](./README.md).

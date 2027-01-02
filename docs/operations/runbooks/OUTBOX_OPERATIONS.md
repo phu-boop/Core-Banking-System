@@ -53,4 +53,4 @@ Replay is a separate approved operation, not a generic backlog-clearing action.
 - Per-event idempotency and reconciliation evidence, plus a documented owner and stop condition.
 - For Notification provider outcomes held as `UNRESOLVED`, a separately approved authenticated operator-resolution workflow is still required before safe recovery can be automated.
 
-The event delivery principles and unresolved broker decisions are documented in [Event Contracts](../architecture/EVENT-CONTRACTS.md).
+The event delivery principles and unresolved broker decisions are documented in [Event Contracts](../../specifications/api/EVENT-CONTRACTS.md).

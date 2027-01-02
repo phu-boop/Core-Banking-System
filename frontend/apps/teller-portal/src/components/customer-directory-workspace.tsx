@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { DateOfBirthPicker } from "@corebank/ui/date-of-birth-picker";
 import { StatusBadge } from "@corebank/ui/status-badge";
 import {
   parsePartyLookupResponse,
@@ -369,10 +370,16 @@ export function CustomerDirectoryWorkspace() {
                     Tên <span aria-hidden="true">*</span>
                     <input maxLength={120} required value={createFirstName} onChange={(e) => setCreateFirstName(e.target.value)} />
                   </label>
-                  <label>
-                    Ngày sinh <span aria-hidden="true">*</span>
-                    <input type="date" required value={createDob} onChange={(e) => setCreateDob(e.target.value)} />
-                  </label>
+                  <div className="dob-form-field">
+                    <label htmlFor="customer-directory-date-of-birth">
+                      Ngày sinh <span aria-hidden="true">*</span>
+                    </label>
+                    <DateOfBirthPicker
+                      id="customer-directory-date-of-birth"
+                      onChange={setCreateDob}
+                      value={createDob}
+                    />
+                  </div>
                   <label>
                     National ID Hash (tùy chọn)
                     <input maxLength={256} value={createHash} onChange={(e) => setCreateHash(e.target.value)} />

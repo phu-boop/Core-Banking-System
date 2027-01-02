@@ -23,10 +23,19 @@
       "types": "./src/staff-unread-badge.tsx",
       "default": "./src/staff-unread-badge.tsx"
     },
+    "./field-hint": {
+      "types": "./src/field-hint.tsx",
+      "default": "./src/field-hint.tsx"
+    },
+    "./date-of-birth-picker": {
+      "types": "./src/date-of-birth-picker.tsx",
+      "default": "./src/date-of-birth-picker.tsx"
+    },
     "./styles.css": "./src/styles.css"
   },
   "peerDependencies": {
     "next": ">=16",
-    "react": ">=19"
+    "react": ">=19",
+    "react-dom": ">=19"
   }
 }

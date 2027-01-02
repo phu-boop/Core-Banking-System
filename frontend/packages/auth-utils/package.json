@@ -18,6 +18,10 @@
     "./keycloak-refresh": {
       "types": "./src/keycloak-refresh.d.mts",
       "import": "./src/keycloak-refresh.mjs"
+    },
+    "./channel-access": {
+      "types": "./src/channel-access.d.mts",
+      "import": "./src/channel-access.mjs"
     }
   },
   "scripts": {

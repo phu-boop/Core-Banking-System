@@ -5,7 +5,7 @@
 ## Before the rehearsal
 
 1. Obtain approval from the data/service owner and change approver. Record the service, environment, database/schema scope, backup point, rehearsal window, and rollback/stop conditions.
-2. Confirm approved RPO/RTO and data-retention policy in [Operational Targets](./OPERATIONAL_TARGETS.md). If targets or backup integrity cannot be established, stop and resolve the gap before claiming readiness.
+2. Confirm approved RPO/RTO and data-retention policy in [Operational Targets](../OPERATIONAL_TARGETS.md). If targets or backup integrity cannot be established, stop and resolve the gap before claiming readiness.
 3. Use an isolated restore target with access controls equivalent to the approved rehearsal environment. Never restore over production for a rehearsal.
 4. Confirm the backup is encrypted, access is authorized, and logs/evidence will not expose credentials or protected data.
 5. Record the service-owned schema and expected Flyway migration version. Preserve schema ownership; do not combine services into a shared writable schema.

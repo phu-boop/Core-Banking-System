@@ -11,7 +11,7 @@ Minimal, independently buildable Spring Boot service used to establish the Phase
 - `X-Correlation-Id` validation/generation and response propagation.
 - Kubernetes manifest is for local development only; production overlays, registry, cluster and rollout policy are not defined here.
 
-The project-wide decision is recorded in [ADR-010](../../docs/adr/ADR-010-phase-1-technical-baseline.md). Spring Boot/Maven patch versions here are implementation pins, not a policy for all future service versions.
+The project-wide decision is recorded in [ADR-010](../../docs/decisions/ADR-010-phase-1-technical-baseline.md). Spring Boot/Maven patch versions here are implementation pins, not a policy for all future service versions.
 
 ## Build and test
 
@@ -67,7 +67,7 @@ For HTTP requests, the service accepts `X-Correlation-Id` containing 1–64 ASCI
 
 `SERVER_PORT` can be supplied as an environment variable; it defaults to `8080`. Local development uses Ubuntu 24.04, Docker and Minikube. PostgreSQL 17.12 runs in Minikube. Local database credentials are supplied through a Kubernetes Secret and injected as environment variables; never commit secret values or Secret manifests containing real credentials.
 
-The template's runtime database password comes from a Kubernetes Secret. The production direction is an external secret store integrated through External Secrets Operator, with least-privilege IAM/RBAC; the exact Kubernetes provider and choice between AWS Secrets Manager and Vault remain open. See [ADR-011](../../docs/adr/ADR-011-phase-based-secret-management.md).
+The template's runtime database password comes from a Kubernetes Secret. The production direction is an external secret store integrated through External Secrets Operator, with least-privilege IAM/RBAC; the exact Kubernetes provider and choice between AWS Secrets Manager and Vault remain open. See [ADR-011](../../docs/decisions/ADR-011-phase-based-secret-management.md).
 
 ## Build and run in local Kubernetes
 

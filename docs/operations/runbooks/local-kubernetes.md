@@ -23,7 +23,7 @@
 bash deploy/local/k8s-status.sh
 bash deploy/local/k8s-smoke.sh --require-immutable   # sau khi đã chuyển sang digest
 ```
-Theo dõi: `kubectl top pods -n core-banking`, `/actuator/metrics/jvm.memory.used`, `kubectl describe pod` khi có `OOMKilled`, p95/p99 latency của luồng giao dịch. Ngưỡng tài nguyên xem [`resource-optimization.md`](./resource-optimization.md).
+Theo dõi: `kubectl top pods -n core-banking`, `/actuator/metrics/jvm.memory.used`, `kubectl describe pod` khi có `OOMKilled`, p95/p99 latency của luồng giao dịch. Ngưỡng tài nguyên xem [`resource-optimization.md`](../kubernetes/resource-optimization.md).
 
 ## 3) Quy trình deploy bình thường (đã có digest)
 1. Chạy `publish.yml` (tự sau CI success trên `main` hoặc `workflow_dispatch`) → tải artifact `image-digests.json`.
@@ -32,7 +32,7 @@ Theo dõi: `kubectl top pods -n core-banking`, `/actuator/metrics/jvm.memory.use
    ```bash
    MIGRATION_APPROVER="<ten nguoi duyet>" bash deploy/local/run-migration.sh <service> --confirmed
    ```
-   Script tự kiểm tra backup mới (<24h), tồn tại `<svc>-service-migrator-credentials`, tạo Job Flyway 11 pinned không chứa password trong args/manifest, ghi `deploy/local/migrations-history.jsonl`. Job fail → **dừng**, không deploy app (xem [`database-migration-strategy.md`](./database-migration-strategy.md)). Migration destructive cần approval riêng.
+   Script tự kiểm tra backup mới (<24h), tồn tại `<svc>-service-migrator-credentials`, tạo Job Flyway 11 pinned không chứa password trong args/manifest, ghi `deploy/local/migrations-history.jsonl`. Job fail → **dừng**, không deploy app (xem [`database-migration-strategy.md`](../database/database-migration-strategy.md)). Migration destructive cần approval riêng.
 4. Kích hoạt `cd-deploy.yml` (Environment `local-minikube` có required reviewers) hoặc chạy tay `bash deploy/local/deploy-digests.sh <image-digests.json>`.
    - Workflow tự **restore state** trước deploy (local durable state nếu mới hơn, ngược lại artifact `deployment-state` gần nhất từ tối đa 20 run CD trước; local corrupt → fail closed), rồi truyền `--state-file` cho script; cuối cùng **upload artifact `deployment-state`** với `if: always()` (retention 90d) và ghi `tx_id`/status/lỗi vào audit summary.
    - State mặc định nằm **ngoài** `$GITHUB_WORKSPACE`: `${XDG_STATE_HOME:-$HOME/.local/state}/core-banking-cd/deployments-state.json` (override bằng `CD_STATE_FILE` hoặc `--state-file`) để `actions/checkout` (`clean: true`) không xoá. File legacy `deploy/local/deployments-state.json` chỉ được đọc một lần để migrate (không xoá/sửa).

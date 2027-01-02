@@ -1,5 +1,7 @@
 # API Documentation
 
+**Status:** IMPLEMENTED in repository source/configuration with 12 upstream OpenAPI specifications. **Source/configuration review:** 2027-01-03; live service availability is UNVERIFIED.
+
 ## Local development
 
 Build and start the centralized documentation service:
@@ -27,9 +29,13 @@ The service dropdown loads specifications through same-origin proxy routes:
 /specs/transfer
 /specs/payment
 /specs/audit
+/specs/notification
+/specs/reporting
+/specs/cash
 ```
 
 Each business service exposes its own OpenAPI JSON at `/v3/api-docs`.
+The current source configuration lists 12 upstream specifications. The local Kubernetes repository has no `cash-service` Deployment/Service manifest, so the `/specs/cash` upstream is not verified there.
 
 ## Authenticate in Swagger UI
 

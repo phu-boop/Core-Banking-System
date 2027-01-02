@@ -25,15 +25,15 @@ Thiết kế đường đi an toàn: GitHub Push/Release → Build/Test → Secu
 | **UNKNOWN / NEED VERIFICATION** | Chưa đủ bằng chứng, cần Developer xác nhận |
 
 ## Bộ tài liệu
-1. [`kubernetes-current-state-audit.md`](./kubernetes-current-state-audit.md) — AS-IS manifests, Docker/Compose/K8s đối chiếu, GAP.
+1. [`kubernetes-current-state-audit.md`](../../reports/archive/KUBERNETES-CURRENT-STATE-AUDIT-AS-IS.md) — AS-IS manifests, Docker/Compose/K8s đối chiếu, GAP.
 2. [`local-cluster-comparison.md`](./local-cluster-comparison.md) — Minikube vs K3d vs Kind + khuyến nghị giữ Minikube.
 3. [`docker-ghcr-spec.md`](./docker-ghcr-spec.md) — Image lifecycle, naming/tagging/digest, GHCR auth, supply chain.
 4. [`cloudflare-tunnel-spec.md`](./cloudflare-tunnel-spec.md) — Model A vs B, hostname routing, Access, OIDC/Auth.js impact.
 5. [`cd-pipeline-spec.md`](./cd-pipeline-spec.md) — Tách CI / publish / CD; self-hosted runner vs Argo CD; rollback.
-6. [`database-migration-strategy.md`](./database-migration-strategy.md) — Flyway audit, ownership, expand/contract, backup/recovery.
+6. [`database-migration-strategy.md`](../database/database-migration-strategy.md) — Flyway audit, ownership, expand/contract, backup/recovery.
 7. [`resource-optimization.md`](./resource-optimization.md) — Profile local tiết kiệm RAM/CPU, khởi điểm vs benchmark.
 8. [`implementation-roadmap.md`](./implementation-roadmap.md) — 7 phase, prerequisites/files/tasks/acceptance/risks.
-9. [`operations-runbook.md`](./operations-runbook.md) — vận hành, rollback app, backup/restore DB thủ công, xử lý sự cố.
+9. [`operations-runbook.md`](../runbooks/local-kubernetes.md) — vận hành, rollback app, backup/restore DB thủ công, xử lý sự cố.
 
 ## Kiến trúc TO-BE tổng thể
 ```mermaid

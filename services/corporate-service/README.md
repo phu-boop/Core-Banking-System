@@ -16,7 +16,7 @@ Corporate Organization and policy-administration slices for Phase 2.
 - V4 creates Corporate Membership and Mandate tables.
 - Request submission and ordered decision execution are implemented. Approval decisions validate active Membership and Mandate records in Corporate against the current level.
 - Legal profile data and financial execution are not implemented.
-- The approved Corporate Approval behavior baseline is documented in [ADR-007](../../docs/adr/ADR-007-configurable-corporate-approval.md); this slice implements policy administration only.
+- The approved Corporate Approval behavior baseline is documented in [ADR-007](../../docs/decisions/ADR-007-configurable-corporate-approval.md); this slice implements policy administration only.
 
 ## Authorization
 

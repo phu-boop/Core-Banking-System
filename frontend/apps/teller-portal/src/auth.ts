@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import Keycloak from "next-auth/providers/keycloak";
+import { verifyChannelAccess } from "@corebank/auth-utils/channel-access";
 import { logDevJwtDiagnostics } from "@corebank/auth-utils/jwt-diagnostics";
 import { isKeycloakLogoutUrl } from "@corebank/auth-utils/keycloak-logout";
 import {
@@ -60,6 +61,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt", maxAge: 60 * 60 },
   pages: { signIn: "/login" },
   callbacks: {
+    async signIn({ account }) {
+      const check = await verifyChannelAccess({
+        channel: "teller",
+        identityBaseUrl: process.env.IDENTITY_SERVICE_BASE_URL ?? process.env.IDENTITY_API_BASE_URL,
+        accessToken: account?.access_token,
+        isProduction,
+      });
+      if (!check.allowed) {
+        return `/forbidden?reason=${check.reason}`;
+      }
+      return true;
+    },
     async redirect({ url, baseUrl }) {
       const postLogoutRedirectUri = new URL("/login", authUrl ?? baseUrl).toString();
       if (issuer && isKeycloakLogoutUrl(url, { issuer, clientId, postLogoutRedirectUri })) return url;
@@ -95,6 +108,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           isProduction,
         });
         if (refreshed.ok) {
+          const check = await verifyChannelAccess({
+            channel: "teller",
+            identityBaseUrl: process.env.IDENTITY_SERVICE_BASE_URL ?? process.env.IDENTITY_API_BASE_URL,
+            accessToken: refreshed.accessToken,
+            isProduction,
+          });
+          if (!check.allowed) {
+            token.error = REFRESH_ACCESS_TOKEN_ERROR;
+            return token;
+          }
           token.accessToken = refreshed.accessToken;
           token.refreshToken = refreshed.refreshToken;
           token.accessTokenExpiresAt = refreshed.expiresAtMs ?? undefined;

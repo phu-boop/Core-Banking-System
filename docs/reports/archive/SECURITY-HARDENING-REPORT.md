@@ -144,4 +144,4 @@ Before enabling these paths, provision and verify the end-user dual audiences (`
 
 ## 12. Recommended next phase
 
-Provision and verify service clients, dual audiences, `branch-catalog-admin`, user Role Versions/assignments, and Party scopes in staging. Keep Transfer execution denied until a separately controlled financial workflow is approved and tested. The deployment and rollout gates are detailed in the [Identity Authorization Migration Plan](../plans/IDENTITY-AUTHORIZATION-MIGRATION-PLAN.md).
+Provision and verify service clients, dual audiences, `branch-catalog-admin`, user Role Versions/assignments, and Party scopes in staging. Keep Transfer execution denied until a separately controlled financial workflow is approved and tested. A separate Identity Authorization Migration Plan is referenced as `docs/plans/IDENTITY-AUTHORIZATION-MIGRATION-PLAN.md`, but that file is absent from this repository; the rollout gates therefore remain UNVERIFIED.

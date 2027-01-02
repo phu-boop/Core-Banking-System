@@ -1,6 +1,6 @@
 # Disaster Recovery and Dependency-Failure Smoke Test Plan
 
-**Status:** Planned; scenarios have not been executed against a production-like environment. Record approved thresholds and environment-specific procedures in [Operational Targets](./OPERATIONAL_TARGETS.md) before scheduling.
+**Status:** Planned; scenarios have not been executed against a production-like environment. Record approved thresholds and environment-specific procedures in [Operational Targets](../OPERATIONAL_TARGETS.md) before scheduling.
 
 ## Test controls
 

@@ -1,5 +1,7 @@
 # Business Rules
 
+**Source verification:** 2027-01-03. Repository implementation evidence does not establish live database state or production policy approval.
+
 Status dưới đây phân biệt requirement được xác nhận với thiết kế còn chờ duyệt. Mọi detail không có trong ACCEPTED/mandatory list không được suy diễn thành business requirement.
 
 ## Currency
@@ -38,18 +40,19 @@ Status dưới đây phân biệt requirement được xác nhận với thiết
 - **MANDATORY:** phải có idempotency và concurrency control để chống trùng và double spending.
 - **MANDATORY:** phân biệt `accepted`, `processing`, `settled`, `failed` và trạng thái external outcome chưa xác định.
 - **MANDATORY:** timeout không đồng nghĩa giao dịch thất bại; external outcome có thể chưa xác định cho đến khi được đối soát/xác minh.
-- **ACCEPTED (MVP Baseline — `transfer-service` `V8__create_limits_and_fees.sql`):**
+- **IMPLEMENTED seed baseline — `transfer-service` `V8__create_limits_and_fees.sql`; not production-approved policy:**
   - `INTERNAL`: tối đa `100,000,000 VND`/lần, `500,000,000 VND`/ngày; phí **0 VND** (`FIXED`).
   - `INTERBANK`: tối đa `500,000,000 VND`/lần, `2,000,000,000 VND`/ngày; phí tham chiếu **11,000 VND** (`FIXED`).
   - `CORPORATE_OUTBOUND`: tối đa `2,000,000,000 VND`/lần, `10,000,000,000 VND`/ngày; phí **0.05%** (`PERCENT`, min `10,000 VND`, max `500,000 VND`).
   - Tổng hạn mức ngày tính theo múi giờ `Asia/Ho_Chi_Minh`. Phí hiện được tính toán/báo giá minh bạch; bút toán thu phí GL riêng sẽ bật khi GL fee account được cấp.
+- **Production policy: UNVERIFIED / OPEN.** V8 proves these values are seeded in source; it does not prove owner approval for production. Approval, effective dates, and live database values remain unverified; see [Open Decisions](../../decisions/open-decisions.md).
 - **OPEN:** business-day/cutoff, transfer cancellation policy, settlement, reversal và reconciliation chi tiết.
 - **OPEN:** protocol, provider, callback/query semantics và timeout policy của interbank network.
-- Contract và status mapping xem [API Contracts](../api/API-CONTRACTS.md) và [Event Contracts](../architecture/EVENT-CONTRACTS.md).
+- Contract và status mapping xem [API Contracts](../api/API-CONTRACTS.md) và [Event Contracts](../api/EVENT-CONTRACTS.md).
 
 ### Internal transfer — design constraints
 
-1. Transfer xác thực caller, account ownership/eligibility, amount và idempotency key; rule limits/fees chưa được cung cấp.
+1. Transfer xác thực caller, account ownership/eligibility, amount, idempotency key, and the implemented seeded limits/fees. Production-approved limit/fee values remain UNVERIFIED.
 2. Với Corporate, yêu cầu approval phải được xử lý trước execution theo policy được xác định; chi tiết snapshot còn OPEN.
 3. Transfer điều phối atomic posting thông qua Ledger; không ghi account balance trực tiếp.
 4. Ledger post double-entry journal trong transaction nguyên tử: tổng Debit = tổng Credit.
@@ -106,4 +109,4 @@ Status dưới đây phân biệt requirement được xác nhận với thiết
 8. **MANDATORY:** Redis không phải source of truth cho financial balances.
 9. **PROPOSED:** nếu cần balance read model/cache, phải rebuild/reconcile được từ Ledger; số precision, rounding và balance availability rules cần duyệt.
 
-Xem [architecture](../architecture/BANKING_ARCHITECTURE.md), [Open Decisions](../architecture/OPEN-DECISIONS.md), [ERD](../database/ERD.md), [API Contracts](../api/API-CONTRACTS.md) và [Event Contracts](../architecture/EVENT-CONTRACTS.md).
+Xem [architecture](../../architecture/BANKING_ARCHITECTURE.md), [Open Decisions](../../decisions/open-decisions.md), [ERD](./ERD.md), [API Contracts](../api/API-CONTRACTS.md) và [Event Contracts](../api/EVENT-CONTRACTS.md).

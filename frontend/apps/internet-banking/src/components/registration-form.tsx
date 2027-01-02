@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { DateOfBirthPicker } from "@corebank/ui/date-of-birth-picker";
 import { parseProblem, toastForError } from "@/lib/api-error";
 
 type RequestType = "NEW_CUSTOMER" | "LINK_EXISTING_PARTY";
@@ -203,16 +204,17 @@ export function RegistrationForm() {
           />
         </label>
 
-        <label>
-          Ngày sinh <span aria-hidden="true">*</span>
-          <input
-            required
-            type="date"
+        <div className="dob-field">
+          <label htmlFor="registration-date-of-birth">
+            Ngày sinh <span aria-hidden="true">*</span>
+          </label>
+          <DateOfBirthPicker
+            id="registration-date-of-birth"
+            onChange={(value) => update("dateOfBirth", value)}
             value={form.dateOfBirth}
-            onChange={(e) => update("dateOfBirth", e.target.value)}
           />
           <small>Người đăng ký phải đủ 15 tuổi (Thông tư 17/2024/TT-NHNN).</small>
-        </label>
+        </div>
 
         {form.requestType === "NEW_CUSTOMER" ? (
           <label>

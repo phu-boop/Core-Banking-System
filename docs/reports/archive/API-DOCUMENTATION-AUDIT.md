@@ -132,7 +132,7 @@ No existing standalone API documentation service was found.
 
 No Spring Cloud Gateway or other API Gateway module/configuration was found.
 
-The repository explicitly marks API Gateway technology as OPEN. `docs/architecture/OPEN-DECISIONS.md` also states that REST service authorization remains in owning services and gateway is not the only authorization boundary.
+The repository explicitly marks API Gateway technology as OPEN. `docs/decisions/open-decisions.md` also states that REST service authorization remains in owning services and gateway is not the only authorization boundary.
 
 Therefore, there is no existing gateway suitable for aggregating Swagger specifications.
 

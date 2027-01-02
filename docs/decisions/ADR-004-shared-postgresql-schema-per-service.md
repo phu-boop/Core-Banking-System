@@ -27,5 +27,5 @@ Use **Shared PostgreSQL with schema-per-service**. Each service owns and writes 
 ## Dependencies
 
 - ADR-001 establishes service boundaries.
-- Logical schema mapping is proposed in [ERD.md](../database/ERD.md).
+- Logical schema mapping is proposed in [ERD.md](../specifications/domain/ERD.md).
 - Data retention, access grants and deployment operations remain to be designed.

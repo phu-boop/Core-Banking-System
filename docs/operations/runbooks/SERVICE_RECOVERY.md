@@ -2,7 +2,7 @@
 
 **Status:** Provider-neutral procedure. Production cluster commands, approvals, and recovery objectives must be tailored to the approved environment before use.
 
-Record approved recovery objectives in [Operational Targets](./OPERATIONAL_TARGETS.md).
+Record approved recovery objectives in [Operational Targets](../OPERATIONAL_TARGETS.md).
 
 ## Safety checks
 

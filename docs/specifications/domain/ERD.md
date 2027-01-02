@@ -1,6 +1,8 @@
 # Logical ERD — Banking Clone
 
-Đây là logical design cho các bounded context; nhiều context còn là **PROPOSED**. Identity Role/Permission Catalog entities marked implemented below are present in migrations V3/V4. Không tạo SQL hoặc migration trong tài liệu này.
+**Status:** PARTIALLY IMPLEMENTED. This document separates configured/implemented schema evidence from logical proposals. **Source review:** 2027-01-03; live database state is UNVERIFIED.
+
+Không tạo SQL hoặc migration trong tài liệu này.
 
 ## Database boundaries
 
@@ -10,20 +12,22 @@
 - **Không tạo cross-schema foreign keys.** Quan hệ liên-service trong diagram là logical references bằng ID, không phải database constraints.
 - PostgreSQL version, ID representation, precision/scale cụ thể và migration policy chưa được chốt.
 
-| Service | Schema |
-|---|---|
-| Identity & Access | `identity_schema` |
-| Party / Customer | `party_schema` |
-| Corporate | `corporate_schema` |
-| Branch | `branch_schema` |
-| Account | `account_schema` |
-| Transaction | `transaction_schema` |
-| Transfer | `transfer_schema` |
-| Ledger | `ledger_schema` |
-| Payment | `payment_schema` |
-| Notification | `notification_schema` |
-| Audit | `audit_schema` |
-| Reporting | `reporting_schema` |
+| Service | Configured schema | Evidence / status |
+|---|---|---|
+| Identity & Access | `identity_schema` | PARTIALLY IMPLEMENTED; Identity migrations include the Role/Permission catalog through V25. |
+| Party / Customer | `party_schema` | PARTIALLY IMPLEMENTED; service schema configured. |
+| Corporate | `corporate_schema` | PARTIALLY IMPLEMENTED; service schema configured. |
+| Branch | `branch_schema` | PARTIALLY IMPLEMENTED; service schema configured. |
+| Account | `account_schema` | PARTIALLY IMPLEMENTED; service schema configured. |
+| Transfer | `transfer_schema` | PARTIALLY IMPLEMENTED; service schema configured. |
+| Ledger | `ledger_schema` | PARTIALLY IMPLEMENTED; service schema configured. |
+| Payment | `payment_schema` | PARTIALLY IMPLEMENTED; service schema configured. |
+| Notification | `notification_schema` | PARTIALLY IMPLEMENTED; service schema configured. |
+| Audit | `audit_schema` | PARTIALLY IMPLEMENTED; service schema configured. |
+| Reporting | `reporting_schema` | PARTIALLY IMPLEMENTED; service schema configured. |
+| Cash | `cash_schema` | PARTIALLY IMPLEMENTED; Cash Service V1 migration creates its physical tables. |
+
+`transaction_schema` is **PROPOSED only**: no Transaction service or schema configuration was identified. The runtime table above reflects source configuration/migrations, not a verified live database.
 
 ## Logical relationships
 
@@ -31,6 +35,7 @@ Các connector trong diagram mô tả quan hệ nghiệp vụ/reference. Chỉ q
 
 ```mermaid
 erDiagram
+  %% TRANSACTION_RECORD is a logical proposal; Cash tables are implemented in cash_schema V1.
   USER ||--o{ AUTHORIZATION_GRANT : "legacy scoped grants; preserved"
   USER ||--o{ ROLE_ASSIGNMENT : "role grant provenance"
   ROLE ||--o{ ROLE_VERSION : "version history"
@@ -52,13 +57,32 @@ erDiagram
   JOURNAL ||--|{ JOURNAL_ENTRY : "same-schema ownership"
   ACCOUNT ||--o{ JOURNAL_ENTRY : "logical account reference"
   BRANCH ||--o{ TRANSFER : "processing branch reference"
+  BRANCH ||--o{ CASH_TRANSACTION : "cash branch reference"
+  CASH_DRAWER ||--o{ CASH_TRANSACTION : "same-schema ownership"
+  CASH_TRANSACTION ||--o| CASH_RECEIPT : "same-schema receipt"
+  ACCOUNT ||--o{ CASH_TRANSACTION : "logical account reference"
+  CASH_TRANSACTION ||--o| JOURNAL : "Ledger journal reference"
 ```
 
 `USER`, `ACCOUNT`, `BRANCH`, `TRANSFER` references in other schemas are IDs only. `JOURNAL` → `JOURNAL_ENTRY` is same-schema; the exact relationship cardinality and account-entry model remain subject to Ledger design review.
 
-Identity tables shown above are implemented by migrations V1-V4. `authorization_grant` retains legacy user/permission/scope tuples; Role-derived grants are resolved from each `role_assignment` and are not materialized into that table. Duplicate effective tuples are deduplicated at read time, so revoking one assignment does not discard a tuple supported by another active assignment. Corporate Membership and Mandate remain Corporate-owned and are not replaced by Identity Roles.
+Identity catalog, role-version, and assignment structures are implemented by migrations V1-V4, with later permission/role-version updates through V25. V25 publishes `BANK_TELLER` and `BRANCH_MANAGER` v5 Cash permissions without seeding user assignments. `authorization_grant` retains legacy user/permission/scope tuples; Role-derived grants are resolved from each `role_assignment` and are not materialized into that table. Duplicate effective tuples are deduplicated at read time, so revoking one assignment does not discard a tuple supported by another active assignment. Corporate Membership and Mandate remain Corporate-owned and are not replaced by Identity Roles.
 
-## Entity and constraint proposal
+## Implemented Cash schema tables (migration V1)
+
+| Table | Source-verified shape |
+|---|---|
+| `cash_schema.cash_drawers` | Branch, GL account, currency, status and timestamps; branch is unique. |
+| `cash_schema.cash_transactions` | Operation key, branch/drawer/account references, masked account number, type, amount, status, maker/checker, Ledger journal reference and timestamps. |
+| `cash_schema.cash_idempotency` | Keyed by idempotency key, actor subject, branch and operation; stores payload hash and transaction reference. |
+| `cash_schema.cash_receipts` | Unique receipt number and transaction reference, branch, reprint count and immutable snapshot. |
+| `cash_schema.cash_audit` | Transaction/branch, actor, action/result, detail, correlation and creation time. |
+
+These table definitions are repository migration evidence; no live database query was performed.
+
+## Logical entity and constraint proposals
+
+Unless a row is explicitly marked IMPLEMENTED, the following entity sketches and constraints are PROPOSED and are not claims about deployed database objects.
 
 All IDs below are opaque identifiers; UUID is a **PROPOSED** implementation choice, not an accepted decision. Constraint and index names are illustrative.
 
@@ -85,8 +109,8 @@ All IDs below are opaque identifiers; UUID is a **PROPOSED** implementation choi
 | `branch_schema.branch` | `branch_id` PK; branch code unique without case sensitivity; name/status; created/updated timestamps | `(status, name, branch_id)` |
 | `account_schema.account` | `account_id` PK; `account_number` UNIQUE; logical `party_id` reference; account type/status; `currency` constrained to VND in MVP | `(party_id, status)` |
 | `account_schema.account_status_history` | `history_id` PK; `account_id` same-schema FK; status/reason/actor/time | `(account_id, changed_at)` |
-| `transaction_schema.financial_transaction` | `transaction_id` PK; operation type/status; idempotency scope/key; correlation refs | Idempotency follows actor + operation + business scope and 24-hour default when used; exact scope/storage per API remain to be designed; `(status, created_at)` |
-| `transaction_schema.transaction_status_history` | `history_id` PK; `transaction_id` same-schema FK; from/to status, time, reason | `(transaction_id, changed_at)` |
+| `transaction_schema.financial_transaction` (PROPOSED; no runtime schema identified) | `transaction_id` PK; operation type/status; idempotency scope/key; correlation refs | Idempotency follows actor + operation + business scope and 24-hour default when used; exact scope/storage per API remain to be designed; `(status, created_at)` |
+| `transaction_schema.transaction_status_history` (PROPOSED; no runtime schema identified) | `history_id` PK; `transaction_id` same-schema FK; from/to status, time, reason | `(transaction_id, changed_at)` |
 | `transfer_schema.transfer` | `transfer_id` PK; `transaction_id`, source/destination account IDs, processing branch ID refs; amount `NUMERIC`; currency VND; transfer type/status | UNIQUE idempotency reference if owned here; `(source_account_id, created_at)`, `(status, created_at)`, `(transaction_id)` |
 | `ledger_schema.journal` | `journal_id` PK; `transaction_id` reference; status, posted time; `reversal_of_journal_id` same-schema self-reference; posted record immutable | UNIQUE posting idempotency key; `(transaction_id)`, `(posted_at)` |
 | `ledger_schema.journal_entry` | `entry_id` PK; `journal_id` same-schema FK; `account_id` ref; side Debit/Credit; `amount NUMERIC`; currency VND | `(journal_id)`, `(account_id, journal_id)` |
@@ -100,9 +124,9 @@ All IDs below are opaque identifiers; UUID is a **PROPOSED** implementation choi
 
 - Monetary values use PostgreSQL `NUMERIC`; precision/scale and rounding policy are **OPEN**. Reject binary floating-point inputs.
 - Journal entries must be positive monetary amounts with an explicit Debit/Credit side; Ledger validates total Debit = total Credit before atomic posting.
-- When a command uses idempotency, scope it by actor, operation and business scope; default retention is 24 hours. Same key/same payload replays the prior result; same key/different payload conflicts. Each operation's exact business scope and storage remain to be designed; do not assume globally unique client keys or a shared table. See [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md).
+- When a command uses idempotency, scope it by actor, operation and business scope; default retention is 24 hours. Same key/same payload replays the prior result; same key/different payload conflicts. Each operation's exact business scope and storage remain to be designed; do not assume globally unique client keys or a shared table. See [ADR-012](../../decisions/ADR-012-phase-2-identity-party-corporate-branch.md).
 - Account numbers, branch codes, policy versions and external references have uniqueness scope to be confirmed.
-- A customer has one primary managing branch at a time; it is a single logical reference distinct from transaction-processing branch. Whether assignment is required at customer creation and reassignment workflow/effective-date rules remain to be defined. See [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md).
+- A customer has one primary managing branch at a time; it is a single logical reference distinct from transaction-processing branch. Whether assignment is required at customer creation and reassignment workflow/effective-date rules remain to be defined. See [ADR-012](../../decisions/ADR-012-phase-2-identity-party-corporate-branch.md).
 - Each Corporate Organization maps 1:1 to one Party of type `ORGANIZATION` through a logical reference; there is no cross-schema FK. Organization legal-identity fields and jurisdiction-specific uniqueness remain OPEN.
 - The first `branch_schema` migration implements branch code/name/status and case-insensitive code uniqueness; status transition and lifecycle operations remain OPEN.
 - Corporate V1 implements `organization` with a unique logical `party_id` and an organization audit table. Corporate validates the Party type through the Party owner API. V2 implements approval-policy administration and creates the request, step and append-only decision-history tables. V3 implements 24-hour decision idempotency. V4 implements Corporate-owned Membership and Mandate records; decisions require active matching records through `JdbcApproverEligibilityClient`.
@@ -118,4 +142,4 @@ All IDs below are opaque identifiers; UUID is a **PROPOSED** implementation choi
 - Read-only Reporting projections do not become authoritative financial data.
 - Ledger remains authoritative; Redis/caches may not be used as source of truth for balances.
 
-Xem [Bounded Contexts](../domain/BOUNDED_CONTEXTS.md), [Business Rules](../domain/BUSINESS-RULES.md) và [Open Decisions](../architecture/OPEN-DECISIONS.md).
+Xem [Bounded Contexts](./BOUNDED_CONTEXTS.md), [Business Rules](./BUSINESS-RULES.md) và [Open Decisions](../../decisions/open-decisions.md).

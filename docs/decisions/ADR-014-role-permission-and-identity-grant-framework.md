@@ -38,7 +38,7 @@ Before this decision was implemented, the Identity schema contained only `user_i
 
 ## Implemented logical model
 
-The implemented fields and constraints are recorded in [Authorization Data Dictionary](../database/AUTHORIZATION-DATA-DICTIONARY.md). The model extends the existing Identity schema; it does not recreate `user_identity` or `authorization_grant`.
+The implemented fields and constraints are recorded in [Authorization Data Dictionary](../security/AUTHORIZATION-DATA-DICTIONARY.md). The model extends the existing Identity schema; it does not recreate `user_identity` or `authorization_grant`.
 
 - `permission_catalog`: stable code and explicit `ACTIVE`, `PENDING_IMPLEMENTATION`, or `RESTRICTED` status.
 - `role_catalog`: globally reusable Role definitions; no organization-owned Identity Roles.
@@ -90,4 +90,4 @@ The initial catalog and resolver are implemented by Identity migrations V3/V4; V
 
 - [ADR-012](./ADR-012-phase-2-identity-party-corporate-branch.md) — Identity ownership, scopes, and resource-service enforcement.
 - [ADR-013](./ADR-013-identity-authoritative-user-authorization.md) — Identity-authoritative grants for the initial Account read slice.
-- [Logical ERD](../database/ERD.md) and [Authorization Data Dictionary](../database/AUTHORIZATION-DATA-DICTIONARY.md).
+- [Logical ERD](../specifications/domain/ERD.md) and [Authorization Data Dictionary](../security/AUTHORIZATION-DATA-DICTIONARY.md).

@@ -98,6 +98,6 @@ Use REST for synchronous service-to-service commands and queries in the first im
 ## Dependencies
 
 - [ADR-002](./ADR-002-retail-corporate-banking.md), [ADR-003](./ADR-003-multi-channel.md), [ADR-004](./ADR-004-shared-postgresql-schema-per-service.md), and [ADR-009](./ADR-009-multi-branch-banking.md).
-- [Phase 2 implementation plan](../plan/phase/Phase-2-Identity-Party-Corporate-Branch.md).
-- [Phase 2 decision gate](../plan/phase/Phase-2-Decision-Gate.md).
+- Historical implementation reference: `docs/plan/phase/Phase-2-Identity-Party-Corporate-Branch.md` (UNVERIFIED: the referenced file is absent from this repository).
+- Historical decision-gate reference: `docs/plan/phase/Phase-2-Decision-Gate.md` (UNVERIFIED: the referenced file is absent from this repository).
 - API Gateway technology, production Keycloak hosting, detailed permissions, event broker and exact production security/compliance requirements remain outside this decision.

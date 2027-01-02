@@ -2,7 +2,7 @@
 
 **Status:** Operational baseline; service ownership, paging routes, severity mapping and SLO thresholds require owner approval.
 
-Maintain approved thresholds and retention values in [Operational Targets](./OPERATIONAL_TARGETS.md).
+Maintain approved thresholds and retention values in [Operational Targets](../OPERATIONAL_TARGETS.md).
 
 ## First response
 

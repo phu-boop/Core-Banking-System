@@ -1,15 +1,17 @@
 # Feature Specification: Teller Cash Operations (Deposit, Withdrawal, Receipts & History)
 
-**Feature Branch:** `phase-teller-cash` (proposed)  
+**Feature Branch:** `phase-teller-cash` (historical)
 **Created:** 2027-01-01  
-**Status:** `IMPLEMENTED` — Đã hoàn tất backend `cash-service :8094`, Identity `V25`, staff eligibility trên `account-service`, contract `@corebank/api-contracts/teller-cash`, BFF & UI trên `teller-portal` và `admin-portal` (đã verify unit + IT + lint/typecheck)  
+**Status:** IMPLEMENTED — source and focused test evidence are recorded in the 2027-01-02 plan. **Live deployment/E2E:** UNVERIFIED; the plan records missing Cash credentials and stopped services.
 **Owner Boundary:** Teller Channel (`teller-portal`), Checker (`admin-portal`), Core Ledger (`ledger-service` — nội bộ)
 
 ---
 
 ## 1. Bối cảnh & Mục tiêu
 
-Hiện tại `teller-portal` đã có đầy đủ luồng nghiệp vụ khách hàng & tài khoản phi tiền mặt (`user-provisioning`, `account-opening`, `customer-lookup`, `account-lifecycle`), nhưng **chưa có API hay contract** cho 4 năng lực tiền mặt cốt lõi tại quầy (`capabilities.mjs`):
+**Historical baseline:** Khi đặc tả được viết ngày 2027-01-01, `teller-portal` chưa có API hoặc contract cho các năng lực tiền mặt. Sau đó, Cash Service, Identity V25, staff eligibility, shared contract, BFF và portal screens were implemented; see the current API section below and the [January plan](../../plans/active/plan-jan-2027-01.md). Live deployment and cross-portal E2E remain UNVERIFIED.
+
+The implemented scope covers:
 
 1. **Nộp tiền mặt (`cash/deposit`)**
 2. **Rút tiền mặt (`cash/withdrawal`)**
@@ -27,18 +29,16 @@ Tài liệu này chốt kiến trúc, bất biến kế toán, phân quyền, AP
 
 Dựa trên kiến trúc hiện tại của repo:
 
-- **`identity-service` (`:8080`):** nguồn sự thật duy nhất về principal và `BRANCH`-scoped grants. Dự kiến migration kế tiếp: **`V25__seed_teller_cash_permissions.sql`** (sau `V24__seed_account_lifecycle_permissions.sql`).
+- **`identity-service` (`:8080`):** nguồn sự thật duy nhất về principal và `BRANCH`-scoped grants. Migration V25 hiện seed các permission Cash/Receipt và published Role Version v5 cho `BANK_TELLER` và `BRANCH_MANAGER`; migration không seed role assignments.
 - **`branch-service` (`:8082`):** xác minh chi nhánh giao dịch đang `ACTIVE` qua endpoint reference nội bộ.
-- **`account-service` (`:8085`):** nguồn sự thật về trạng thái tài khoản (`ACTIVE`, `BLOCKED`, `CLOSED`). Hiện [`AccountEligibilityController`](../../../services/account-service/src/main/java/com/banking/platform/account/web/AccountEligibilityController.java) kiểm tra `requireRead` theo `SELF` — **cần bổ sung endpoint eligibility nội bộ dành cho service account staff/cash** (không dùng quyền `SELF`).
+- **`account-service` (`:8085`):** nguồn sự thật về trạng thái tài khoản (`ACTIVE`, `BLOCKED`, `CLOSED`). Staff eligibility cho Cash đã được bổ sung; live service-client configuration remains environment-dependent.
 - **`ledger-service` (`:8086`):** **duy nhất** sở hữu số dư ghi sổ (`posted balance`) và bút toán kép (`journal`). Các endpoint nội bộ đã có tại [`LedgerController`](../../../services/ledger-service/src/main/java/com/banking/platform/ledger/web/LedgerController.java):
   - `POST /internal/ledger/journals` (`ledger-journal-writer`)
   - `POST /internal/ledger/journals/{journalId}/reversals` (`ledger-journal-reverser`)
   - `GET /internal/ledger/operations/{operationKey}` (`ledger-journal-reader`)
   - `GET /internal/ledger/accounts/{accountId}/balance` (`ledger-balance-reader`)
 - **`audit-service` (`:8087`):** lưu bản ghi kiểm toán bất biến cho giao dịch tiền mặt, duyệt vượt hạn mức và in lại biên nhận.
-- **Dịch vụ nghiệp vụ Cash Operations (chờ duyệt — xem §8):**
-  - *Phương án A (khuyến nghị):* Service mới `cash-service` (port **`8094`** theo [`PORT-REGISTRY.md`](../../architecture/PORT-REGISTRY.md)) sở hữu schema `cash_schema` riêng (`cash_drawers`, `cash_transactions`, `cash_idempotency`, `cash_receipts`, `cash_audit`).
-  - *Phương án B:* Module riêng trong `transfer-service` (`:8091`, tái sử dụng client `transfer-service-ledger-writer` đã có).
+- **`cash-service` (`:8094`):** phương án A đã được chọn và implemented. Migration V1 creates `cash_schema` tables for drawers, transactions, idempotency, receipts, and audit. The historical Transfer-module alternative was not selected.
 
 ---
 
@@ -103,18 +103,24 @@ Cơ chế đối soát: `POST /v1/cash/transactions/{transactionId}/reconcile` g
 
 ---
 
-## 6. API Contract Đề xuất
+## 6. API Contract Implemented
+
+The routes below were checked against `CashController`. Branch-scoped endpoints take `branchId` as a query parameter or request field at the service boundary; the BFF must derive the branch from the authenticated staff session, not accept an untrusted browser-supplied scope.
 
 | Method | Path | Quyền | Mô tả |
 |---|---|---|---|
-| `POST` | `/v1/cash/deposits` | `cash:deposit` | Lập / thực hiện nộp tiền mặt (`Idempotency-Key` bắt buộc) |
-| `POST` | `/v1/cash/withdrawals` | `cash:withdrawal` | Lập / thực hiện rút tiền mặt (`Idempotency-Key` bắt buộc) |
-| `POST` | `/v1/cash/transactions/{id}/decisions` | `cash:approve` | Duyệt / từ chối giao dịch vượt ngưỡng Maker–Checker |
-| `POST` | `/v1/cash/transactions/{id}/reconcile` | `cash:read` | Đối soát trạng thái `UNKNOWN`/`PROCESSING` với Ledger |
-| `GET` | `/v1/cash/transactions` | `cash:read` | Lịch sử giao dịch trong `branchId` (lọc ngày, loại, trạng thái, phân trang) |
-| `GET` | `/v1/cash/transactions/{id}` | `cash:read` | Chi tiết 1 giao dịch trong phạm vi chi nhánh |
-| `GET` | `/v1/cash/receipts/{receiptId}` | `receipt:read` | Tra cứu biên nhận chính thức (`POSTED` only) |
-| `POST` | `/v1/cash/receipts/{receiptId}/reprint` | `receipt:reprint` | Ghi audit in lại và trả về bản sao biên nhận có đánh dấu `COPY` |
+| `POST` | `/v1/cash/deposits` | `cash:deposit` | Nộp tiền mặt; `Idempotency-Key` bắt buộc |
+| `POST` | `/v1/cash/withdrawals` | `cash:withdrawal` | Rút tiền mặt; `Idempotency-Key` bắt buộc |
+| `POST` | `/v1/cash/transactions/{transactionId}/decisions?branchId=...` | `cash:approve` | Duyệt / từ chối giao dịch |
+| `POST` | `/v1/cash/transactions/{transactionId}/reconcile?branchId=...` | `cash:read` | Đối soát trạng thái `UNKNOWN`/`PROCESSING` với Ledger |
+| `GET` | `/v1/cash/transactions?branchId=...` | `cash:read` | Danh sách theo loại/trạng thái, phân trang |
+| `GET` | `/v1/cash/transactions/{transactionId}?branchId=...` | `cash:read` | Chi tiết giao dịch trong phạm vi chi nhánh |
+| `GET` | `/v1/cash/transactions/{transactionId}/audit?branchId=...` | `cash:read` | Audit entries của giao dịch |
+| `GET` | `/v1/cash/receipts/{receiptId}?branchId=...` | `receipt:read` | Tra cứu biên nhận |
+| `POST` | `/v1/cash/receipts/{receiptId}/reprint?branchId=...` | `receipt:reprint` | Ghi audit và trả bản sao biên nhận |
+| `GET` | `/v1/cash/drawer?branchId=...` | `cash:read` | Trạng thái drawer và tổng kết trong ngày |
+| `POST` | `/v1/cash/drawer/open?branchId=...` | `cash:approve` | Mở drawer với GL account |
+| `POST` | `/v1/cash/drawer/close?branchId=...` | `cash:approve` | Đóng drawer |
 
 Mọi lỗi tuân thủ RFC 9457 `application/problem+json` với prefix mã lỗi `CASH.*` (`CASH.INSUFFICIENT_FUNDS`, `CASH.ACCOUNT_INELIGIBLE`, `CASH.MAKER_CHECKER_VIOLATION`, `CASH.DRAWER_CLOSED`, `CASH.RECEIPT_NOT_AVAILABLE`, `CASH.IDEMPOTENCY_CONFLICT`).
 
@@ -141,9 +147,11 @@ Mọi lỗi tuân thủ RFC 9457 `application/problem+json` với prefix mã l�
 
 ---
 
-## 9. Lộ trình Triển khai Đề xuất
+## 9. Lộ trình Triển khai Gốc (Historical)
 
-- **Phase 1 — Chốt spec & quyết định mở (§8):** Cập nhật trạng thái spec sang `APPROVED`.
-- **Phase 2 — Backend:** Migration `identity V25`, internal eligibility API trên `account-service`, schema `cash_schema` + GL integration + unit/IT tests (Testcontainers).
-- **Phase 3 — Contract, BFF & UI:** `@corebank/api-contracts/teller-cash`, BFF & các màn `/cash/deposit`, `/cash/withdrawal`, `/receipts`, `/history` trên `teller-portal` (+ hàng đợi duyệt vượt ngưỡng trên `admin-portal`).
-- **Phase 4 — E2E & Hardening:** Kiểm thử live Maker–Checker, retry idempotency, mô phỏng timeout Ledger → `UNKNOWN` → reconcile → `POSTED`.
+Các phase dưới đây là kế hoạch ban đầu, không phải trạng thái hiện tại. Kế hoạch tháng 1 ghi nhận backend, contract, BFF/UI và focused tests là hoàn thành; live E2E vẫn đang chờ cấu hình Cash/Keycloak và services.
+
+- **Phase 1 — Chốt spec & quyết định mở (§8):** original approval baseline.
+- **Phase 2 — Backend:** Identity V25, internal eligibility, `cash_schema`, Ledger integration and tests.
+- **Phase 3 — Contract, BFF & UI:** teller-cash contract, portal BFFs, Teller screens and Admin approvals.
+- **Phase 4 — E2E & Hardening:** live Maker–Checker, retries and Ledger unknown-outcome reconciliation; UNVERIFIED.

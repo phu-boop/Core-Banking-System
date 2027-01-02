@@ -1,23 +1,28 @@
 # Bounded Contexts
 
-12 contexts dưới đây là service boundaries **PROPOSED** theo kiến trúc microservices ACCEPTED. Identity & Access, Party / Customer, Branch và Corporate Organization đã có first-slice implementation; các capability còn lại vẫn là thiết kế. Mỗi service sở hữu schema tương ứng trong [ERD](../database/ERD.md). Mọi reference sang context khác là ID/API/event, không phải direct table access hay foreign key.
+**Verified:** 2027-01-03. This document distinguishes implemented service/schema configuration from logical proposals; live database and production deployment state are UNVERIFIED.
 
-| Context | Schema | Nguồn dữ liệu sở hữu |
+The repository configures 12 service-owned schemas. Cash is a current context. `transaction_schema` is not in the service configuration/migration inventory and remains a logical proposal only.
+
+| Context | Status | Schema / evidence boundary |
 |---|---|---|
-| Identity & Access | `identity_schema` | External identity mappings, users and authorization grants; Keycloak owns credentials and tokens |
-| Party / Customer | `party_schema` | Party và hồ sơ cá nhân/customer |
-| Corporate | `corporate_schema` | Organization, membership, mandate, approval policy/history |
-| Branch | `branch_schema` | Branch và branch status |
-| Account | `account_schema` | Deposit account lifecycle và account status |
-| Transaction | `transaction_schema` | Generic financial operation record/status |
-| Transfer | `transfer_schema` | Transfer instructions và transfer orchestration |
-| Ledger | `ledger_schema` | Journal, entries và posting/reversal |
-| Payment | `payment_schema` | External payment submission/outcome references |
-| Notification | `notification_schema` | Notification requests/delivery attempts |
-| Audit | `audit_schema` | Audit records |
-| Reporting | `reporting_schema` | Read-only reporting projections |
+| Identity & Access | PARTIALLY IMPLEMENTED | `identity_schema`; identity, role, permission, provisioning, and authorization migrations exist. Keycloak owns credentials and tokens. |
+| Party / Customer | PARTIALLY IMPLEMENTED | `party_schema`; Party and customer profile ownership. |
+| Corporate | PARTIALLY IMPLEMENTED | `corporate_schema`; Organization, Membership, Mandate, approval policy and history. |
+| Branch | PARTIALLY IMPLEMENTED | `branch_schema`; branch catalog and status. |
+| Account | PARTIALLY IMPLEMENTED | `account_schema`; account lifecycle and status. |
+| Transfer | PARTIALLY IMPLEMENTED | `transfer_schema`; transfer instructions and orchestration. |
+| Ledger | PARTIALLY IMPLEMENTED | `ledger_schema`; journals, entries, posting and reversal. |
+| Payment | PARTIALLY IMPLEMENTED | `payment_schema`; external payment submission and outcome references. |
+| Notification | PARTIALLY IMPLEMENTED | `notification_schema`; notification requests and delivery attempts. |
+| Audit | PARTIALLY IMPLEMENTED | `audit_schema`; audit records. |
+| Reporting | PARTIALLY IMPLEMENTED | `reporting_schema`; read-model projections and export jobs. |
+| Cash Operations | PARTIALLY IMPLEMENTED | `cash_schema`; Cash Service, V1 tables, and port 8094 exist. No local Kubernetes Cash Deployment/Service manifest is present. |
+| Transaction | PROPOSED | No runtime service/schema is identified; `transaction_schema` and generic transaction ownership remain logical design only. |
 
-Chi tiết endpoint/DTO vẫn **PROPOSED**; synchronous service-to-service API dùng REST trong first slice theo [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md), endpoint matrix ở [API-CONTRACTS.md](../api/API-CONTRACTS.md). Event names/schema và broker transport ở [EVENT-CONTRACTS.md](../architecture/EVENT-CONTRACTS.md) vẫn chưa được chốt.
+These statuses describe repository implementation evidence, not production approval or live availability. Cross-context references remain IDs/API/event contracts, not direct table access or cross-schema foreign keys.
+
+Chi tiết endpoint/DTO vẫn **PROPOSED**; synchronous service-to-service API dùng REST trong first slice theo [ADR-012](../../decisions/ADR-012-phase-2-identity-party-corporate-branch.md), endpoint matrix ở [API-CONTRACTS.md](../api/API-CONTRACTS.md). Event names/schema và broker transport ở [EVENT-CONTRACTS.md](../api/EVENT-CONTRACTS.md) vẫn chưa được chốt.
 
 ## 1. Identity & Access
 
@@ -75,11 +80,11 @@ Chi tiết endpoint/DTO vẫn **PROPOSED**; synchronous service-to-service API d
 - **Dependencies:** Party identity, Branch reference, Ledger posting integration.
 - **Không được:** tự ghi sổ kế toán, tự quyết định authoritative balance, hoặc lưu/journal trực tiếp vào schema Ledger.
 
-## 6. Transaction
+## 6. Transaction — PROPOSED
 
 - **Trách nhiệm:** generic record/lifecycle cho financial operation và correlation giữa request, Transfer/Payment outcome và Ledger reference. Boundary này là **PROPOSED**, cần tránh duplicate canonical transfer status.
 - **Entities sở hữu (PROPOSED):** `Transaction`, lifecycle history, request/correlation metadata; idempotency record placement/retention cần chốt.
-- **Schema:** `transaction_schema`.
+- **Schema:** No implemented schema was identified. `transaction_schema` is PROPOSED only.
 - **API:** đọc transaction status; internal registration/status transition theo contract.
 - **Publish:** event riêng chưa định nghĩa; không phát `TransferCompleted` thay Transfer.
 - **Consume:** `TransferRequested`, `TransferApproved`, `TransferCompleted`, `TransferFailed`, `PaymentSubmitted`, `PaymentSettled`, `JournalPosted` theo mapping cần review.
@@ -152,11 +157,19 @@ Chi tiết endpoint/DTO vẫn **PROPOSED**; synchronous service-to-service API d
 - **Dependencies:** producers, Identity/Corporate/Branch authorization scope.
 - **Không được:** cập nhật source domain, thay Ledger làm financial source of truth, hoặc cấp dữ liệu ngoài quyền caller.
 
+## 13. Cash Operations
+
+- **Status:** PARTIALLY IMPLEMENTED. `cash-service` uses port 8094 and owns `cash_schema`; migration V1 creates drawers, cash transactions, idempotency records, receipts, and audit records. The implementation also uses Identity V25 branch-scoped Cash permissions and Account staff eligibility.
+- **API:** Cash deposits, withdrawals, approvals, reconciliation, history, receipts, and drawer operations are implemented in the service API. Teller and Admin portal UI/BFF work is recorded in the [Teller Cash specification](../teller/cash.md) and [January plan](../../plans/active/plan-jan-2027-01.md).
+- **Dependencies:** Ledger owns posted balances/journals; Account owns account status/eligibility. Branch-scoped authorization is enforced by Cash Service.
+- **Deployment boundary:** the local Kubernetes configuration references `cash-service:8094`, but the repository has no Cash Deployment/Service manifest. Live cluster availability is UNVERIFIED.
+- **Không được:** Cash cannot write Ledger tables directly, treat a timeout as a confirmed failure, or trust a browser-supplied branch scope.
+
 ## Context relationship rules
 
 - Cross-service references là IDs; mỗi service đọc resource qua API hoặc giữ projection riêng được xây từ event.
 - Không direct table access, shared ORM entities hay cross-schema foreign keys.
-- Event consumer phải idempotent; event contracts là đề xuất trong [EVENT-CONTRACTS.md](../architecture/EVENT-CONTRACTS.md).
-- Idempotency dùng actor + operation + business scope, mặc định retention 24 giờ khi API yêu cầu; xem [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md). Mỗi operation vẫn cần định nghĩa scope cụ thể.
+- Event consumer phải idempotent; event contracts là đề xuất trong [EVENT-CONTRACTS.md](../api/EVENT-CONTRACTS.md).
+- Idempotency dùng actor + operation + business scope, mặc định retention 24 giờ khi API yêu cầu; xem [ADR-012](../../decisions/ADR-012-phase-2-identity-party-corporate-branch.md). Mỗi operation vẫn cần định nghĩa scope cụ thể.
 - Transaction vs Transfer ownership of lifecycle needs architecture review trước khi triển khai; không tạo hai nguồn trạng thái chuẩn.
-- Payment protocol, branch reassignment workflow, approval-policy snapshot và event transport xem [OPEN-DECISIONS.md](../architecture/OPEN-DECISIONS.md).
+- Payment protocol, branch reassignment workflow, approval-policy snapshot và event transport xem [OPEN-DECISIONS.md](../../decisions/open-decisions.md).

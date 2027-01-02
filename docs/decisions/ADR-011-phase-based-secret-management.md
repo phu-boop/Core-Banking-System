@@ -39,5 +39,5 @@ The service template needs a safe configuration and secret-delivery approach for
 ## Dependencies
 
 - [ADR-010](./ADR-010-phase-1-technical-baseline.md) selects Kubernetes for local and production environments.
-- [Phase 1 plan](../plan/phase/Phase-1-Technical-Foundation.md), especially items 1.2 and 1.4.
-- Production provider and secret store remain tracked in [Open Decisions](../architecture/OPEN-DECISIONS.md).
+- Historical implementation reference: `docs/plan/phase/Phase-1-Technical-Foundation.md`, especially items 1.2 and 1.4 (UNVERIFIED: the referenced file is absent from this repository).
+- Production provider and secret store remain tracked in [Open Decisions](./open-decisions.md).

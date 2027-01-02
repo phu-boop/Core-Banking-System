@@ -1,6 +1,6 @@
 # Error Handling Contract — v1
 
-**Status:** IMPLEMENTED for the shared platform contract (`platform-error-contract`), with per-service domain advices migrating in phases P1→P4. API Gateway technology remains OPEN ([Open Decisions](OPEN-DECISIONS.md)).
+**Status:** IMPLEMENTED for the shared platform contract (`platform-error-contract`), with per-service domain advices migrating in phases P1→P4. API Gateway technology remains OPEN ([Open Decisions](../../decisions/open-decisions.md)).
 
 ## 1. Wire format: RFC 9457 `application/problem+json`
 
@@ -30,7 +30,7 @@ Example (`503` from a dependency outage):
 
 ### Compatibility bridge (Option B)
 
-The 4-field envelope in [API Contracts](../api/API-CONTRACTS.md) (`code`, `message`, `correlationId`, `details`) remains a **compatibility bridge** for existing clients during migration, not a new standard:
+The 4-field envelope in [API Contracts](./API-CONTRACTS.md) (`code`, `message`, `correlationId`, `details`) remains a **compatibility bridge** for existing clients during migration, not a new standard:
 
 | Existing envelope field | RFC 9457 + extension equivalent |
 |---|---|

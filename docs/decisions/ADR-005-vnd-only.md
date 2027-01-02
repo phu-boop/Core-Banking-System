@@ -26,4 +26,4 @@ The MVP supports **VND only**. FX is not part of MVP.
 
 - ADR-006 transfer scope applies to VND operations.
 - Ledger and API design must preserve exact decimal values.
-- See [Business Rules](../domain/BUSINESS-RULES.md) for mandatory `BigDecimal` / `NUMERIC` design rules.
+- See [Business Rules](../specifications/domain/BUSINESS-RULES.md) for mandatory `BigDecimal` / `NUMERIC` design rules.

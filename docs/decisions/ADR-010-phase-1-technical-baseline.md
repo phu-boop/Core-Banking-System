@@ -39,5 +39,5 @@ For the initial technical foundation:
 
 - ADR-001 establishes microservices architecture.
 - ADR-004 establishes shared PostgreSQL with schema-per-service.
-- [Phase 1 plan](../plan/phase/Phase-1-Technical-Foundation.md) guides implementation.
+- Historical implementation reference: `docs/plan/phase/Phase-1-Technical-Foundation.md` (UNVERIFIED: the referenced file is absent from this repository; this ADR preserves the decision baseline).
 - Production Kubernetes provider/topology and rollout details, broker and API Gateway remain OPEN. Keycloak/OIDC and REST for synchronous service calls in the initial Phase 2 slice are accepted by [ADR-012](./ADR-012-phase-2-identity-party-corporate-branch.md). The local Kubernetes distribution and phase-based secret-management direction are recorded in [ADR-011](./ADR-011-phase-based-secret-management.md).

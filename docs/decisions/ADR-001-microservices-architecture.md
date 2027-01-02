@@ -9,7 +9,7 @@ Banking Clone targets Retail and Corporate Banking, multiple channels, and multi
 
 ## Decision
 
-Use **Microservices Architecture**. The domain service boundaries in [BOUNDED_CONTEXTS.md](../domain/BOUNDED_CONTEXTS.md) are proposed decomposition and are not evidence that services exist or that every internal design detail is approved.
+Use **Microservices Architecture**. The domain service boundaries in [BOUNDED_CONTEXTS.md](../specifications/domain/BOUNDED_CONTEXTS.md) are proposed decomposition and are not evidence that services exist or that every internal design detail is approved.
 
 ## Alternatives
 

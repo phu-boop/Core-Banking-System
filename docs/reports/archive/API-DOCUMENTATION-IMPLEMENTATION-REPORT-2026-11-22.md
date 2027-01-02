@@ -1,7 +1,10 @@
 # Centralized API Documentation Implementation Report
 
 **Date**: 2026-11-22
-**Status**: Implemented for local/Kubernetes-local design
+**Document status**: ARCHIVED (historical implementation report).
+**Implementation status at report date**: IMPLEMENTED for local/Kubernetes-local design.
+
+This report is a dated record, not a current runtime probe. Its nine-service scope reflects the report date; the current `api-docs-service` configuration contains 12 upstream specifications, including Notification, Reporting, and Cash.
 
 ## Implemented components
 

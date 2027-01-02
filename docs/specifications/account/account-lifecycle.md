@@ -1,7 +1,7 @@
 # Feature Specification: Account Lifecycle — Block / Unblock / Close (Maker–Checker)
 
 **Created**: 2026-12-31
-**Status**: IMPLEMENTED
+**Status:** IMPLEMENTED as recorded in the 2027-01-02 plan; current live behavior is UNVERIFIED.
 
 ## 1. Mục tiêu
 Cho phép giao dịch viên (`BANK_TELLER` v4) gửi yêu cầu **khóa (`BLOCK`)**, **mở khóa (`UNBLOCK`)**, hoặc **đóng (`CLOSE`)** tài khoản thanh toán VND theo nguyên tắc **Maker–Checker (4 mắt)**; Branch Manager (`BRANCH_MANAGER` v4) phê duyệt/từ chối và hệ thống cập nhật trạng thái tài khoản nguyên tử kèm `account_status_history` + append-only audit.

@@ -61,7 +61,7 @@ Sơ đồ thể hiện các kết nối quan trọng trong code hiện tại, kh
 | **Frontend** | Next.js/Auth.js, đăng nhập Keycloak, gọi Identity/Account phía server; có directory người dùng được cấp quyền và trang danh sách account retail chỉ đọc. | Transaction, customer onboarding và approval chưa được tích hợp vào UI; trang account không hiển thị số dư hoặc lịch sử giao dịch. |
 | **Service Template** | Mẫu/scaffolding cho service Spring Boot mới. | Không phải service nghiệp vụ đang phục vụ traffic. |
 
-README của các lát cắt chính: [Identity Service](../../services/identity-service/README.md), [Identity Provisioner](../../services/identity-provisioner/README.md), [Party](../../services/party-service/README.md), [Branch](../../services/branch-service/README.md), [Corporate](../../services/corporate-service/README.md), [Transfer](../../services/transfer-service/README.md), [Payment](../../services/payment-service/README.md), [Frontend](../../frontend/README.md).
+README của các lát cắt chính: [Identity Service](../../../services/identity-service/README.md), [Identity Provisioner](../../../services/identity-provisioner/README.md), [Party](../../../services/party-service/README.md), [Branch](../../../services/branch-service/README.md), [Corporate](../../../services/corporate-service/README.md), [Transfer](../../../services/transfer-service/README.md), [Payment](../../../services/payment-service/README.md), [Frontend](../../../frontend/README.md).
 
 ## 4. Đăng nhập, danh tính và quyền: ba khái niệm khác nhau
 
@@ -77,7 +77,7 @@ Vì vậy:
 - Client role `operator`/`approver` trong Keycloak dùng để vào Identity Provisioner; đây không phải business role như `RETAIL_CUSTOMER`.
 - Role catalog ở trạng thái `ACTIVE` chưa chắc đã có thể gán. Provisioner chỉ chấp nhận role/version đã publish và mọi permission gắn vào phải ACTIVE.
 - Theo cấu hình hiện tại, `RETAIL_CUSTOMER` v1 đã publish và `account:read` là permission ACTIVE duy nhất. Provisioner chỉ gán `SELF`; `scopeId` phải là Party ID của người dùng.
-- Identity là nguồn quyền chính thức cho lát cắt đọc account của chính khách hàng. Các authorization path khác còn có quy ước JWT claim riêng theo service và chưa đồng loạt được chuyển đổi. Xem [ADR-013](../adr/ADR-013-identity-authoritative-user-authorization.md) và [README Identity](../../services/identity-service/README.md).
+- Identity là nguồn quyền chính thức cho lát cắt đọc account của chính khách hàng. Các authorization path khác còn có quy ước JWT claim riêng theo service và chưa đồng loạt được chuyển đổi. Xem [ADR-013](../../decisions/ADR-013-identity-authoritative-user-authorization.md) và [README Identity](../../../services/identity-service/README.md).
 
 ## 5. Dữ liệu nằm ở đâu?
 
@@ -120,13 +120,13 @@ Quy trình:
 | `identity_schema` | Retail seed run/stage, Identity mapping, Role Assignment, request/approval/application và audit Provisioner. |
 | Keycloak | User fixture bị disable trong lúc chuẩn bị; chỉ enable sau `complete`, bắt buộc đổi mật khẩu lần đầu. |
 
-Các service owner vẫn thực hiện ghi dữ liệu của chính mình; Provisioner điều phối qua API, không ghi trực tiếp vào schema Party/Account. Runbook lệnh đầy đủ nằm ở [command.md](../../command.md). Thử lại run chưa hoàn tất bằng **cùng idempotency key và cùng nội dung**; không tạo run mới để né lỗi.
+Các service owner vẫn thực hiện ghi dữ liệu của chính mình; Provisioner điều phối qua API, không ghi trực tiếp vào schema Party/Account. Tài liệu từng được tham chiếu là `command.md`, nhưng file này không có trong repository; chưa xác minh được runbook thay thế tương đương. Thử lại run chưa hoàn tất bằng **cùng idempotency key và cùng nội dung**; không tạo run mới để né lỗi.
 
 ### 6.2 Đọc account của khách hàng
 
 Trang `/accounts` gọi `GET /api/accounts` cùng origin nên request này xuất hiện trong DevTools Network. Next.js route đọc session cookie và access token phía server rồi proxy tới `GET /v1/accounts`; browser không nhận token và không gọi Account Service trực tiếp. Account Service lấy access token để hỏi Identity principal, yêu cầu grant `account:read` với `SELF` scope đúng Party ID, sau đó tự truy vấn các account có `party_id` bằng Party đáng tin cậy đó. API không dùng Party ID do client gửi; nếu request kèm Party ID khác thì giá trị đó không thể đổi phạm vi dữ liệu. API trả `200` với `accounts: []` khi truy vấn thành công nhưng không có account. Identity từ chối hoặc không sẵn sàng thì không trả danh sách như một kết quả rỗng.
 
-Response chỉ có account ID, account number đã che (chỉ giữ bốn ký tự cuối), loại account, tiền tệ và trạng thái. Account ở trạng thái BLOCKED hoặc CLOSED vẫn xuất hiện với trạng thái thật. Giao diện không trả token xuống browser và không hiển thị số dư, giao dịch hoặc thao tác thay đổi account. Cấu hình frontend server-to-server là `ACCOUNT_API_BASE_URL`; xem [README frontend](../../frontend/README.md).
+Response chỉ có account ID, account number đã che (chỉ giữ bốn ký tự cuối), loại account, tiền tệ và trạng thái. Account ở trạng thái BLOCKED hoặc CLOSED vẫn xuất hiện với trạng thái thật. Giao diện không trả token xuống browser và không hiển thị số dư, giao dịch hoặc thao tác thay đổi account. Cấu hình frontend server-to-server là `ACCOUNT_API_BASE_URL`; xem [README frontend](../../../frontend/README.md).
 
 Client gọi `GET /v1/accounts/{accountId}` bằng access token. Account Service kiểm tra token, gọi Identity để lấy principal/grant, rồi chỉ cho phép đọc nếu có `account:read` với `SELF` scope đúng Party ID và Party đó đúng là chủ account. Identity unavailable hoặc mapping không hợp lệ sẽ không được biến thành quyền truy cập mặc định.
 
@@ -151,7 +151,7 @@ Payment Service lưu submission và dispatch intent trước, worker gọi provi
 - `X-Correlation-Id` được dùng để nối log/audit giữa các bước; idempotency key bảo vệ một số lệnh khỏi tạo trùng khi retry.
 - Các database runtime role bị giới hạn vào schema/tables thuộc owner; không dùng runtime role để chạy migration.
 - API Gateway, event broker và nhà cung cấp production cho một số tích hợp chưa được quyết định. REST là lựa chọn cho các giao tiếp đồng bộ trong lát cắt hiện tại; điều đó không có nghĩa event-driven broker đã được chọn.
-- Frontend vẫn là workspace từng phần: có trang account retail chỉ đọc và form retail internal transfer dùng API proxy cùng origin; chưa phải giao diện ngân hàng đầy đủ. Xem [README frontend](../../frontend/README.md).
+- Frontend vẫn là workspace từng phần: có trang account retail chỉ đọc và form retail internal transfer dùng API proxy cùng origin; chưa phải giao diện ngân hàng đầy đủ. Xem [README frontend](../../../frontend/README.md).
 
 ## 8. Đã có và chưa nên hiểu là hoàn tất
 
@@ -175,4 +175,4 @@ Một endpoint hoặc module tồn tại không tự chứng minh luồng nghi�
 3. Đối chiếu ADR cho các quyết định nghiệp vụ đã được chấp nhận.
 4. Xem docs có trạng thái `OPEN`/`PROPOSED` là chưa được quyết định, không phải tính năng đã triển khai.
 
-Tham khảo thêm [Open Decisions](./OPEN-DECISIONS.md), [Architecture overview](./BANKING_ARCHITECTURE.md), [ADR-007 về corporate approval](../adr/ADR-007-configurable-corporate-approval.md) và [ADR-012 về các lát cắt Phase 2](../adr/ADR-012-phase-2-identity-party-corporate-branch.md).
+Tham khảo thêm [Open Decisions](../../decisions/open-decisions.md), [Architecture overview](../../architecture/BANKING_ARCHITECTURE.md), [ADR-007 về corporate approval](../../decisions/ADR-007-configurable-corporate-approval.md) và [ADR-012 về các lát cắt Phase 2](../../decisions/ADR-012-phase-2-identity-party-corporate-branch.md).

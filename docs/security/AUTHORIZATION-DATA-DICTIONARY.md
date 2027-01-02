@@ -1,6 +1,6 @@
 # Authorization Data Dictionary
 
-**Status:** Implemented for the initial shared Role and Permission Catalog under [ADR-014](../adr/ADR-014-role-permission-and-identity-grant-framework.md). Catalog and assignment administration APIs remain deferred.
+**Status:** PARTIALLY IMPLEMENTED — the shared catalog, role versions, permissions, and seed migrations are implemented; catalog and assignment administration APIs remain deferred. **Migration source verified:** 2027-01-03. Live database state is UNVERIFIED.
 
 ## Identity schema
 
@@ -26,20 +26,22 @@ The Identity runtime role is granted `SELECT` on the catalog and assignment tabl
 
 V4 seeds these ten shared Roles. No Role Assignment is seeded, and no default user is assigned a privileged Role.
 
-| Role | Version 1 / candidate permission set | State and intended scope |
+| Role | Current published permission set | State and intended scope |
 |---|---|---|
 | `RETAIL_CUSTOMER` | `account:read` | Published; usable with `SELF` or `ACCOUNT` assignments. |
 | `RETAIL_CUSTOMER` | `account:read`, `transfer:submit` | Published by V10; use with `SELF` scope for retail transfer submission. |
 | `RETAIL_CUSTOMER` | `branch:read` | Version 3, published by V10; use with `BRANCH` scope for processing branch authorization. |
 | `CORPORATE_USER` | `organization:read`, `approval-request:submit` | DRAFT; proposed `ORGANIZATION` scope. This does not grant Membership, Mandate, or approval decisions. |
-| `BANK_TELLER` | `branch:read`, `account:create`, `transfer:submit` | DRAFT; not assignable. Current Account creation requires `SELF` scope matching the mapped Party, not a branch scope; no teller-for-customer account creation is enabled. |
-| `BRANCH_MANAGER` | `branch:read`, `branch:admin`, `account:manage`, `transfer:execute` | DRAFT; proposed `BRANCH` scope; transfer execution is RESTRICTED. |
+| `BANK_TELLER` | v5: `user-provisioning:request/read`, `account-opening:request/read`, `account-lifecycle:request/read`, `cash:deposit`, `cash:withdrawal`, `cash:read`, `receipt:read`, `receipt:reprint`, `party:lookup`, `branch:read` | Published versions v1-v5; v5 is the latest seed in V25 and is branch-scoped for Cash. Migrations do not seed Role Assignments. |
+| `BRANCH_MANAGER` | v5: `user-provisioning:approve/read`, `account-opening:approve/read`, `account-lifecycle:approve/read`, `cash:approve/read`, `receipt:read`, `receipt:reprint`, `party:lookup`, `branch:read` | Published versions v1-v5; v5 is the latest seed in V25 and is branch-scoped for Cash. Migrations do not seed Role Assignments. |
 | `CUSTOMER_SUPPORT` | `party:read`, `party:update` | DRAFT; Party read/update require exact Identity-mapped `SELF` scope. No staff or cross-Party scope is enabled. |
 | `OPERATIONS_OFFICER` | `transfer:read`, `payment:reconcile`, `ledger:post`, `ledger:reverse` | DRAFT; Transfer read would require `ORGANIZATION` scope. Ledger posting/reversal and payment reconciliation are RESTRICTED. |
 | `PAYMENT_OPERATOR` | `payment:submit`, `payment:reconcile`, `payment:outcome:read` | DRAFT; payment submission and reconciliation are RESTRICTED. |
 | `BANK_AUDITOR` | `audit:read`, `report:account:read`, `report:transaction:read`, `report:audit:read`, `report:operational:read`, `ledger:balance:read` | DRAFT; proposed branch-scoped access only. |
 | `SECURITY_ADMIN` | `identity:principal:read`, `identity:role:read/manage/assign/revoke`, `identity:grant:read/manage` | DRAFT; role/grant management is RESTRICTED. |
 | `PLATFORM_ADMIN` | No permissions | DRAFT. No wildcard or system-wide authority is inferred. |
+
+The `BANK_TELLER` v5 permission set does not include `account:create`; no branch-scoped teller-for-customer account-opening grant is seeded by V25.
 
 Only permissions with status `ACTIVE` are returned by Identity. DRAFT versions cannot be assigned. A permission becoming `ACTIVE` does not publish a DRAFT Role Version; permissions must be reviewed and a version explicitly published. Published versions are immutable; permission-set changes require a new version.
 
@@ -49,7 +51,7 @@ Statuses reflect Identity-backed authorization, not merely a JWT claim, API rout
 
 | Status | Canonical codes | Evidence / limitation |
 |---|---|---|
-| `ACTIVE` | `account:read`, `account:create`, `account:manage`, `branch:read`, `party:read`, `party:update`, `transfer:submit`, `transfer:read` | Account creation requires `account:create SELF` matching the Identity-mapped Party; block/unblock requires exact `account:manage ACCOUNT`. Branch read requires enumerated `branch:read BRANCH`. Party read/update require exact `SELF` scope matching both the requested Party and Identity-mapped Party. Corporate Transfer read requires `transfer:read ORGANIZATION`; Retail internal Transfer read/reconcile is submitter-only. Retail submission keeps account UUID `ACCOUNT`, branch UUID `BRANCH`, and mapped-Party `SELF` checks. V11/V12 do not seed Role Assignments. |
+| `ACTIVE` | `account:read`, `account:create`, `account:manage`, `branch:read`, `party:read`, `party:update`, `party:lookup`, `transfer:submit`, `transfer:read`, `account-opening:request/approve/read`, `account-lifecycle:request/approve/read`, `cash:deposit`, `cash:withdrawal`, `cash:approve`, `cash:read`, `receipt:read`, `receipt:reprint` | Account creation requires `account:create SELF` matching the Identity-mapped Party; block/unblock requires exact `account:manage ACCOUNT`. Branch and Cash operations require enumerated `BRANCH` scope. Party read/update require exact `SELF` scope; `party:lookup` is the separate branch-scoped lookup permission. Corporate Transfer read requires `transfer:read ORGANIZATION`; Retail internal Transfer read/reconcile is submitter-only. Migrations do not seed Role Assignments. |
 | `PENDING_IMPLEMENTATION` | `identity:principal:read`, `identity:role:read`, `identity:grant:read`; `party:create`, `party:self`; `branch:update`, `branch:admin`, `branch:manage`; `transfer:create`; `payment:outcome:read`; `ledger:balance:read`; `organization:create`, `organization:read`, `approval-request:submit`; `audit:read`; `report:account:read`, `report:transaction:read`, `report:audit:read`, `report:operational:read` | Other operations remain unimplemented or have no Identity-backed flow. Branch creation uses a separate `branch-catalog-admin` Keycloak client role, not `branch:admin`. |
 | `RESTRICTED` | `identity:role:manage`, `identity:role:assign`, `identity:role:revoke`, `identity:grant:manage`; `transfer:execute`, `transfer:approval:refresh`; `payment:submit`, `payment:reconcile`; `ledger:post`, `ledger:reverse`; `membership:manage`, `approval-policy:manage`; `audit:write` | Sensitive operations require a separately controlled workflow. These permissions are never effective through the initial generic Role resolution. |
 
@@ -70,6 +72,7 @@ Corporate Membership, `role_code`, Mandate, Maker/Checker and Approval Policy re
 ## Migration and initialization
 
 - V1/V2 are unchanged. V3 creates the additive catalog/version/assignment schema and runtime `SELECT` grants; V4 idempotently seeds Permissions and Roles; V5 adds provisioning request/approval/operation/step/audit state and provisioner table grants; V10 adds `ACCOUNT` scope and activates retail Transfer submission/Branch read; V11 activates scoped Account creation/manage and corporate Transfer read only when matching legacy grants and active assignments are absent.
+- V22 seeds Account Opening permissions and publishes `BANK_TELLER` / `BRANCH_MANAGER` v2; V23 seeds branch-scoped `party:lookup` and publishes v3; V24 seeds Account Lifecycle permissions and publishes v4; V25 seeds Cash/Receipt permissions and publishes v5. These migrations do not create Role Assignments, so publication alone does not grant a user access.
 - On a fresh database, run `database/bootstrap/identity-service-ownership.sql` once, then apply Flyway using `identity_service_migrator`.
 - On an existing database, do not rerun ownership bootstrap; apply pending Flyway migrations using the migrator credentials. Do not use `identity_service_app` for migrations or provisioning.
 - Application startup leaves Flyway disabled. See [Identity Service README](../../services/identity-service/README.md) for build and migration commands.

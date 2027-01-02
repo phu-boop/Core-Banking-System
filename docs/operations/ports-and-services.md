@@ -2,6 +2,8 @@
 
 Tài liệu này là **nguồn tham chiếu duy nhất (Single Source of Truth)** cho toàn bộ port trong **Core Banking System**, áp dụng thống nhất giữa **Local Development**, **Docker / Docker Compose**, và **Kubernetes / Minikube**.
 
+**Status:** PARTIALLY IMPLEMENTED. Service defaults below are source/configuration evidence, not proof that processes or a Kubernetes cluster are currently running. **Verified:** 2027-01-03.
+
 ---
 
 ## 1. Port Registry chính thức
@@ -25,10 +27,10 @@ Tất cả microservice đều dùng `HTTP` (TLS kết thúc tại lớp edge/tu
 | **Transfer Service** (`transfer-service`) | `8091` | `8091` | `8091` | Không (`ClusterIP` nội bộ) | HTTP | Internal | Retail internal & corporate transfer orchestration |
 | **Payment Service** (`payment-service`) | `8092` | `8092` | `8092` | Không (`ClusterIP` nội bộ) | HTTP | Internal | External/interbank payment boundary & reconciliation |
 | **Reporting Service** (`reporting-service`) | `8093` | `8093` | `8093` | Không (`ClusterIP` nội bộ) | HTTP | Internal | Reporting queries & export jobs |
-| **Cash Service** (`cash-service`) | `8094` | `8094` | `8094` | Không (`ClusterIP` nội bộ) | HTTP | Internal | Teller cash deposit, withdrawal, receipt & history |
+| **Cash Service** (`cash-service`) | `8094` | `8094` | — (no local manifest) | N/A (not configured) | HTTP | Internal; local Kubernetes deployment UNVERIFIED / absent from repository manifests | Teller cash deposit, withdrawal, receipt & history |
 | **Service Template** (`service-template`) | `8080` *(mẫu)* | `8080` *(mẫu)* | N/A | N/A | HTTP | Template only | Scaffolding mẫu cho service mới (không chạy chung runtime với `identity-service`) |
 
-> **Lưu ý về chuẩn hóa vừa thực hiện:** Trước đây `transfer-service` bị trùng `8085` (với `account-service`) và bị override thành `8087` (trùng `audit-service`); `payment-service` bị trùng `8086` (với `ledger-service`); `reporting-service` bị trùng `8088` (với `notification-service`). Hiện tại 13/13 service đều có port riêng 1:1 từ Local → Docker → Kubernetes.
+> **Source status (2027-01-03):** 14 runtime Spring services, including `identity-provisioner` and `cash-service`, have distinct default ports in their application configuration; `service-template` is excluded. This does not establish live availability. The local Kubernetes overlay contains manifests for 13 backend workloads but no `cash-service` Deployment/Service. The frontend ConfigMap points `CASH_SERVICE_BASE_URL` to `cash-service:8094`, so Cash connectivity in that overlay is UNVERIFIED and not supported by a matching service manifest.
 
 ---
 
@@ -106,7 +108,9 @@ flowchart LR
     NOTIF -->|1025 SMTP| MAIL["Mailpit :1025 / :8025"]
     KC -->|1025 SMTP| MAIL
 
-    DOCS["api-docs-service :8090"] -->|"8080..8088, 8091, 8092 (/v3/api-docs)"| SVC_ALL["Core Services"]
+    CASH["cash-service :8094"] -->|8085| ACC
+    CASH -->|8086| LDG
+    DOCS["api-docs-service :8090"] -->|"12 configured /v3/api-docs sources"| SVC_ALL["Core Services"]
     SVC_ALL -->|5432| PG["PostgreSQL :5432"]
 ```
 
@@ -116,7 +120,7 @@ flowchart LR
 
 | Thành phần / Kết nối | Local Host (`mvnw spring-boot:run`, `next dev`) | Docker Compose (`deploy/local/docker-compose.yml`) | Kubernetes / Minikube (`deploy/kubernetes/local/`) |
 |---|---|---|---|
-| **Backend Spring Boot** | `http://localhost:<PORT>` (`8080..8088`, `8090..8093`) | Chưa chạy trong Compose; Dockerfile `EXPOSE <PORT>` trùng khớp | `http://<service-name>:<PORT>` qua `ClusterIP` Service (`runtime-config.yaml`) |
+| **Backend Spring Boot** | `http://localhost:<PORT>` (source defaults `8080..8094`, with gaps) | Chưa chạy trong Compose; Dockerfile `EXPOSE <PORT>` trùng khớp | Local manifests cover 13 backend workloads; `cash-service` is not manifested. Cluster runtime state is UNVERIFIED. |
 | **Frontend Next.js** | `http://localhost:3000..3002` gọi backend `http://localhost:<PORT>` | Dockerfile `PORT=3000..3002`, `EXPOSE 3000..3002` | `ClusterIP :3000..3002`, gọi backend qua `http://<service-name>:<PORT>` (`frontend-config.yaml`) |
 | **PostgreSQL** | `localhost:5432` | Container `postgres:5432` (host publish `5432:5432`) | `postgres:5432` (`ExternalName` → `host.minikube.internal`) |
 | **Keycloak** | `http://localhost:8180/realms/core-banking` | Container `8080` → host `8180:8080`; health `9000` | `http://keycloak:8180/...` (`ExternalName` → `host.minikube.internal`) |
@@ -149,7 +153,7 @@ flowchart LR
 ## 4. Quy tắc đặt port cho service mới
 
 1. **Dải port chuẩn:**
-   - **Backend microservices:** `8080–8099` (tránh `8089` đang dùng cho `kafka-ui` và dự phòng API Gateway). Hiện tại đã cấp đến `8093`, **service backend mới tiếp theo bắt đầu từ `8094`**.
+   - **Backend microservices:** `8080–8099` (tránh `8089` đang dùng cho `kafka-ui` và dự phòng API Gateway). Source defaults currently extend through `8094`; after checking the registry, the next unassigned default is `8095`.
    - **Frontend web apps:** `3000–3009` (hiện đã cấp `3000–3002`, app mới bắt đầu từ `3003`).
    - **Infrastructure / Dev tools:** giữ nguyên port chuẩn hoặc vùng `81xx` / `90xx` / `10xx` (không đặt trùng dải `8080–8099`).
 2. **Nguyên tắc 1:1 xuyên suốt môi trường:**
@@ -164,7 +168,7 @@ flowchart LR
 4. **Không hardcode port khác với default của service sở hữu:**
    - Nếu caller cần fallback local, luôn tham chiếu biến môi trường chuẩn (vd `ACCOUNT_SERVICE_BASE_URL`, `PAYMENT_BASE_URL`) và khớp đúng port trong bảng §1.
 5. **Cập nhật tài liệu bắt buộc:**
-   - Mọi service hoặc port mới phải đăng ký vào `docs/architecture/PORT-REGISTRY.md` và `deploy/kubernetes/README.md` trước khi merge PR.
+   - Mọi service hoặc port mới phải đăng ký tại `docs/operations/ports-and-services.md` và `deploy/kubernetes/README.md` trước khi merge PR.
 
 ---
 

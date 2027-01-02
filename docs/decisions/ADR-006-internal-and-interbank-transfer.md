@@ -27,4 +27,4 @@ Support **Internal Transfer and Interbank Transfer**.
 
 - ADR-005 constrains MVP currency to VND.
 - ADR-004 constrains cross-service data ownership.
-- External network/provider and settlement rules remain OPEN in [OPEN-DECISIONS.md](../architecture/OPEN-DECISIONS.md).
+- External network/provider and settlement rules remain OPEN in [OPEN-DECISIONS.md](./open-decisions.md).

@@ -6,7 +6,7 @@ async function signInWithKeycloak() {
   if (!process.env.AUTH_KEYCLOAK_ID || !process.env.AUTH_KEYCLOAK_ISSUER) {
     redirect("/login?error=configuration");
   }
-  await signIn("keycloak", { redirectTo: "/" });
+  await signIn("keycloak", { redirectTo: "/" }, { prompt: "login" });
 }
 
 export default async function LoginPage({

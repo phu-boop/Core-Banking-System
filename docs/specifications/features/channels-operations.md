@@ -3,6 +3,7 @@
 **Feature Branch**: `phase-7-channels-operations`
 **Created**: 2026-11-22
 **Status**: IMPLEMENTED (channel, audit, notification and reporting MVP; production-only topology/retention items remain outside scope)
+**Source status review**: 2027-01-03, based on repository status documentation; live runtime is UNVERIFIED.
 **Input**: Phase 7 - Internet Banking, Admin, Notification, Audit and Reporting
 
 ## Scope Baseline

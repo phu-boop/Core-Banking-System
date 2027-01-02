@@ -13,7 +13,7 @@ Tài liệu này tổng hợp hiện trạng CI/CD của repository `Core-Bankin
 - Frontend: `frontend/` npm workspaces (`apps/*`, `packages/*`), 3 Next.js apps.
 - Hạ tầng local: `deploy/local/docker-compose.yml`, `deploy/local/.env.example`, `deploy/local/postgres/init/*`, `deploy/local/keycloak/*`, `deploy/local/setup-minikube-local.sh`.
 - Kubernetes: `deploy/kubernetes/local/*`, `deploy/kubernetes/README.md`, `deploy/kubernetes/production/README.md` (chỉ gate/chưa có overlay production).
-- Kiến trúc/ngữ cảnh: `docs/architecture/SOURCE_CODE_ANALYSIS.md`, service `application.yml`, README liên quan.
+- Kiến trúc/ngữ cảnh (historical analysis): `docs/reports/archive/SOURCE_CODE_ANALYSIS-2026-12-23.md`, service `application.yml`, README liên quan.
 
 ## Tổng quan kiến trúc (AS-IS)
 - **Backend:** Java 21, Spring Boot 3.5.16 (theo `services/*/pom.xml`), Maven multi-module reactor (`pom.xml`), PostgreSQL/Flyway/JDBC, Kafka, OAuth2/Keycloak, Spring Boot Actuator.
@@ -23,7 +23,7 @@ Tài liệu này tổng hợp hiện trạng CI/CD của repository `Core-Bankin
 - **CI hiện có:** GitHub Actions chỉ cho backend/Maven + Docker build local image + smoke test `api-docs-service` (`.github/workflows/ci.yml`).
 
 ## Bộ tài liệu
-- [`current-state-audit.md`](./current-state-audit.md) — AS-IS audit + evidence + GAP.
+- [`current-state-audit.md`](../../reports/archive/CI-CD-CURRENT-STATE-AUDIT.md) — AS-IS audit + evidence + GAP.
 - [`ci-cd-architecture.md`](./ci-cd-architecture.md) — TO-BE kiến trúc, lựa chọn công cụ, Mermaid diagrams.
 - [`ci-pipeline-spec.md`](./ci-pipeline-spec.md) — đặc tả CI backend/frontend/microservices/quality gates.
 - [`cd-pipeline-spec.md`](./cd-pipeline-spec.md) — đặc tả CD (image, env, deploy, rollback, DB migration).

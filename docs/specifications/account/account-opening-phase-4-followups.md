@@ -1,7 +1,7 @@
 # Account Opening — Phase 4 & Hardening Checklist
 
 **Created**: 2026-12-31
-**Parent Spec**: [feature-spec.md](./feature-spec.md)
+**Parent Spec**: [feature-spec.md](./account-opening.md)
 **Baseline Commit**: `91098b4`
 **Status**: Completed
 
@@ -13,7 +13,7 @@ Danh sách 4 nhóm việc tiếp theo để ổn định, tái lập môi trư�
 
 **Vấn đề:** Keycloak cấp access token mặc định sống **5 phút**, trong khi session Auth.js sống **1 giờ** (`maxAge: 60 * 60`). Sau 5 phút, user vẫn ở trạng thái đăng nhập nhưngservice`, `identity-service`, `identity-provisioner`, …) và frontend (`@corebank/api-contracts`, `@corebank/auth-utils`, `internet-banking`, `admin-portal`, `teller-portal`).
 - [x] Hạ `spring.datasource.hikari.maximum-pool-size: 4` (`minimum-idle: 1`) trong `application-local.yml` cho toàn bộ 13 backend services có datasource (tạo mới cho `identity-provisioner` và `service-template`).
-- [x] Cập nhật `docs/specs/account-opening/feature-spec.md`: cập nhật trạng thái Phase 1–4 và thêm **Mục 16 (Runbook ngắn gọn)**.
+- [x] Cập nhật `docs/specifications/account/account-opening.md`: cập nhật trạng thái Phase 1–4 và thêm **Mục 16 (Runbook ngắn gọn)**.
 
 ---
 
@@ -52,7 +52,7 @@ Danh sách 4 nhóm việc tiếp theo để ổn định, tái lập môi trư�
 - [x] `AccountOpeningEndpointIntegrationTests.java`: giữ test concurrency (2 approve đồng thời → 1 `200`, 1 `409`) và bổ sung 3 IT cho branch client (`missingBranchReturns422AndCreatesNoRequest`, `inactiveBranchReturns422AndCreatesNoRequest`, `branchServiceUnavailableReturns503AndCreatesNoRequest`).
 - [x] `.github/workflows/ci.yml`: đã kiểm tra phủ đầy đủ backend (`account-service`, `identity-service`, `identity-provisioner`, …) và frontend (`@corebank/api-contracts`, `@corebank/auth-utils`, `internet-banking`, `admin-portal`, `teller-portal`).
 - [x] Hạ `spring.datasource.hikari.maximum-pool-size: 4` (`minimum-idle: 1`) trong `application-local.yml` cho toàn bộ 13 backend services có datasource (tạo mới cho `identity-provisioner` và `service-template`).
-- [x] Cập nhật `docs/specs/account-opening/feature-spec.md`: cập nhật trạng thái Phase 1–4 và thêm **Mục 16 (Runbook ngắn gọn)**.
+- [x] Cập nhật `docs/specifications/account/account-opening.md`: cập nhật trạng thái Phase 1–4 và thêm **Mục 16 (Runbook ngắn gọn)**.
 
 ---
 

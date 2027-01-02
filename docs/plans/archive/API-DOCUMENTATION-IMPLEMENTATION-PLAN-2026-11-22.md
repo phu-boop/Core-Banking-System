@@ -1,8 +1,10 @@
 # Centralized API Documentation Implementation Plan
 
 **Date**: 2026-11-22
-**Status**: Planned, awaiting implementation approval
-**Audit**: [AUDIT.md](./AUDIT.md)
+**Document status**: ARCHIVED — superseded by the implementation report.
+**Plan status at authoring**: Planned, awaiting implementation approval.
+**Current implementation evidence**: `api-docs-service` exists and its current configuration lists 12 upstream OpenAPI specifications. The historical report records local/Kubernetes-local implementation and test evidence; no live runtime was reverified during this documentation migration.
+**Audit**: [AUDIT.md](../../reports/archive/API-DOCUMENTATION-AUDIT.md)
 
 ## 1. Architecture decision
 

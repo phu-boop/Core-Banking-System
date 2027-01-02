@@ -11,7 +11,7 @@
 
 | Câu hỏi | Kết luận AS-IS (có evidence) |
 |---|---|
-| Hệ thống có API Gateway không? | **KHÔNG.** Không có gateway implementation/route/predicate/filter nào trong `pom.xml`, `services/`, `deploy/local/docker-compose.yml` hay `deploy/kubernetes/local/kustomization.yaml`. `docs/architecture/OPEN-DECISIONS.md` mục 4 ghi `API Gateway technology = OPEN` (PROPOSED, chưa chốt). `api-docs-service` chỉ proxy OpenAPI spec, **không phải** API Gateway. `cloudflared.yaml` là reverse tunnel **đang bị comment out** trong kustomization, không phải gateway. |
+| Hệ thống có API Gateway không? | **KHÔNG.** Không có gateway implementation/route/predicate/filter nào trong `pom.xml`, `services/`, `deploy/local/docker-compose.yml` hay `deploy/kubernetes/local/kustomization.yaml`. `docs/decisions/open-decisions.md` mục 4 ghi `API Gateway technology = OPEN` (PROPOSED, chưa chốt). `api-docs-service` chỉ proxy OpenAPI spec, **không phải** API Gateway. `cloudflared.yaml` là reverse tunnel **đang bị comment out** trong kustomization, không phải gateway. |
 | Next.js API Routes đóng vai trò gì? | **BFF (Backend for Frontend) dạng server-side same-origin proxy + API handler**, không phải API Gateway. Route đọc Auth.js session cookie, lấy access token, gọi **trực tiếp từng microservice** theo URL riêng (`ACCOUNT_API_BASE_URL`, `TRANSFER_API_BASE_URL`, `NOTIFICATION_API_BASE_URL`, `IDENTITY_PROVISIONER_API_BASE_URL`), validate input/response, inject branch scope phía server, thêm `no-store`, timeout có hạn. |
 | Có đang dùng BFF không? | **CÓ, rõ ràng** (3/3 ứng dụng mới + legacy frontend). BFF theo nghĩa: same-origin route handler phục vụ riêng từng channel, xử lý session/token, che token khỏi browser, shaping request/response. Không phải API aggregator: **không có route nào gọi nhiều microservice để tổng hợp** trong một request được phát hiện. |
 | Request từ Frontend đi qua những tầng nào? | `Browser → Next.js BFF (/api/... cùng origin) → Microservice cụ thể (JWT Bearer) → (nếu cần) Identity Service + các service nội bộ qua OAuth2 client_credentials`. **Không có Gateway, không có Next.js middleware/proxy.** |
@@ -113,7 +113,7 @@ flowchart TB
 | Khái niệm | Có trong AS-IS? | Evidence / Phân biệt |
 |---|---|---|
 | **BFF** | **CÓ** | `frontend/apps/internet-banking/src/app/api/**`, `.../admin-portal/src/app/api/**`, `.../teller-portal/src/app/api/**`, `frontend/src/app/api/**`. Channel-specific, xử lý session/token, server-side shaping. |
-| **API Gateway** | **KHÔNG** | Không có module/service/route predicate/auth filter/rate-limit/CORS tập trung; `docs/architecture/OPEN-DECISIONS.md#4 = OPEN`. |
+| **API Gateway** | **KHÔNG** | Không có module/service/route predicate/auth filter/rate-limit/CORS tập trung; `docs/decisions/open-decisions.md#4 = OPEN`. |
 | **Reverse Proxy / Tunnel** | **PROPOSED, CHƯA BẬT** | `deploy/kubernetes/local/cloudflared.yaml` bị comment trong `kustomization.yaml`. Không đóng vai trò API routing/validation. |
 | **Load Balancer** | **NOT VERIFIED** | Mỗi k8s `Service` là `ClusterIP`, `replicas: 1` (vd `deploy/kubernetes/local/transfer-service.yaml`, `internet-banking.yaml`); không có external LB manifest trong repo. |
 | **Service Discovery** | **KHÔNG (static config)** | URL tĩnh qua ConfigMap/env: `deploy/kubernetes/local/runtime-config.yaml`, `frontend-config.yaml`, `services/*/src/main/resources/application.yml`. Không có Consul/Eureka/k8s DNS dynamic resolution config ngoài tên Service cố định. |
@@ -132,7 +132,7 @@ flowchart TB
 | `frontend/apps/teller-portal` | Channel teller (shell + provisioning BFF) | `src/auth.ts`, `src/lib/provisioning-api.ts`, `src/app/api/user-provisioning/requests/**`, `src/app/api/auth/[...nextauth]/route.ts` |
 | `frontend/src` (legacy) | Next.js app cũ vẫn tồn tại, dùng chung `core-banking-web` | `src/auth.ts`, `src/lib/{account,identity,notification,transfer}-api.ts`, `src/app/api/**` |
 
-Shared packages: `frontend/packages/api-contracts`, `frontend/packages/auth-utils`, `frontend/packages/ui` (xem `docs/reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md` §6).
+Shared packages: `frontend/packages/api-contracts`, `frontend/packages/auth-utils`, `frontend/packages/ui` (xem `docs/reports/archive/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md` §6).
 
 ### 3.2 Backend services (từ `pom.xml`, `application.yml`, controllers)
 
@@ -199,7 +199,7 @@ Shared packages: `frontend/packages/api-contracts`, `frontend/packages/auth-util
 **Phân loại: BFF (Backend for Frontend) + thin API proxy + API handler cho Auth.js.** Không phải API Gateway, không phải aggregator.
 
 **Trách nhiệm BFF hiện tại (evidence):**
-1. **Session/token boundary:** `getServerAccessToken()` (`*/src/lib/server-session.ts`) gọi `next-auth/jwt#getToken` với `AUTH_SECRET` + cookie name riêng; access token **không bao giờ trả về browser** (`docs/reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md` §4).
+1. **Session/token boundary:** `getServerAccessToken()` (`*/src/lib/server-session.ts`) gọi `next-auth/jwt#getToken` với `AUTH_SECRET` + cookie name riêng; access token **không bao giờ trả về browser** (`docs/reports/archive/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md` §4).
 2. **Transport tới backend:** `backend-api.ts#callBackend` / `provisioning-api.ts#callIdentityProvisioner`: URL allowlist theo env, `validateSecureUrl` (chặn HTTP khi production), `Bearer`, `Idempotency-Key`, `no-store`, `AbortSignal.timeout(10_000)`, pass-through RFC 9457 problem (`readProblem`, `backendErrorBody`).
 3. **CSRF/same-origin guard (chọn lọc):** `sameOriginMutation()` so sánh `Origin` với `AUTH_URL`; dùng ở `POST /api/transfers/internal`, `POST .../reconcile`, `POST /api/notifications/[id]/read`, `teller-portal .../requests`. **Không thấy** ở `/api/register`, `/api/register/[id]/verify`, `admin-portal GET`.
 4. **Input/response contract:** `isUuid`, `isValidTransferInput`, `parseAccounts`, `parseRetailTransfer`, `parsePostedBalance`, `parseNotifications`, `sanitizeProvisioningResponse`, `parseProblem`.
@@ -225,7 +225,7 @@ Kiểm tra toàn diện:
 
 | Thành phần | Tại sao KHÔNG phải Gateway |
 |---|---|
-| `services/api-docs-service` (`OpenApiProxyController.java`, `GET /specs/{serviceName}`) | Chỉ đọc/proxy `/v3/api-docs` từ `*_OPENAPI_URL` trong `runtime-config.yaml`; không route business request, không auth filter, không rate limit. `docs/architecture/CURRENT_SYSTEM_GUIDE.vi.md` §3 ghi rõ "Không phải API Gateway". |
+| `services/api-docs-service` (`OpenApiProxyController.java`, `GET /specs/{serviceName}`) | Chỉ đọc/proxy `/v3/api-docs` từ `*_OPENAPI_URL` trong `runtime-config.yaml`; không route business request, không auth filter, không rate limit. `docs/reports/archive/CURRENT_SYSTEM_GUIDE-2026-11-23.vi.md` §3 ghi rõ "Không phải API Gateway". |
 | `deploy/kubernetes/local/network-policy.yaml` | `default-deny-ingress` + `allow-same-namespace-ingress` (podSelector:{}). Là network segmentation tầng L3/L4, **không** phải L7 API gateway. |
 | `deploy/kubernetes/local/cloudflared.yaml` | Reverse tunnel, **bị comment out** trong kustomization ("CHƯA kích hoạt mặc định"). Dù bật cũng chỉ là tunnel/edge routing, không thay thế gateway policies. |
 | `api-docs-service` / `frontend-config.yaml` | Không có `Rate limiting`, `CORS`, `Correlation ID filter`, `Request/Response transformation` tập trung. |
@@ -265,7 +265,7 @@ Kiểm tra toàn diện:
 - Client `core-banking-web`: public, Standard Flow, PKCE S256, redirect `http://localhost:3000/api/auth/callback/keycloak`, post-logout `http://localhost:3000/login`, audience mappers thêm `identity-service`, `account-service`, `transfer-service`, `notification-service` vào **access token only**.
 - Client `identity-provisioner-cli`: device authorization grant, audience `identity-provisioner` (dùng cho CLI).
 - Service account clients (`corporate-party-client`, `transfer-corporate-client`) dùng cho inter-service `client_credentials`.
-- **Đối chiếu GAP:** `core-banking-admin` và `core-banking-teller` **chưa có trong realm import** (`frontend/apps/{admin,teller}-portal/.env.example` ghi "client ID is a proposed name only"; `docs/reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md` §4 xác nhận chưa verify). Audience cho `identity-provisioner` trên `core-banking-web` cũng **không thấy** trong realm import, trong khi `/api/register/[id]/verify` forward không JWT (public) còn các luồng Admin/Teller cần audience phù hợp → `NOT VERIFIED / GAP`.
+- **Đối chiếu GAP:** `core-banking-admin` và `core-banking-teller` **chưa có trong realm import** (`frontend/apps/{admin,teller}-portal/.env.example` ghi "client ID is a proposed name only"; `docs/reports/archive/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md` §4 xác nhận chưa verify). Audience cho `identity-provisioner` trên `core-banking-web` cũng **không thấy** trong realm import, trong khi `/api/register/[id]/verify` forward không JWT (public) còn các luồng Admin/Teller cần audience phù hợp → `NOT VERIFIED / GAP`.
 
 ### 7.3 CSRF / Cookie
 
@@ -284,7 +284,7 @@ Kiểm tra toàn diện:
 - **Propagation:** BFF propagates **user access token** tới service đầu vào; service đầu vào dùng **service token riêng** khi gọi tiếp (ví dụ Transfer → Ledger không forward user token mà dùng `ledger-service` client registration). Transfer có truyền `jwt.getTokenValue()` xuống `RetailTransferService.submit` để gọi Identity/Account với user token (`TransferController#submitInternal`).
 - **Correlation:** `X-Correlation-Id` / `X-Correlation-ID` + W3C tracing propagation (`management.tracing.propagation.type: w3c`).
 - **Timeout:** `spring.http.client.connect-timeout: 2s`, `read-timeout: 3s` trong `application.yml` của account/transfer/identity/provisioner/notification; BFF `AbortSignal.timeout(10_000)`.
-- **Error contract:** `spring.mvc.problemdetails.enabled: true` + `ProblemAuthenticationEntryPoint` / `ProblemAccessDeniedHandler` từ `platform-error-contract`, RFC 9457 Problem Details (`docs/architecture/ERROR-HANDLING-CONTRACT.md`, `docs/adr/ADR-015-error-handling-contract.md`).
+- **Error contract:** `spring.mvc.problemdetails.enabled: true` + `ProblemAuthenticationEntryPoint` / `ProblemAccessDeniedHandler` từ `platform-error-contract`, RFC 9457 Problem Details (`docs/specifications/api/ERROR-HANDLING-CONTRACT.md`, `docs/decisions/ADR-015-error-handling-contract.md`).
 
 ### 8.2 Matrix inter-service (có evidence)
 
@@ -339,7 +339,7 @@ Kiểm tra toàn diện:
 3. **Không có Gateway:** URL lấy trực tiếp `ACCOUNT_API_BASE_URL` (`http://localhost:8085` local, `http://account-service:8085` k8s).
 4. **Account Service:** `AccountController#list` → `AccountAuthorizationService.requireList(jwt)` → gọi Identity Service (`IdentityPrincipalClient` → `GET /v1/identity/me` hoặc internal resolve) để lấy `partyId` đáng tin cậy + grant `account:read` scope `SELF`; `service.listForParty(partyId)`. `AccountSecurityConfiguration` validate JWT (issuer/audience/subject).
 5. **Balance** (`AccountController#balance` → `AccountBalanceService` → `HttpLedgerBalanceClient` → `GET {LEDGER_BASE_URL}/internal/ledger/accounts/{accountId}/balance` với `client_credentials` token) — đây là **backend gọi thêm service phụ thuộc**, BFF không aggregate.
-6. **Response:** số account bị che 4 ký tự cuối; không trả số đầy/balance/transaction cho browser-side code (`frontend/README.md`, `docs/architecture/CURRENT_SYSTEM_GUIDE.vi.md` §6.2).
+6. **Response:** số account bị che 4 ký tự cuối; không trả số đầy/balance/transaction cho browser-side code (`frontend/README.md`, `docs/reports/archive/CURRENT_SYSTEM_GUIDE-2026-11-23.vi.md` §6.2).
 
 ### Flow 4: Inter-service Communication (IMPLEMENTED — Transfer → Identity/Account → Ledger)
 
@@ -486,7 +486,7 @@ flowchart TB
 
 | ID | Vấn đề | Evidence | Mức ảnh hưởng | Risk | Nguyên nhân | Hướng xử lý đề xuất |
 |---|---|---|---|---|---|---|
-| R1 | **Không có API Gateway / điểm kiểm soát L7 tập trung** | `pom.xml`, `deploy/kubernetes/local/kustomization.yaml`, `docs/architecture/OPEN-DECISIONS.md#4 = OPEN` | Mọi request business đi thẳng BFF → service; chính sách rate-limit/CORS/audit lưu lượng không tập trung | **HIGH** | Quyết định gateway còn OPEN; BFF được dùng thay thế tạm thời | Chọn Option B (mục 13); triển khai gateway chính sách (authz coarse, rate limit, correlation, mTLS) trước khi mở rộng channel/service |
+| R1 | **Không có API Gateway / điểm kiểm soát L7 tập trung** | `pom.xml`, `deploy/kubernetes/local/kustomization.yaml`, `docs/decisions/open-decisions.md#4 = OPEN` | Mọi request business đi thẳng BFF → service; chính sách rate-limit/CORS/audit lưu lượng không tập trung | **HIGH** | Quyết định gateway còn OPEN; BFF được dùng thay thế tạm thời | Chọn Option B (mục 13); triển khai gateway chính sách (authz coarse, rate limit, correlation, mTLS) trước khi mở rộng channel/service |
 | R2 | **Routing & client BFF bị nhân bản 4 lần, cấu hình phân tán** | `frontend/src/lib/*-api.ts`, `frontend/apps/internet-banking/src/lib/backend-api.ts`, `frontend/apps/{admin,teller}-portal/src/lib/provisioning-api.ts`, `frontend-config.yaml` | Thêm service/channel phải sửa nhiều app; dễ lệch timeout, error map, security check | **MEDIUM** | 4 Next.js surface độc lập, không dùng chung HTTP client/route policy | Tách shared server-side API client package (hiện mới chia sẻ `api-contracts`, `auth-utils`); thống nhất policy; dần retire legacy `frontend/src` |
 | R3 | **BFF public register proxy thiếu hardening so với BFF authenticated** | `api/register/route.ts`, `api/register/[requestId]/verify/route.ts`: không session, không `sameOriginMutation`, không `AbortSignal.timeout`, không `validateSecureUrl`, default `http://localhost:8084`, passthrough payload | Endpoint public có thể bị lạm dụng/SSRF cấu hình sai khi deploy; response lỗi upstream lộ ra browser | **HIGH** | Hai route viết riêng bằng `fetch` thô, không đi qua `callBackend` | Đưa qua shared client có timeout + URL validation; thêm same-origin/CSRF guard; giới hạn rate limit ở edge/gateway; chỉ forward field tối thiểu |
 | R4 | **Cổng nội bộ `/internal/...` phụ thuộc network policy + BFF, không có gateway enforcement** | Comment `UserProvisioningController.java` ("access is controlled by network policy and BFF/API gateway"); `deploy/kubernetes/local/network-policy.yaml` chỉ `allow-same-namespace-ingress` (pods trong cùng namespace gọi được nhau) | Pod bị compromise trong namespace có thể gọi `/internal/v1/user-provisioning/**` nếu có token hợp lệ | **HIGH** | Chưa có gateway/mTLS/service mesh; NetworkPolicy không phân biệt service | Gateway + mTLS hoặc NetworkPolicy siết theo label + service-account token audience; frontend BFF tách namespace riêng |
@@ -497,7 +497,7 @@ flowchart TB
 | R9 | **Port default trùng trong `application.yml`** | `account-service` 8085 vs `transfer-service` 8085; `ledger-service` 8086 vs `payment-service` 8086 | Chỉ đúng khi runtime override `SERVER_PORT`; dễ sai khi chạy local không env | **LOW** | Default port chưa tách trong source config | Đổi default port riêng biệt hoặc tài liệu hóa bắt buộc `SERVER_PORT`; **không tự sửa trong audit này** |
 | R10 | **Admin/Teller chưa có OIDC client/audience trong realm import** | `deploy/local/keycloak/realm-core-banking.json` chỉ có `core-banking-web`, `identity-provisioner-cli`, 2 service-account client; `frontend/apps/{admin,teller}-portal/.env.example` ghi proposed | Đăng nhập 2 portal này chưa thể xác minh/chạy với realm hiện tại | **HIGH (functional GAP)** | Realm chưa được provision cho 2 channel mới | Provision client/role/audience riêng cho Admin & Teller; verify campaign authenticated E2E trước khi mở rộng BFF |
 | R11 | **Single point of failure tiềm ẩn khi đưa Gateway vào tương lai, và hiện tại BFF là SPO cho channel** | Mỗi app `replicas: 1` (`internet-banking.yaml`, `transfer-service.yaml` v.v.) | Mất BFF = mất channel; mất service = mất luồng phụ thuộc | **MEDIUM** | Chưa có HA/scale-out được cấu hình | Scale BFF & gateway ≥2 replicas, readiness probe, graceful shutdown, circuit breaker/timeout |
-| R12 | **Legacy frontend song song với 3 app mới cùng client OIDC** | `frontend/src/auth.ts` vs `frontend/apps/internet-banking/src/auth.ts` đều default `core-banking-web`; `docs/reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md` §2 "Kept the legacy frontend in place" | Hai mã nguồn BFF cùng nghiệp vụ dễ drift; hai cookie name khác nhau trên cùng origin | **MEDIUM** | Chưa retire legacy app | Lập kế hoạch chuyển traffic & retire `frontend/src`, giữ một BFF chính cho Internet Banking |
+| R12 | **Legacy frontend song song với 3 app mới cùng client OIDC** | `frontend/src/auth.ts` vs `frontend/apps/internet-banking/src/auth.ts` đều default `core-banking-web`; `docs/reports/archive/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md` §2 "Kept the legacy frontend in place" | Hai mã nguồn BFF cùng nghiệp vụ dễ drift; hai cookie name khác nhau trên cùng origin | **MEDIUM** | Chưa retire legacy app | Lập kế hoạch chuyển traffic & retire `frontend/src`, giữ một BFF chính cho Internet Banking |
 
 ---
 
@@ -507,7 +507,7 @@ flowchart TB
 
 | Tiêu chí | Đánh giá |
 |---|---|
-| Ưu điểm | Đơn giản nhất, khớp code hiện tại; browser không thấy token; channel-specific shaping & branch injection dễ; không cần hạ tầng mới; phù hợp `docs/plans/THREE-FRONTENDS-IMPLEMENTATION-PLAN.md` ("No new API Gateway solely for frontend convenience"). |
+| Ưu điểm | Đơn giản nhất, khớp code hiện tại; browser không thấy token; channel-specific shaping & branch injection dễ; không cần hạ tầng mới; phù hợp với quyết định BFF trong code. **UNVERIFIED historical reference:** `docs/plans/THREE-FRONTENDS-IMPLEMENTATION-PLAN.md` is not present in the repository. |
 | Nhược điểm | Mỗi channel tự implement BFF → trùng lặp (R2, R12); không có điểm tập trung cho rate limit/audit/edge authz (R1, R6); BFF phụ thuộc trực tiếp nhiều service URL; khó mở rộng sang partner/mobile API không phải Next.js. |
 | Security | Tốt ở ranh giới browser (token ẩn), **yếu ở ranh giới internal** (`/internal/**` chỉ dựa network policy + JWT service). |
 | Operational complexity | Thấp nhất; nhưng scale-out/observability rải rác. |
@@ -579,9 +579,9 @@ flowchart TB
 
 ### Documentation
 - `README.md`, `BANKING_ARCHITECTURE.md`, `CURRENT_STATUS.md`, `PROJECT_ROADMAP.md`
-- `docs/architecture/CURRENT_SYSTEM_GUIDE.vi.md` (§2–§8), `docs/architecture/OPEN-DECISIONS.md` (mục 4), `docs/architecture/ERROR-HANDLING-CONTRACT.md`
-- `docs/adr/ADR-010-phase-1-technical-baseline.md`, `ADR-013-identity-authoritative-user-authorization.md`, `ADR-014-role-permission-and-identity-grant-framework.md`, `ADR-015-error-handling-contract.md`
-- `docs/plans/THREE-FRONTENDS-IMPLEMENTATION-PLAN.md` (dòng 70–71), `docs/reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md`, `frontend/README.md`
+- `docs/reports/archive/CURRENT_SYSTEM_GUIDE-2026-11-23.vi.md` (§2–§8), `docs/decisions/open-decisions.md` (mục 4), `docs/specifications/api/ERROR-HANDLING-CONTRACT.md`
+- `docs/decisions/ADR-010-phase-1-technical-baseline.md`, `ADR-013-identity-authoritative-user-authorization.md`, `ADR-014-role-permission-and-identity-grant-framework.md`, `ADR-015-error-handling-contract.md`
+- UNVERIFIED historical reference: `docs/plans/THREE-FRONTENDS-IMPLEMENTATION-PLAN.md` (not present in repository); `docs/reports/archive/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md`, `frontend/README.md`
 
 ### Frontend
 - `frontend/src/auth.ts`, `frontend/src/.env.example` (`frontend/.env.example`), `frontend/src/app/api/**`, `frontend/src/lib/{account,identity,notification,transfer}-api.ts`

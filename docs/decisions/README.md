@@ -22,4 +22,4 @@ Các ADR dưới đây ghi nhận quyết định đã được chủ dự án x
 
 Decision details remain intentionally bounded by the recorded decision. Implementation options are not approved merely because they appear in design documents.
 
-Xem [architecture overview](../architecture/BANKING_ARCHITECTURE.md), [open decisions](../architecture/OPEN-DECISIONS.md), [logical ERD](../database/ERD.md) và [authorization data dictionary](../database/AUTHORIZATION-DATA-DICTIONARY.md).
+Xem [architecture overview](../architecture/BANKING_ARCHITECTURE.md), [open decisions](./open-decisions.md), [logical ERD](../specifications/domain/ERD.md) và [authorization data dictionary](../security/AUTHORIZATION-DATA-DICTIONARY.md).

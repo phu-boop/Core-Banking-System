@@ -1125,6 +1125,6 @@ Ghi chú Phase 3:
 - `services/party-service/src/main/java/com/banking/platform/party/web/PartyController.java`
 - `services/party-service/src/main/java/com/banking/platform/party/application/PartyService.java`
 - `docs/database/AUTHORIZATION-DATA-DICTIONARY.md`
-- `docs/reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md`
-- `docs/specs/account-opening/feature-spec.md`
-- `docs/architecture/SOURCE_CODE_ANALYSIS.md`
+- `docs/reports/archive/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md`
+- `docs/specifications/account/account-opening.md`
+- `docs/reports/archive/SOURCE_CODE_ANALYSIS-2026-12-23.md`

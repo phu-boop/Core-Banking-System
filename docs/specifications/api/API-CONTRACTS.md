@@ -1,12 +1,12 @@
 # API Contracts
 
-**Status:** tài liệu này là design contract; các mục chưa triển khai vẫn là **PROPOSED**. First slices của Party, Branch và Corporate đã có business API tương ứng trong repository; Identity, Membership, Mandate, approval và các domain khác vẫn là thiết kế. REST is accepted for synchronous service-to-service calls in the first implementation slice by [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md); API Gateway technology remains OPEN. Keycloak/OIDC is the initial Identity Provider. Request/response examples are schematic; enum values, limits, routes and detailed field rules require domain review.
+**Status:** design contract; unimplemented items remain **PROPOSED**. **Source review:** 2027-01-03; live runtime is UNVERIFIED. First slices of Party, Branch, and Corporate have corresponding business APIs in the repository; Identity, Membership, Mandate, approval, and other domains remain design. REST is accepted for synchronous service-to-service calls in the first implementation slice by [ADR-012](../../decisions/ADR-012-phase-2-identity-party-corporate-branch.md); API Gateway technology remains OPEN. Keycloak/OIDC is the initial Identity Provider. Request/response examples are schematic; enum values, limits, routes and detailed field rules require domain review.
 
 ## Conventions
 
 - JSON over HTTPS is **PROPOSED**. IDs are opaque. Timestamps use RFC-3339 UTC.
 - Monetary amounts are decimal strings, e.g. `"1250.00"`; currency in MVP is `"VND"`. Java must use `BigDecimal`; never parse as floating point.
-- Error format: RFC 9457 `application/problem+json` with `type`, `status`, `title`, optional `detail`/`instance`, plus local extensions `code`, `correlationId`, `traceId`, `retryable`, `details` (see [Error Handling Contract](../architecture/ERROR-HANDLING-CONTRACT.md)):
+- Error format: RFC 9457 `application/problem+json` with `type`, `status`, `title`, optional `detail`/`instance`, plus local extensions `code`, `correlationId`, `traceId`, `retryable`, `details` (see [Error Handling Contract](./ERROR-HANDLING-CONTRACT.md)):
 
 ```json
 {
@@ -22,10 +22,10 @@
 }
 ```
 
-- Compatibility bridge (PROPOSED for legacy clients): the earlier 4-field envelope `{ "code", "message", "correlationId", "details" }` maps `code`→`code`, `message`→`detail`, `correlationId`→`correlationId`, `details`→`details`. Gateway/BFF must not swallow or rewrite domain `type`/`code`/`status`; see [Error Handling Contract](../architecture/ERROR-HANDLING-CONTRACT.md).
+- Compatibility bridge (PROPOSED for legacy clients): the earlier 4-field envelope `{ "code", "message", "correlationId", "details" }` maps `code`→`code`, `message`→`detail`, `correlationId`→`correlationId`, `details`→`details`. Gateway/BFF must not swallow or rewrite domain `type`/`code`/`status`; see [Error Handling Contract](./ERROR-HANDLING-CONTRACT.md).
 - Common HTTP errors: `400` invalid input, `401` unauthenticated, `403` unauthorized, `404` resource absent/not visible, `409` state or idempotency conflict, `422` business validation failure, `429` rate limit, `503` dependency unavailable / unknown outcome requiring reconciliation, `500` unexpected technical failure. `timeout` / `UNRESOLVED` financial outcomes are never reported as definitive failure without verified outcome.
 - Each service enforces authorization for its own resource and business operation. API Gateway must not be the only authorization layer.
-- For an API that uses idempotency, scope it by actor, operation and business scope; default retention is 24 hours. Same key/same payload replays the prior result; same key/different payload returns `409 Conflict`. Each command must state if idempotency applies and define its business scope; key format/storage are not prescribed. See [ADR-012](../adr/ADR-012-phase-2-identity-party-corporate-branch.md).
+- For an API that uses idempotency, scope it by actor, operation and business scope; default retention is 24 hours. Same key/same payload replays the prior result; same key/different payload returns `409 Conflict`. Each command must state if idempotency applies and define its business scope; key format/storage are not prescribed. See [ADR-012](../../decisions/ADR-012-phase-2-identity-party-corporate-branch.md).
 - Channel context is explicit in Phase 7 as `INTERNET_BANKING`, `ADMIN` or `TELLER`. Channel is not an authorization grant and must not replace account, organization, branch or resource scope.
 
 ## Authentication — Identity & Access
@@ -46,7 +46,7 @@
 | `POST /internal/v1/retail-seeds/{runId}/complete` **(implemented, local-only)** | run ID → `COMPLETED` after verification | Active Party, fixed Account, Identity mapping, completed active `RETAIL_CUSTOMER` v1 `SELF` assignment; keep `UPDATE_PASSWORD` required | Keycloak client role `operator` | incomplete approval/records (`409`), unavailable dependency (`503`) | Same run may be safely retried; no automatic cleanup |
 | `POST /internal/v1/retail-seeds/{runId}/secondary-account` **(implemented, local transfer-test only)** | completed run ID → fixed Account `DEMO-ACC-CUST-002` (`PAYMENT`/`VND`) | Run must be `COMPLETED`; provisioner revalidates the original Party, primary Account and active Retail assignment; Account Service validates active Individual Party | Active mapped `operator`; owner call uses dedicated Account seed client role | incomplete seed (`409`), owner mismatch (`409`), unavailable owner (`503`), forbidden (`403`) | Stable run-scoped owner idempotency key; no caller-supplied Party/account number; no automatic cleanup |
 
-Keycloak owns login and token issuance. Use Authorization Code + PKCE for interactive user applications and Client Credentials for machine identities. Identity & Access must not expose a custom token-issuance endpoint or trust client-submitted permissions, organization or branch context. Resource services must enforce their own resource authorization. For the accepted initial user-authz slice, see [ADR-013](../adr/ADR-013-identity-authoritative-user-authorization.md): the service validates its own audience and resolves the caller through this endpoint using a token that also has the `identity-service` audience. The first implemented permission is `account:read` with `scopeType=SELF` and `scopeId` equal to the mapped Party UUID; Account Service additionally compares that Party UUID with the account owner. Other permission scopes and the controlled grant-provisioning process remain open.
+Keycloak owns login and token issuance. Use Authorization Code + PKCE for interactive user applications and Client Credentials for machine identities. Identity & Access must not expose a custom token-issuance endpoint or trust client-submitted permissions, organization or branch context. Resource services must enforce their own resource authorization. For the accepted initial user-authz slice, see [ADR-013](../../decisions/ADR-013-identity-authoritative-user-authorization.md): the service validates its own audience and resolves the caller through this endpoint using a token that also has the `identity-service` audience. The first implemented permission is `account:read` with `scopeType=SELF` and `scopeId` equal to the mapped Party UUID; Account Service additionally compares that Party UUID with the account owner. Other permission scopes and the controlled grant-provisioning process remain open.
 
 ## Customer — Party / Customer
 
@@ -155,7 +155,7 @@ The transfer-specific route below is a deferred integration proposal, not part o
 | `GET /v1/organizations/{organizationId}/approval-policies` | filters → policy/version summary | Organization exists; page/filter valid | Organization admin or authorized member | not found/not visible, forbidden | Not applicable |
 | `POST /v1/organizations/{organizationId}/transfers/{transferId}/approval-decisions` | `decision`, `reason`, optional `step` → `approvalId`, decision/status, history reference | Organization owns transfer; pending step exists; request remains bound to policy version selected at submission; sequential levels; maker differs from checker | Corporate verifies organization membership, mandate, role, step and actor | organization/transfer mismatch, no pending step, unauthorized actor, self-approval, terminal rejection, duplicate/conflicting decision | Required; duplicate same decision returns prior result; conflicting replay is `409` |
 
-Per [ADR-007](../adr/ADR-007-configurable-corporate-approval.md), approval levels are sequential and all required levels must approve; rejection is terminal, resubmission creates a new request ID, and expiry/delegation are excluded from the MVP. Requests pin the immutable policy version selected at submission. Policy lifecycle and approver eligibility remain subject to the feature-spec clarifications. Approval decision is not itself a Ledger posting or settlement; Transfer integration is outside the Corporate Approval core slice.
+Per [ADR-007](../../decisions/ADR-007-configurable-corporate-approval.md), approval levels are sequential and all required levels must approve; rejection is terminal, resubmission creates a new request ID, and expiry/delegation are excluded from the MVP. Requests pin the immutable policy version selected at submission. Policy lifecycle and approver eligibility remain subject to the feature-spec clarifications. Approval decision is not itself a Ledger posting or settlement; Transfer integration is outside the Corporate Approval core slice.
 
 ## Transaction
 
@@ -210,4 +210,4 @@ Ledger posting, Payment submission, provider callbacks, settlement and reversal 
 - Never trust caller-supplied role, organization or branch scope without owner-side authorization checks.
 - Do not return or log secrets, access tokens, or unnecessary PII.
 - Error codes, pagination, API versioning, rate limits, idempotency scope/retention, request signing and sensitive-data classification require approval before implementation.
-- See [Business Rules](../domain/BUSINESS-RULES.md), [Bounded Contexts](../domain/BOUNDED_CONTEXTS.md), [Event Contracts](../architecture/EVENT-CONTRACTS.md) and [Open Decisions](../architecture/OPEN-DECISIONS.md).
+- See [Business Rules](../domain/BUSINESS-RULES.md), [Bounded Contexts](../domain/BOUNDED_CONTEXTS.md), [Event Contracts](./EVENT-CONTRACTS.md) and [Open Decisions](../../decisions/open-decisions.md).

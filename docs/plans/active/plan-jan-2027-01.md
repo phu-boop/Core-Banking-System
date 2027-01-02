@@ -1,6 +1,7 @@
 # Kế hoạch Triển khai — Tháng 1/2027 (Core Banking System)
 
 **Cập nhật:** 2027-01-02
+**Status:** PARTIALLY IMPLEMENTED — source/test items are recorded as completed in this dated plan; live cross-portal E2E remains blocked on configuration and running services.
 **Nhánh làm việc:** `modernize/java-20261222124829`
 
 > Ghi chú trạng thái nhanh:
@@ -28,7 +29,7 @@
 
 ### 1. Admin Portal — Tra cứu Audit (`/audit`) *(khuyến nghị #1)*
 - **Trạng thái:** `[x] Đã hoàn thành (chờ commit)`
-- **Sẵn sàng:** Backend `GET /v1/audit/records` (`actorId`, `resourceType`, `resourceId`, `organizationId`, `branchId`, `limit`) tại [`services/audit-service/.../AuditController.java`](../../services/audit-service/src/main/java/com/banking/platform/audit/web/AuditController.java).
+- **Sẵn sàng:** Backend `GET /v1/audit/records` (`actorId`, `resourceType`, `resourceId`, `organizationId`, `branchId`, `limit`) tại [`services/audit-service/.../AuditController.java`](../../../services/audit-service/src/main/java/com/banking/platform/audit/web/AuditController.java).
 - **Ghi chú:** Giữ nguyên `capabilities.mjs` (để không phá test hiện có); route tĩnh `/audit` ghi đè `[feature]/page.tsx`. Khi chạy live, nhớ gán role `audit:read` trên Keycloak UI.
 - **Checklist:**
   - [x] Rà soát `AuditAuthorizationService` — hỗ trợ Keycloak `resource_access[audience].roles` (`audit:read`/`audit:write`) song song legacy claims; bỏ qua filter rỗng
@@ -43,7 +44,7 @@
 
 ### 2. Admin Portal — Quản lý Chi nhánh (`/branches`) *(nhanh nhất)*
 - **Trạng thái:** `[x] Đã hoàn thành (chờ commit)`
-- **Sẵn sàng:** Backend `GET /v1/branches`, `GET /v1/branches/{branchId}`, `POST /v1/branches` tại [`services/branch-service/.../BranchController.java`](../../services/branch-service/src/main/java/com/banking/platform/branch/web/BranchController.java).
+- **Sẵn sàng:** Backend `GET /v1/branches`, `GET /v1/branches/{branchId}`, `POST /v1/branches` tại [`services/branch-service/.../BranchController.java`](../../../services/branch-service/src/main/java/com/banking/platform/branch/web/BranchController.java).
 - **Ghi chú:** Giữ nguyên `capabilities.mjs`; route tĩnh `/branches` ghi đè `[feature]/page.tsx`. Khi chạy live, nhớ thêm audience `branch-service` cho `core-banking-admin` và gán role `branch-catalog-admin` chỉ cho admin được phép tạo chi nhánh.
 - **Checklist:**
   - [x] Đồng bộ audience `branch-service` và client role `branch-catalog-admin` (không gán mặc định) trong `realm-core-banking.json`
@@ -58,7 +59,7 @@
 
 ### 3. Admin Portal — Báo cáo & Export (`/reports`)
 - **Trạng thái:** `[x] Đã hoàn thành (chờ commit)`
-- **Sẵn sàng:** Backend `GET /v1/reports/{reportType}` và `POST /v1/reports/{reportType}/exports` tại [`services/reporting-service/.../ReportingController.java`](../../services/reporting-service/src/main/java/com/banking/platform/reporting/web/ReportingController.java) (tham chiếu [`phase-7-channels-operations/feature-spec.md`](phase-7-channels-operations/feature-spec.md)).
+- **Sẵn sàng:** Backend `GET /v1/reports/{reportType}` và `POST /v1/reports/{reportType}/exports` tại [`services/reporting-service/.../ReportingController.java`](../../../services/reporting-service/src/main/java/com/banking/platform/reporting/web/ReportingController.java) (tham chiếu [`phase-7-channels-operations/feature-spec.md`](../../specifications/features/channels-operations.md)).
 - **Ghi chú:** Khi chạy live, thêm audience `reporting-service` cho `core-banking-admin` và gán các client role `report:<type>:read` phù hợp (+ scope claims `organizations`/`accounts`/`branches` khi lọc theo scope).
 - **Checklist:**
   - [x] Rà soát `ReportingAuthorizationService` — hỗ trợ Keycloak `resource_access[audience].roles` (`report:*:read`) song song `report_permissions`; normalize filter rỗng trên `ReportingController`
@@ -74,7 +75,7 @@
 
 ### 4. Internet Banking / Admin — Chuyển khoản Doanh nghiệp & Liên ngân hàng (UI/BFF)
 - **Trạng thái:** `[x] Đã hoàn thành (chờ commit)`
-- **Sẵn sàng:** Backend `transfer-service` + `payment-service` đã hardening xong mục `#1–#6` (tham chiếu [`interbank-transfer/feature-spec.md`](interbank-transfer/feature-spec.md) và [`corporate-approval/feature-spec.md`](corporate-approval/feature-spec.md)).
+- **Sẵn sàng:** Backend `transfer-service` + `payment-service` đã hardening xong mục `#1–#6` (tham chiếu [`interbank-transfer/feature-spec.md`](../../specifications/transfer/interbank-transfer.md) và [`corporate-approval/feature-spec.md`](../../specifications/features/corporate-approval.md)).
 - **Ghi chú:** Giữ nguyên contract retail transfer (vẫn từ chối `INTERBANK_SETTLED` cho retail). Tạo contract riêng `@corebank/api-contracts/corporate-transfer` để không phá test retail hiện có.
 - **Checklist:**
   - [x] Chốt scope UI: `internet-banking` `/corporate` (maker submit + lookup + refresh approval + refresh payment; interbank chỉ VND)
@@ -87,10 +88,10 @@
 
 ### 5. Teller Portal — Tiền mặt tại quầy (`cash/deposit`, `cash/withdrawal`, `receipts`, `history`)
 - **Trạng thái:** `[x] Đã hoàn thành (chờ commit)`
-- **Tài liệu:** [`docs/specs/teller-cash/feature-spec.md`](teller-cash/feature-spec.md)
+- **Tài liệu:** [`docs/specifications/teller/cash.md`](../../specifications/teller/cash.md)
 - **Ghi chú:** Khi chạy live, nhớ migrate `identity_schema` lên **V25**, cấu hình 2 service client Keycloak (`cash-service-ledger-writer`, `cash-service-eligibility-reader`), thêm audience `cash-service` trên 2 portal client và mở 1 row `cash_schema.cash_drawers` (`status='OPEN'`) cho chi nhánh `HCM-001`.
 - **Checklist:**
-  - [x] Viết spec chi tiết `docs/specs/teller-cash/feature-spec.md`
+  - [x] Viết spec chi tiết `docs/specifications/teller/cash.md`
   - [x] Duyệt 5 quyết định mở trong §8 (`cash-service :8094`, rút ≥ 50tr VND, GL theo chi nhánh, balance Ledger + `enforceSufficientFunds`, receipt JSON/HTML in trình duyệt)
   - [x] Implement `identity V25`, `account-service` `/staff-eligibility`, `services/cash-service` (`:8094`) + Flyway `cash_schema V1` + unit/IT tests
   - [x] Implement `@corebank/api-contracts/teller-cash`, BFF & UI trên `teller-portal` (`/cash/deposit`, `/cash/withdrawal`, `/receipts`, `/history`) và `admin-portal` (`/cash/approvals`)
@@ -138,7 +139,7 @@
 
 ## Rà soát frontend tiếp theo (2027-01-02)
 
-- Ghi nhận kết quả rà soát và backlog theo thứ tự tại [`frontend-gap-plan-2027-01.md`](frontend-gap-plan-2027-01.md).
+- Ghi nhận kết quả rà soát và backlog theo thứ tự tại [`frontend-gap-plan-2027-01.md`](./frontend-gap-plan-2027-01.md).
 - Không có capability Teller/Admin nào trong danh mục hiện tại còn được đánh dấu blocked; Live E2E và một số Phase 8 evidence vẫn bị chặn bởi cấu hình/runtime và các quyết định vận hành.
 - Khoảng trống đầu tiên được chọn: người tạo chưa thể hủy user-provisioning request đang `PENDING_APPROVAL`, dù contract/UI đã nhận diện `CANCELLED` là trạng thái cuối.
 - [x] Hoàn thiện hủy request maker-only qua Teller BFF; backend yêu cầu grant + đúng người tạo + trạng thái pending, khóa hàng, audit và idempotent retry.
@@ -175,7 +176,7 @@
 - [x] **#13 Hồ sơ cá nhân (`internet-banking`)** — thêm BFF `GET /api/profile` (`GET /v1/identity/me`) và trang `/profile` *(chờ commit)*
 
 ### Nhóm C — Production Readiness (Phase 8)
-- [~] Xem [`docs/specs/phase-8-production-readiness/feature-spec.md`](phase-8-production-readiness/feature-spec.md) — đã triển khai outbox backlog/replay và release Go/No-Go evidence gate; còn SLO targets, RPO/RTO, provider/secret-store topology chờ xác nhận.
+- [~] Xem [`docs/specifications/features/production-readiness.md`](../../specifications/features/production-readiness.md) — đã triển khai outbox backlog/replay và release Go/No-Go evidence gate; còn SLO targets, RPO/RTO, provider/secret-store topology chờ xác nhận.
 
 ### Đợt bổ sung Mức 1 (2027-01-02)
 - [x] **Corporate Transfer List (`GET /v1/transfers?organizationId=...`)** — thêm API list theo tổ chức trên `transfer-service`, `GET /api/transfers/corporate` và bảng danh sách trên `internet-banking` `/corporate` *(chờ commit)*

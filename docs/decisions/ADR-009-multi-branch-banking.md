@@ -28,4 +28,4 @@ Support **Multi-branch Banking**. Managing branch and transaction processing bra
 
 - ADR-003 includes Teller channel.
 - ADR-004 prohibits cross-schema table access/FKs.
-- See [Open Decisions](../architecture/OPEN-DECISIONS.md) for remaining branch workflow details.
+- See [Open Decisions](./open-decisions.md) for remaining branch workflow details.

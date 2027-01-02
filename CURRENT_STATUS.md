@@ -1,21 +1,25 @@
 # CURRENT_STATUS.md
 
-**Last audited**: 2026-11-23
+**Last source/documentation review**: 2027-01-03
 **Git branch**: `feat/corporate-approval-core`
-**Classification**: ON TRACK
+**Classification**: PARTIALLY IMPLEMENTED — Phase 7 bounded implementation is present; Phase 8 release readiness remains open.
+
+This is a repository-evidence snapshot, not a live runtime check or a fresh full test run. The newest feature-plan evidence reviewed here is dated 2027-01-02.
 
 ## Current phase
 
 Phase 8 — Production Readiness implementation.
 
-Phase 7 implementation is complete. Reporting, channel authorization, Audit and Notification have workspace verification evidence.
-Phase 8 implementation is in progress. T001-T022 have been implemented; T023 remains gated on owner approval and unresolved evidence.
+Phase 7 is IMPLEMENTED for the documented bounded slice, including channel authorization, Audit, Notification, Reporting and the later portal features recorded in the active January plan.
+Phase 8 is PARTIALLY IMPLEMENTED. Local release-readiness work and operational procedures exist, but production approval, live E2E, and several owner decisions remain open.
 
 ## Current task
 
-T023 remains blocked until project-owner approval and required CI/rehearsal evidence are available. The local Kubernetes overlay now has fresh evidence: 25 resources render successfully.
+The next verification work is to resolve the default `AccountLifecycleEndpointIntegrationTests` fixture failure noted in the January plan, then run the blocked cross-portal E2E when Cash secrets, Keycloak configuration, and services are available. Production release approval remains blocked on required owner decisions and rehearsal evidence.
 
 ## Completed evidence
+
+The entries below are historical evidence records from their respective task snapshots; this document update did not rerun those tests or probes.
 
 - Phase 1: Service template, schema ownership and foundation work.
 - Phase 2: Identity, Party, Branch and Corporate bounded first slices.
@@ -48,11 +52,10 @@ T023 remains blocked until project-owner approval and required CI/rehearsal evid
 
 ## Incomplete work
 
-- Channel context and owner-side authorization are not consistently applied to Account/Transfer.
-- Reporting PostgreSQL Testcontainers acceptance coverage is not yet complete.
-- Real interbank provider and settlement/reconciliation are OPEN.
-- API Gateway, event broker and production deployment decisions remain OPEN.
-- Phase 8 secret scanning, operational runbooks and recovery evidence remain incomplete. Local Keycloak uses HTTP while several service validators require HTTPS; local deployment readiness is not confirmed.
+- Live cross-portal E2E remains blocked; the 2027-01-02 preflight recorded empty Cash secrets and no backend/frontend processes listening.
+- `AccountLifecycleEndpointIntegrationTests` has a default-guard fixture gap: the January plan records 1/3 failures with an unstubbed Ledger client and 3/3 passing with the guard disabled. Do not report the default suite as green until the fixture/test is corrected and rerun.
+- Production interbank provider/settlement, API Gateway, event-broker scope, Kubernetes provider/topology, external secret store, SLOs, retention, RPO/RTO, and rehearsal evidence remain OPEN or UNVERIFIED.
+- The local Kubernetes repository has no `cash-service` Deployment/Service manifest; a configured frontend URL alone does not prove Cash is deployable or reachable there.
 
 ## Blockers
 
@@ -65,4 +68,4 @@ T023 remains blocked until project-owner approval and required CI/rehearsal evid
 
 The worktree contains substantial pre-existing implementation and documentation changes. Changes must be preserved and audited individually.
 
-The highest-priority next action is not adding another plan: implement one verified security slice and update this status with test evidence.
+Do not treat historical test totals in the evidence list as a fresh verification. Update this snapshot only after the focused fixture and runtime gates are rerun with recorded evidence.

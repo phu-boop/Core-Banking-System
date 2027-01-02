@@ -25,4 +25,4 @@ MVP scope must remain focused and avoid assuming lending requirements.
 ## Dependencies
 
 - ADR-002 retains Retail and Corporate scope without implying lending.
-- Account MVP is focused on payment accounts; see [Business Rules](../domain/BUSINESS-RULES.md).
+- Account MVP is focused on payment accounts; see [Business Rules](../specifications/domain/BUSINESS-RULES.md).

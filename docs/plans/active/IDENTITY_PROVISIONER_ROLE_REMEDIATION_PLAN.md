@@ -1,6 +1,6 @@
 # Identity Provisioner PostgreSQL Role Remediation Plan
 
-**Status:** Plan only. No remediation was executed. This document does not authorize applying the SQL or running Flyway.
+**Status:** PLANNED. The source document states that no remediation had been executed at authoring; current execution status is UNVERIFIED. This document does not authorize applying the SQL or running Flyway.
 
 ## 1. Confirmed problem statement
 
@@ -15,7 +15,7 @@ The PostgreSQL data volume was created 2026-11-23. The role-creation stanza was 
 - **Contributing factor:** Compose readiness checks only PostgreSQL availability, not application-role existence.
 - **Configuration seam:** PostgreSQL bootstrap consumes `IDENTITY_SERVICE_PROVISIONER_PASSWORD`; Java runtime consumes `IDENTITY_PROVISIONER_DATASOURCE_PASSWORD`. The same intended secret must be supplied to each process under its own name.
 
-Evidence and exact paths are in the [audit report](./IDENTITY_PROVISIONER_ROLE_AUDIT.md).
+Evidence and exact paths are in the [audit report](../../reports/archive/IDENTITY_PROVISIONER_ROLE_AUDIT.md).
 
 ## 3. Remediation options
 

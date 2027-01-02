@@ -28,4 +28,4 @@ Support **Retail Banking and Corporate Banking**.
 
 - ADR-001 establishes the architecture style.
 - ADR-007 defines configurable corporate approval.
-- Customer/organization model details remain proposed in [BOUNDED_CONTEXTS.md](../domain/BOUNDED_CONTEXTS.md).
+- Customer/organization model details remain proposed in [BOUNDED_CONTEXTS.md](../specifications/domain/BOUNDED_CONTEXTS.md).

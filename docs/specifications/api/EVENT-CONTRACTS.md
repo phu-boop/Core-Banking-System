@@ -1,6 +1,6 @@
 # Event Contracts
 
-Các contract dưới đây là thiết kế ngoại trừ luồng `TransferFailed` → Notification đã được triển khai cho local/dev. Kafka chỉ được dùng cho luồng này; các event domain khác và production topology vẫn OPEN, xem [Open Decisions](./OPEN-DECISIONS.md). Schema evolution cần backward-compatible theo policy được xác nhận sau này.
+**Source review:** 2027-01-03. Các contract dưới đây là thiết kế ngoại trừ luồng `TransferFailed` → Notification đã được triển khai cho local/dev; live broker and production status are UNVERIFIED. Kafka chỉ được dùng cho luồng này; các event domain khác và production topology vẫn OPEN, xem [Open Decisions](../../decisions/open-decisions.md). Schema evolution cần backward-compatible theo policy được xác nhận sau này.
 
 ## Envelope chung
 
@@ -84,4 +84,4 @@ TransferFailed v1 hiện dùng JSON event body với các trường trong catalo
 - Account does not consume Ledger events to become a balance authority; balance reads belong to Ledger or an explicitly non-authoritative projection.
 - `AuditEventRecorded` là xác nhận record đã được Audit lưu; không dùng event này để thay thế audit write đồng bộ cho thao tác bắt buộc audit.
 
-Xem [API Contracts](../api/API-CONTRACTS.md), [Bounded Contexts](../domain/BOUNDED_CONTEXTS.md), [Business Rules](../domain/BUSINESS-RULES.md) và [Open Decisions](./OPEN-DECISIONS.md).
+Xem [API Contracts](./API-CONTRACTS.md), [Bounded Contexts](../domain/BOUNDED_CONTEXTS.md), [Business Rules](../domain/BUSINESS-RULES.md) và [Open Decisions](../../decisions/open-decisions.md).
