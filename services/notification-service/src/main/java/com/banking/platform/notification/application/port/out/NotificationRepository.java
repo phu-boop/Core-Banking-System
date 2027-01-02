@@ -29,6 +29,11 @@ public interface NotificationRepository {
     boolean recordTransferFailure(UUID eventId, String consumerName, String eventType,
                                   NotificationRequest request, UUID transferId,
                                   String failureCode, Instant occurredAt);
+    default boolean recordTransferSettled(UUID eventId, String consumerName, String eventType,
+                                          NotificationRequest request, UUID transferId,
+                                          Instant occurredAt) {
+        return false;
+    }
     List<NotificationInboxItem> findInbox(String recipientRef, int limit);
     Optional<NotificationInboxItem> markRead(UUID notificationId, String recipientRef,
                                              Instant readAt);

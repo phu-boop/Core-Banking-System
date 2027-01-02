@@ -2,7 +2,9 @@ package com.banking.platform.notification.integration;
 
 import com.banking.platform.notification.application.NotificationService;
 import com.banking.platform.notification.domain.TransferFailedEvent;
+import com.banking.platform.notification.domain.TransferSettledEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -23,12 +25,23 @@ public class TransferFailedEventListener {
 
     @KafkaListener(topics = "${notification.kafka.topic:banking.transfer.events.v1}")
     public void receive(String payload) {
-        TransferFailedEvent event;
+        JsonNode root;
         try {
-            event = objectMapper.readValue(payload, TransferFailedEvent.class);
+            root = objectMapper.readTree(payload);
         } catch (JsonProcessingException exception) {
-            throw new IllegalArgumentException("Invalid TransferFailed event payload", exception);
+            throw new IllegalArgumentException("Invalid transfer event payload", exception);
         }
-        notificationService.recordTransferFailed(event);
+        String eventType = root == null ? "" : root.path("eventType").asText("");
+        try {
+            if ("TransferSettled".equals(eventType)) {
+                TransferSettledEvent settled = objectMapper.treeToValue(root, TransferSettledEvent.class);
+                notificationService.recordTransferSettled(settled);
+                return;
+            }
+            TransferFailedEvent event = objectMapper.treeToValue(root, TransferFailedEvent.class);
+            notificationService.recordTransferFailed(event);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalArgumentException("Invalid transfer event payload", exception);
+        }
     }
 }

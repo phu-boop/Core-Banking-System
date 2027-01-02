@@ -366,6 +366,40 @@ class RetailTransferServiceTests {
         verify(ledger, never()).postInternalJournal(any(), any(), any(), any(), anyString(), anyString());
     }
 
+    @Test
+    void emitsTransferSettledEventWhenAuthenticatedSubmitSettles() {
+        UUID userId = UUID.randomUUID();
+        UUID partyId = UUID.randomUUID();
+        UUID journalId = UUID.randomUUID();
+        RetailTransferRequest request = validRequest();
+        when(repository.findReplay(anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        when(identity.get("token")).thenReturn(new IdentityPrincipalClient.IdentityPrincipal(
+                userId, partyId, java.util.List.of()));
+        when(accounts.get(request.sourceAccountId(), "token"))
+                .thenReturn(new AccountEligibilityClient.AccountEligibilityResponse(
+                        request.sourceAccountId(), partyId, "PAYMENT", "VND", "ACTIVE"));
+        when(accounts.get(request.destinationAccountId(), "token"))
+                .thenReturn(new AccountEligibilityClient.AccountEligibilityResponse(
+                        request.destinationAccountId(), partyId, "PAYMENT", "VND", "ACTIVE"));
+        when(ledger.postInternalJournal(any(), any(), any(), any(), anyString(), anyString()))
+                .thenReturn(journalId);
+        when(repository.find(any())).thenAnswer(invocation -> Optional.of(new RetailTransferRecord(
+                invocation.getArgument(0), UUID.randomUUID(), RetailTransferType.INTERNAL,
+                request.sourceAccountId(), request.destinationAccountId(),
+                request.processingBranchId(), request.amount(), "VND",
+                TransferStatus.SETTLED, journalId, "corr",
+                java.time.Instant.now(), java.time.Instant.now())));
+
+        RetailTransferService service = new RetailTransferService(repository, ledger, accounts, identity);
+        RetailTransferRecord result = service.submit(request, "idem-settled", "maker", "corr", "token");
+
+        assertThat(result.status()).isEqualTo(TransferStatus.SETTLED);
+        verify(repository).insertTransferSettledEvent(
+                any(UUID.class), eq(result.transferId()), any(UUID.class),
+                eq(userId), eq("corr"), any(java.time.Instant.class));
+    }
+
     private RetailTransferRequest validRequest() {
         return new RetailTransferRequest(
                 RetailTransferType.INTERNAL,

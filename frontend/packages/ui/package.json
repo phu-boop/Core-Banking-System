@@ -19,6 +19,10 @@
       "types": "./src/access-state.tsx",
       "default": "./src/access-state.tsx"
     },
+    "./staff-unread-badge": {
+      "types": "./src/staff-unread-badge.tsx",
+      "default": "./src/staff-unread-badge.tsx"
+    },
     "./styles.css": "./src/styles.css"
   },
   "peerDependencies": {

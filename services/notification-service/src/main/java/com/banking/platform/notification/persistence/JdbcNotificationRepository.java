@@ -276,6 +276,34 @@ public class JdbcNotificationRepository implements NotificationRepository {
     }
 
     @Override
+    @Transactional
+    public boolean recordTransferSettled(UUID eventId, String consumerName, String eventType,
+                                         NotificationRequest request, UUID transferId,
+                                         Instant occurredAt) {
+        int claimed = jdbc.update("""
+                INSERT INTO notification_schema.processed_events
+                    (event_id, consumer_name, event_type)
+                VALUES (?, ?, ?)
+                ON CONFLICT (event_id, consumer_name) DO NOTHING
+                """, eventId.toString(), consumerName, eventType);
+        if (claimed == 0) {
+            return false;
+        }
+
+        jdbc.update("""
+                INSERT INTO notification_schema.notifications
+                    (notification_id, notification_key, recipient_ref, template_code,
+                     channel, correlation_id, status, resource_type, resource_id,
+                     failure_code, created_at, updated_at)
+                VALUES (?, ?, ?, ?, 'IN_APP', ?, 'DELIVERED', 'TRANSFER', ?, 'NONE', ?, ?)
+                ON CONFLICT (notification_key) DO NOTHING
+                """, UUID.randomUUID(), request.notificationKey(),
+                request.recipientRef(), request.templateCode(), request.correlationId(),
+                transferId, Timestamp.from(occurredAt), Timestamp.from(occurredAt));
+        return true;
+    }
+
+    @Override
     public List<NotificationInboxItem> findInbox(String recipientRef, int limit) {
         return jdbc.query("""
                 SELECT notification_id, template_code, resource_type, resource_id,

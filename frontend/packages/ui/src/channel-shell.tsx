@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { StaffUnreadBadge } from "./staff-unread-badge";
 
 export type ChannelNavigationItem = {
   href: string;
@@ -216,7 +217,13 @@ export function ChannelShell({
                               {shortMonogram(item.label)}
                             </span>
                             <span className="channel-nav-label">{item.label}</span>
-                            {item.badge ? <span className="channel-nav-badge">{item.badge}</span> : null}
+                            {item.badge ? (
+                              <span className="channel-nav-badge">{item.badge}</span>
+                            ) : item.href === "/inbox" ? (
+                              <span className="channel-nav-badge">
+                                <StaffUnreadBadge />
+                              </span>
+                            ) : null}
                           </Link>
                         </li>
                       );

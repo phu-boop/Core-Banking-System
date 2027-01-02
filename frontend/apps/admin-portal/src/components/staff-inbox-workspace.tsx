@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { STAFF_INBOX_UPDATED_EVENT } from "@corebank/ui/staff-unread-badge";
 import { StatusBadge } from "@corebank/ui/status-badge";
 
 type InboxItem = {
@@ -55,6 +56,7 @@ export function StaffInboxWorkspace() {
         setItems(Array.isArray(payload) ? (payload as InboxItem[]) : []);
         setError(null);
         setLoading(false);
+        window.dispatchEvent(new Event(STAFF_INBOX_UPDATED_EVENT));
       })
       .catch(() => {
         if (active) {
@@ -85,6 +87,7 @@ export function StaffInboxWorkspace() {
       setItems((current) =>
         current.map((item) => (item.notificationId === notificationId ? updated : item)),
       );
+      window.dispatchEvent(new Event(STAFF_INBOX_UPDATED_EVENT));
     } catch {
       setError("Tạm thời không kết nối được Notification Service.");
     } finally {

@@ -159,6 +159,7 @@ public class RetailTransferService {
                     idempotencyKey, correlationId);
             repository.updateStatus(transferId, TransferStatus.SETTLED, journalId);
             repository.audit(transferId, actor, "LEDGER_POST", "SETTLED", correlationId);
+            emitSettledEvent(transferId, transactionId, actorUserId, correlationId);
             return repository.find(transferId).orElseThrow();
         } catch (ServiceIdentityRejectedException exception) {
             LOGGER.error("Ledger rejected service identity; failing fast without ambiguous state, "
@@ -274,6 +275,7 @@ public class RetailTransferService {
                     idempotencyKey, correlationId);
             repository.updateStatus(transferId, TransferStatus.SETTLED, journalId);
             repository.audit(transferId, actor, "LEDGER_POST", "SETTLED", correlationId);
+            emitSettledEvent(transferId, transactionId, actorUserId, correlationId);
             return repository.find(transferId).orElseThrow();
         } catch (ServiceIdentityRejectedException exception) {
             LOGGER.error("Ledger rejected service identity during P2P transfer, transferId={}", transferId, exception);
@@ -472,7 +474,21 @@ public class RetailTransferService {
         repository.updateStatus(transferId, TransferStatus.SETTLED, journalId);
         repository.audit(transferId, actor, "LEDGER_RECONCILE",
                 "SETTLED", correlationId);
-        return get(transferId);
+        RetailTransferRecord settled = get(transferId);
+        repository.findActorUserId(transferId)
+                .ifPresent(userId -> emitSettledEvent(
+                        transferId, settled.transactionId(), userId, correlationId));
+        return settled;
+    }
+
+    private void emitSettledEvent(UUID transferId, UUID transactionId,
+                                  UUID recipientUserId, String correlationId) {
+        if (recipientUserId == null) {
+            return;
+        }
+        repository.insertTransferSettledEvent(
+                UUID.randomUUID(), transferId, transactionId,
+                recipientUserId, correlationId, Instant.now());
     }
 
     private void validate(RetailTransferRequest request) {

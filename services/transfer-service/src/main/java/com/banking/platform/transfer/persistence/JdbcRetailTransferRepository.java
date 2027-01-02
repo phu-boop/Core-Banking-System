@@ -300,6 +300,33 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
                 Timestamp.from(occurredAt), Timestamp.from(occurredAt));
     }
 
+    @Override
+    public void insertTransferSettledEvent(UUID eventId, UUID transferId, UUID transactionId,
+                                           UUID recipientUserId, String correlationId,
+                                           Instant occurredAt) {
+        jdbc.update("""
+                INSERT INTO transfer_schema.transfer_event_outbox
+                    (event_id, aggregate_id, event_type, schema_version, payload,
+                     occurred_at, status, attempt_count, next_attempt_at, created_at, updated_at)
+                VALUES (?, ?, 'TransferSettled', 1,
+                        jsonb_build_object(
+                            'eventId', ?,
+                            'eventType', 'TransferSettled',
+                            'schemaVersion', 1,
+                            'occurredAt', ?::text,
+                            'transferId', ?,
+                            'transactionId', ?,
+                            'recipientUserId', ?,
+                            'correlationId', ?
+                        ),
+                        ?, 'PENDING', 0, ?, ?, ?)
+                ON CONFLICT (aggregate_id, event_type) DO NOTHING
+                """, eventId, transferId, eventId, occurredAt.toString(), transferId,
+                transactionId, recipientUserId, correlationId,
+                Timestamp.from(occurredAt), Timestamp.from(occurredAt),
+                Timestamp.from(occurredAt), Timestamp.from(occurredAt));
+    }
+
     public void audit(UUID transferId, String actor, String action, String result,
                       String correlationId) {
         jdbc.update("""

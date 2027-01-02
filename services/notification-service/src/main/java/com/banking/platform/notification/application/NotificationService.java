@@ -5,6 +5,7 @@ import com.banking.platform.notification.domain.NotificationInboxItem;
 import com.banking.platform.notification.domain.NotificationRecord;
 import com.banking.platform.notification.domain.NotificationRequest;
 import com.banking.platform.notification.domain.TransferFailedEvent;
+import com.banking.platform.notification.domain.TransferSettledEvent;
 import com.banking.platform.notification.application.port.out.NotificationRepository;
 import java.time.Instant;
 import java.util.List;
@@ -58,6 +59,19 @@ public class NotificationService {
                 event.occurredAt());
     }
 
+    @Transactional
+    public boolean recordTransferSettled(TransferSettledEvent event) {
+        validate(event);
+        NotificationRequest request = new NotificationRequest(
+                "transfer-settled:" + event.transferId(),
+                event.recipientUserId().toString(),
+                "TRANSFER_SETTLED",
+                "IN_APP",
+                event.correlationId());
+        return repository.recordTransferSettled(event.eventId(), "transfer-settled-inbox-v1",
+                event.eventType(), request, event.transferId(), event.occurredAt());
+    }
+
     @Transactional(readOnly = true)
     public List<NotificationInboxItem> inbox(String recipientRef, int limit) {
         if (recipientRef == null || recipientRef.isBlank()) {
@@ -88,6 +102,19 @@ public class NotificationService {
                 || !"INSUFFICIENT_FUNDS".equals(event.failureCode())
                 || event.correlationId() == null || event.correlationId().isBlank()) {
             throw new IllegalArgumentException("Invalid TransferFailed event");
+        }
+    }
+
+    private void validate(TransferSettledEvent event) {
+        if (event == null || event.eventId() == null
+                || !"TransferSettled".equals(event.eventType())
+                || event.schemaVersion() != 1
+                || event.occurredAt() == null
+                || event.transferId() == null
+                || event.transactionId() == null
+                || event.recipientUserId() == null
+                || event.correlationId() == null || event.correlationId().isBlank()) {
+            throw new IllegalArgumentException("Invalid TransferSettled event");
         }
     }
 
