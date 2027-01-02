@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -35,22 +36,32 @@ public class ApprovalEnforcedTransferService {
     private final CorporateApprovalClient corporate;
     private final ExecutionAdapter executionAdapter;
     private final PaymentSubmissionClient payment;
+    private final TransferPolicyService policies;
 
     public ApprovalEnforcedTransferService(TransferRepository repository,
                                            CorporateApprovalClient corporate,
                                            ExecutionAdapter executionAdapter) {
-        this(repository, corporate, executionAdapter, null);
+        this(repository, corporate, executionAdapter, null, null);
+    }
+
+    public ApprovalEnforcedTransferService(TransferRepository repository,
+                                           CorporateApprovalClient corporate,
+                                           ExecutionAdapter executionAdapter,
+                                           PaymentSubmissionClient payment) {
+        this(repository, corporate, executionAdapter, payment, null);
     }
 
     @Autowired
     public ApprovalEnforcedTransferService(TransferRepository repository,
                                            CorporateApprovalClient corporate,
                                            ExecutionAdapter executionAdapter,
-                                           PaymentSubmissionClient payment) {
+                                           PaymentSubmissionClient payment,
+                                           TransferPolicyService policies) {
         this.repository = repository;
         this.corporate = corporate;
         this.executionAdapter = executionAdapter;
         this.payment = payment;
+        this.policies = policies;
     }
 
     @Transactional
@@ -68,6 +79,12 @@ public class ApprovalEnforcedTransferService {
                 return repository.find(replay.get().transferId())
                         .orElseThrow(() -> new NotFoundException(replay.get().transferId()));
             }
+        }
+
+        if (policies != null) {
+            policies.enforceCorporateLimit(
+                    request.organizationId(), request.operationType(),
+                    request.amount(), request.currency());
         }
 
         UUID transferId = UUID.randomUUID();
@@ -95,6 +112,36 @@ public class ApprovalEnforcedTransferService {
     @Transactional(readOnly = true)
     public TransferRecord get(UUID transferId) {
         return repository.find(transferId).orElseThrow(() -> new NotFoundException(transferId));
+    }
+
+    @Transactional(readOnly = true)
+    public TransferPageResponse listByOrganization(
+            UUID organizationId, String rawStatus, int page, int size) {
+        if (organizationId == null) {
+            throw new TransferExceptions.ValidationException("organizationId is required");
+        }
+        if (page < 0 || page > 10_000) {
+            throw new TransferExceptions.ValidationException("page must be between 0 and 10000");
+        }
+        if (size < 1 || size > 100) {
+            throw new TransferExceptions.ValidationException("size must be between 1 and 100");
+        }
+        TransferStatus status = null;
+        if (rawStatus != null && !rawStatus.isBlank()) {
+            try {
+                status = TransferStatus.valueOf(rawStatus.trim());
+            } catch (IllegalArgumentException exception) {
+                throw new TransferExceptions.ValidationException("Unsupported transfer status");
+            }
+        }
+        int offset = page * size;
+        List<TransferRecord> items = repository.findByOrganization(organizationId, status, offset, size);
+        long total = repository.countByOrganization(organizationId, status);
+        return new TransferPageResponse(items, page, size, total);
+    }
+
+    public record TransferPageResponse(
+            List<TransferRecord> items, int page, int size, long total) {
     }
 
     @Transactional

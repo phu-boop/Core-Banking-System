@@ -61,12 +61,37 @@ public class ChannelAuthorizationService {
         }
     }
 
+    public void requireActivePrincipal(Jwt jwt) {
+        activePrincipal(jwt);
+    }
+
+    public void requirePolicyAdmin(Jwt jwt) {
+        IdentityPrincipalClient.IdentityPrincipal principal = activePrincipal(jwt);
+        boolean allowed = principal.grants().stream().anyMatch(grant ->
+                grant != null && (
+                        "transfer-policy:manage".equals(grant.permission())
+                                || "system:admin".equals(grant.permission())));
+        if (!allowed) {
+            throw new AccessDeniedException("Transfer policy management permission is required");
+        }
+    }
+
     public void requireTransferRead(Jwt jwt, UUID organizationId, boolean submittedByCaller) {
         IdentityPrincipalClient.IdentityPrincipal principal = activePrincipal(jwt);
         if (!submittedByCaller
                 && !hasScopedIdentityGrant(
                         principal, "transfer:read", "ORGANIZATION", organizationId)) {
             throw new AccessDeniedException("Transfer read permission is required");
+        }
+    }
+
+    public void requireOrganizationList(Jwt jwt, UUID organizationId) {
+        IdentityPrincipalClient.IdentityPrincipal principal = activePrincipal(jwt);
+        boolean allowed = hasScopedIdentityGrant(principal, "transfer:read", "ORGANIZATION", organizationId)
+                || hasScopedIdentityGrant(principal, "transfer:submit", "ORGANIZATION", organizationId)
+                || hasScopedIdentityGrant(principal, "approval-request:submit", "ORGANIZATION", organizationId);
+        if (!allowed) {
+            throw new AccessDeniedException("Organization transfer read/submit permission is required");
         }
     }
 

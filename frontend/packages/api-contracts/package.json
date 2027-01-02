@@ -46,6 +46,30 @@
     "./teller-cash": {
       "types": "./src/teller-cash.d.mts",
       "import": "./src/teller-cash.mjs"
+    },
+    "./retail-history": {
+      "types": "./src/retail-history.d.mts",
+      "import": "./src/retail-history.mjs"
+    },
+    "./staff-account": {
+      "types": "./src/staff-account.d.mts",
+      "import": "./src/staff-account.mjs"
+    },
+    "./payment-ops": {
+      "types": "./src/payment-ops.d.mts",
+      "import": "./src/payment-ops.mjs"
+    },
+    "./corporate-org": {
+      "types": "./src/corporate-org.d.mts",
+      "import": "./src/corporate-org.mjs"
+    },
+    "./role-management": {
+      "types": "./src/role-management.d.mts",
+      "import": "./src/role-management.mjs"
+    },
+    "./identity-directory": {
+      "types": "./src/identity-directory.d.mts",
+      "import": "./src/identity-directory.mjs"
     }
   },
   "scripts": {

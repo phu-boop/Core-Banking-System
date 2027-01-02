@@ -7,6 +7,8 @@ import com.banking.platform.transfer.domain.RetailTransferType;
 import com.banking.platform.transfer.domain.TransferStatus;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -70,6 +72,82 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
                        failure_code
                 FROM transfer_schema.retail_transfer WHERE transfer_id = ?
                 """, rs -> rs.next() ? Optional.of(map(rs)) : Optional.empty(), transferId);
+    }
+
+    @Override
+    public List<RetailTransferRecord> findByActor(
+            String actorSubject,
+            UUID accountId,
+            TransferStatus status,
+            Instant from,
+            Instant to,
+            int offset,
+            int limit) {
+        List<Object> params = new ArrayList<>();
+        String where = buildActorWhere(actorSubject, accountId, status, from, to, params);
+        params.add(limit);
+        params.add(offset);
+        String sql = """
+                SELECT rt.transfer_id, rt.transaction_id, rt.operation_type,
+                       rt.source_account_id, rt.destination_account_id, rt.processing_branch_id,
+                       rt.amount, rt.currency, rt.status, rt.ledger_journal_id,
+                       rt.correlation_id, rt.created_at, rt.updated_at, rt.failure_code
+                FROM transfer_schema.retail_transfer rt
+                """ + where + """
+                 ORDER BY rt.created_at DESC, rt.transfer_id DESC
+                LIMIT ? OFFSET ?
+                """;
+        return jdbc.query(sql, (rs, rowNum) -> map(rs), params.toArray());
+    }
+
+    @Override
+    public long countByActor(
+            String actorSubject,
+            UUID accountId,
+            TransferStatus status,
+            Instant from,
+            Instant to) {
+        List<Object> params = new ArrayList<>();
+        String where = buildActorWhere(actorSubject, accountId, status, from, to, params);
+        String sql = "SELECT count(*) FROM transfer_schema.retail_transfer rt " + where;
+        Long count = jdbc.queryForObject(sql, Long.class, params.toArray());
+        return count == null ? 0L : count;
+    }
+
+    private String buildActorWhere(
+            String actorSubject,
+            UUID accountId,
+            TransferStatus status,
+            Instant from,
+            Instant to,
+            List<Object> params) {
+        StringBuilder where = new StringBuilder("""
+                WHERE EXISTS (
+                    SELECT 1
+                    FROM transfer_schema.retail_transfer_idempotency i
+                    WHERE i.transfer_id = rt.transfer_id
+                      AND i.actor_subject = ?
+                )
+                """);
+        params.add(actorSubject);
+        if (accountId != null) {
+            where.append(" AND (rt.source_account_id = ? OR rt.destination_account_id = ?)");
+            params.add(accountId);
+            params.add(accountId);
+        }
+        if (status != null) {
+            where.append(" AND rt.status = ?");
+            params.add(status.name());
+        }
+        if (from != null) {
+            where.append(" AND rt.created_at >= ?");
+            params.add(Timestamp.from(from));
+        }
+        if (to != null) {
+            where.append(" AND rt.created_at <= ?");
+            params.add(Timestamp.from(to));
+        }
+        return where.toString();
     }
 
     @Override

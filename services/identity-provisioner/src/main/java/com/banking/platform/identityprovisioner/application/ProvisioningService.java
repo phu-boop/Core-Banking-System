@@ -1,9 +1,12 @@
 package com.banking.platform.identityprovisioner.application;
 
+import com.banking.platform.identityprovisioner.domain.AssignableRoleVersionListResponse;
+import com.banking.platform.identityprovisioner.domain.AssignableRoleVersionResponse;
 import com.banking.platform.identityprovisioner.domain.ProvisioningCommand;
 import com.banking.platform.identityprovisioner.domain.ProvisioningPreview;
 import com.banking.platform.identityprovisioner.domain.ProvisioningResponse;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository;
+import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.AssignmentSummary;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.Operator;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.RoleVersion;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.StoredRequest;
@@ -18,6 +21,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -95,6 +99,54 @@ public class ProvisioningService {
                 .orElseThrow(() -> failure(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND",
                         "Provisioning request was not found"))
                 .response();
+    }
+
+    @Transactional(readOnly = true)
+    public AssignableRoleVersionListResponse listAssignableRoleVersions(Jwt actor) {
+        requireActiveOperator(actor);
+        List<AssignableRoleVersionResponse> items = repository.findAssignableRoleVersions()
+                .stream()
+                .map(rv -> new AssignableRoleVersionResponse(
+                        rv.roleVersionId(),
+                        rv.roleCode(),
+                        rv.displayName(),
+                        rv.category(),
+                        rv.version(),
+                        rv.status()))
+                .toList();
+        return new AssignableRoleVersionListResponse(items);
+    }
+
+    @Transactional(readOnly = true)
+    public ProvisioningRequestPage listRequests(String status, int page, int size, Jwt actor) {
+        requireActiveOperator(actor);
+        if (page < 0 || page > 10_000) {
+            throw failure(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "page must be 0..10000");
+        }
+        if (size < 1 || size > 100) {
+            throw failure(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "size must be 1..100");
+        }
+        String normalizedStatus = status == null || status.isBlank() ? null : status.trim().toUpperCase(java.util.Locale.ROOT);
+        int offset = page * size;
+        List<ProvisioningResponse> items = repository.listRequests(normalizedStatus, offset, size)
+                .stream()
+                .map(StoredRequest::response)
+                .toList();
+        long total = repository.countRequests(normalizedStatus);
+        return new ProvisioningRequestPage(items, page, size, total);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AssignmentSummary> listActiveAssignments(UUID userId, Jwt actor) {
+        requireActiveOperator(actor);
+        if (userId == null) {
+            throw failure(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "userId is required");
+        }
+        return repository.findActiveAssignmentsByUser(userId);
+    }
+
+    public record ProvisioningRequestPage(
+            List<ProvisioningResponse> items, int page, int size, long total) {
     }
 
     @Transactional

@@ -1,5 +1,6 @@
 package com.banking.platform.transfer.application;
 
+import com.banking.platform.transfer.domain.RetailTransferPageResponse;
 import com.banking.platform.transfer.domain.RetailTransferRecord;
 import com.banking.platform.transfer.domain.RetailTransferRequest;
 import com.banking.platform.transfer.domain.TransferStatus;
@@ -14,7 +15,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,26 +33,42 @@ import org.springframework.beans.factory.annotation.Autowired;
 @Service
 public class RetailTransferService {
     private static final String OPERATION = "retail-internal-transfer";
+    private static final Set<TransferStatus> RETAIL_HISTORY_STATUSES = Set.of(
+            TransferStatus.ACCEPTED,
+            TransferStatus.PROCESSING,
+            TransferStatus.UNKNOWN,
+            TransferStatus.SETTLED,
+            TransferStatus.FAILED);
     private static final Logger LOGGER = LoggerFactory.getLogger(RetailTransferService.class);
     private final RetailTransferRepository repository;
     private final LedgerExecutionClient ledger;
     private final AccountEligibilityClient accounts;
     private final IdentityPrincipalClient identity;
+    private final TransferPolicyService policies;
 
     public RetailTransferService(RetailTransferRepository repository,
                                  LedgerExecutionClient ledger) {
-        this(repository, ledger, null, null);
+        this(repository, ledger, null, null, null);
+    }
+
+    public RetailTransferService(RetailTransferRepository repository,
+                                 LedgerExecutionClient ledger,
+                                 AccountEligibilityClient accounts,
+                                 IdentityPrincipalClient identity) {
+        this(repository, ledger, accounts, identity, null);
     }
 
     @Autowired
     public RetailTransferService(RetailTransferRepository repository,
                                  LedgerExecutionClient ledger,
                                  AccountEligibilityClient accounts,
-                                 IdentityPrincipalClient identity) {
+                                 IdentityPrincipalClient identity,
+                                 TransferPolicyService policies) {
         this.repository = repository;
         this.ledger = ledger;
         this.accounts = accounts;
         this.identity = identity;
+        this.policies = policies;
     }
 
     @Transactional
@@ -106,6 +125,9 @@ public class RetailTransferService {
                         "Only VND account transfers are supported");
             }
         }
+        if (policies != null) {
+            policies.enforceRetailLimit(request.sourceAccountId(), request.amount());
+        }
 
         UUID transferId = UUID.randomUUID();
         UUID transactionId = UUID.randomUUID();
@@ -156,6 +178,43 @@ public class RetailTransferService {
     public RetailTransferRecord get(UUID transferId) {
         return repository.find(transferId)
                 .orElseThrow(() -> new TransferExceptions.NotFoundException(transferId));
+    }
+
+    @Transactional(readOnly = true)
+    public RetailTransferPageResponse listByActor(
+            String actorSubject,
+            UUID accountId,
+            String rawStatus,
+            Instant from,
+            Instant to,
+            int page,
+            int size) {
+        if (page < 0 || page > 10_000) {
+            throw new TransferExceptions.ValidationException("page must be between 0 and 10000");
+        }
+        if (size < 1 || size > 100) {
+            throw new TransferExceptions.ValidationException("size must be between 1 and 100");
+        }
+        TransferStatus status = null;
+        if (rawStatus != null && !rawStatus.isBlank()) {
+            try {
+                status = TransferStatus.valueOf(rawStatus.trim());
+            } catch (IllegalArgumentException exception) {
+                throw new TransferExceptions.ValidationException("Unsupported transfer status");
+            }
+            if (!RETAIL_HISTORY_STATUSES.contains(status)) {
+                throw new TransferExceptions.ValidationException(
+                        "Unsupported retail transfer status");
+            }
+        }
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new TransferExceptions.ValidationException("from must not be after to");
+        }
+        int offset = page * size;
+        List<RetailTransferRecord> items = repository.findByActor(
+                actorSubject, accountId, status, from, to, offset, size);
+        long total = repository.countByActor(actorSubject, accountId, status, from, to);
+        return new RetailTransferPageResponse(items, page, size, total);
     }
 
     @Transactional(readOnly = true)

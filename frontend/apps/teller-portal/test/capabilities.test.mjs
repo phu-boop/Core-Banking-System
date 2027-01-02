@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { tellerCapabilities } from "../src/lib/capabilities.mjs";
 
-test("teller navigation is explicit and each workflow has a backend prerequisite", () => {
+test("teller navigation is explicit and each capability carries structured metadata", () => {
   assert.deepEqual(Object.keys(tellerCapabilities).sort(), [
     "accounts",
     "cash/deposit",
@@ -20,7 +20,11 @@ test("teller navigation is explicit and each workflow has a backend prerequisite
   }
 });
 
-test("financial operations remain blocked until their backend contracts exist", () => {
-  assert.match(tellerCapabilities["cash/deposit"].reason, /Chưa có API cash deposit/);
-  assert.match(tellerCapabilities["cash/withdrawal"].reason, /Chưa có API cash withdrawal/);
+test("teller cash and lookup workflows are marked implemented", () => {
+  assert.equal(tellerCapabilities.customers.status, "IMPLEMENTED");
+  assert.equal(tellerCapabilities.accounts.status, "IMPLEMENTED");
+  assert.equal(tellerCapabilities["cash/deposit"].status, "IMPLEMENTED");
+  assert.equal(tellerCapabilities["cash/withdrawal"].status, "IMPLEMENTED");
+  assert.equal(tellerCapabilities.receipts.status, "IMPLEMENTED");
+  assert.equal(tellerCapabilities.history.status, "IMPLEMENTED");
 });

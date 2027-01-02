@@ -3,6 +3,7 @@ package com.banking.platform.identity.web;
 import com.banking.platform.identity.application.IdentityPrincipalService;
 import com.banking.platform.identity.application.IdentityUserDirectoryService;
 import com.banking.platform.identity.domain.IdentityPrincipalResponse;
+import com.banking.platform.identity.domain.IdentityStatus;
 import com.banking.platform.identity.domain.PrivateIdentityPrincipalResponse;
 import com.banking.platform.identity.domain.IdentityUserDirectoryResponse;
 import java.util.UUID;
@@ -49,6 +50,22 @@ public class IdentityPrincipalController {
         }
         return identityUserDirectoryService.search(
                 jwt.getIssuer().toString(), jwt.getSubject(), userId, offset, limit);
+    }
+
+    @GetMapping("/v1/identity/admin/users")
+    @PreAuthorize("hasAuthority('identity-admin-directory-reader')")
+    public IdentityUserDirectoryResponse adminUserDirectory(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID userId,
+            @RequestParam(required = false) IdentityStatus status,
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(defaultValue = "50") int limit) {
+        if (offset < 0 || offset > 10_000 || limit < 1 || limit > 100) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "offset must be 0..10000 and limit must be 1..100");
+        }
+        return identityUserDirectoryService.searchForAdmin(
+                jwt.getIssuer().toString(), jwt.getSubject(), userId, status, offset, limit);
     }
 
     @PostMapping("/internal/v1/principals:resolve")

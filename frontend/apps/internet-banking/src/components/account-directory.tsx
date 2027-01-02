@@ -156,7 +156,11 @@ export function AccountDirectory({ limit }: { limit?: number }) {
               <tbody>
                 {state.accounts.slice(0, limit).map((account) => (
                   <tr key={account.accountId}>
-                    <td><code>{account.maskedAccountNumber}</code></td>
+                    <td>
+                      <Link className="link-button" href={`/accounts/${account.accountId}`}>
+                        <code>{account.maskedAccountNumber}</code>
+                      </Link>
+                    </td>
                     <td>{account.accountType} · {account.currency}</td>
                     <td><PostedBalance account={account} /></td>
                     <td>
@@ -176,7 +180,7 @@ export function AccountDirectory({ limit }: { limit?: number }) {
             </div>
           ) : null}
           <p className="muted-note" style={{ padding: "0 20px 16px" }}>
-            Đây là số dư đã ghi sổ từ Ledger, không phải số dư khả dụng. Lịch sử giao dịch chưa có API.
+            Đây là số dư đã ghi sổ từ Ledger, không phải số dư khả dụng. Bấm vào số tài khoản để xem chi tiết và lịch sử giao dịch.
           </p>
         </>
       )}

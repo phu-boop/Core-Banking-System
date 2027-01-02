@@ -6,6 +6,7 @@ import com.banking.platform.transfer.domain.TransferRecord;
 import com.banking.platform.transfer.domain.TransferStatus;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -51,6 +52,36 @@ public class JdbcTransferRepository implements TransferRepository {
     public Optional<TransferRecord> find(UUID transferId) {
         return jdbc.query("SELECT * FROM transfer_schema.transfers WHERE transfer_id=?",
                 rs -> rs.next() ? Optional.of(map(rs)) : Optional.empty(), transferId);
+    }
+
+    @Override
+    public List<TransferRecord> findByOrganization(
+            UUID organizationId, TransferStatus status, int offset, int limit) {
+        if (status != null) {
+            return jdbc.query(
+                    "SELECT * FROM transfer_schema.transfers WHERE organization_id=? AND status=? "
+                            + "ORDER BY created_at DESC, transfer_id DESC LIMIT ? OFFSET ?",
+                    (rs, rowNum) -> map(rs), organizationId, status.name(), limit, offset);
+        }
+        return jdbc.query(
+                "SELECT * FROM transfer_schema.transfers WHERE organization_id=? "
+                        + "ORDER BY created_at DESC, transfer_id DESC LIMIT ? OFFSET ?",
+                (rs, rowNum) -> map(rs), organizationId, limit, offset);
+    }
+
+    @Override
+    public long countByOrganization(UUID organizationId, TransferStatus status) {
+        Long count;
+        if (status != null) {
+            count = jdbc.queryForObject(
+                    "SELECT count(*) FROM transfer_schema.transfers WHERE organization_id=? AND status=?",
+                    Long.class, organizationId, status.name());
+        } else {
+            count = jdbc.queryForObject(
+                    "SELECT count(*) FROM transfer_schema.transfers WHERE organization_id=?",
+                    Long.class, organizationId);
+        }
+        return count == null ? 0L : count;
     }
 
     public void updateApproval(UUID transferId, UUID approvalRequestId, Integer policyVersion,

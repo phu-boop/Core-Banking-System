@@ -117,6 +117,47 @@ public class JdbcIdentityUserDirectoryRepository implements IdentityUserDirector
     }
 
     @Override
+    public List<IdentityMapping> findAllForAdmin(
+            UUID targetUserId, IdentityStatus status, int offset, int limit) {
+        List<Object> params = new ArrayList<>();
+        String where = buildAdminWhere(targetUserId, status, params);
+        params.add(limit);
+        params.add(offset);
+        return jdbcTemplate.query("""
+                SELECT mapping.user_id, mapping.party_id, mapping.status
+                FROM identity_schema.user_identity mapping
+                """ + where + """
+                ORDER BY mapping.user_id
+                LIMIT ? OFFSET ?
+                """, IDENTITY_MAPPING_ROW_MAPPER, params.toArray());
+    }
+
+    @Override
+    public long countAllForAdmin(UUID targetUserId, IdentityStatus status) {
+        List<Object> params = new ArrayList<>();
+        String where = buildAdminWhere(targetUserId, status, params);
+        Long count = jdbcTemplate.queryForObject("""
+                SELECT count(*)
+                FROM identity_schema.user_identity mapping
+                """ + where, Long.class, params.toArray());
+        return count == null ? 0 : count;
+    }
+
+    private String buildAdminWhere(
+            UUID targetUserId, IdentityStatus status, List<Object> params) {
+        List<String> clauses = new ArrayList<>();
+        if (targetUserId != null) {
+            clauses.add("mapping.user_id = ?");
+            params.add(targetUserId);
+        }
+        if (status != null) {
+            clauses.add("mapping.status = ?");
+            params.add(status.name());
+        }
+        return clauses.isEmpty() ? "" : "WHERE " + String.join(" AND ", clauses) + " ";
+    }
+
+    @Override
     public Map<UUID, List<IdentityRoleAssignmentSummary>> findAssignments(List<UUID> userIds) {
         if (userIds.isEmpty()) {
             return Map.of();

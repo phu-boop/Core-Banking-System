@@ -34,6 +34,12 @@ export function BranchManagementWorkspace() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [createSuccess, setCreateSuccess] = useState<string | null>(null);
 
+  const [editName, setEditName] = useState("");
+  const [editStatus, setEditStatus] = useState<BranchStatus>("ACTIVE");
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editSuccess, setEditSuccess] = useState<string | null>(null);
+
   const loadBranches = useCallback(async (targetPage: number, targetStatus: "" | BranchStatus) => {
     setLoading(true);
     setListError(null);
@@ -100,6 +106,39 @@ export function BranchManagementWorkspace() {
       return;
     }
     setSelected(parsed);
+    setEditName(parsed.name);
+    setEditStatus(parsed.status);
+    setEditError(null);
+    setEditSuccess(null);
+  }
+
+  async function handleUpdateBranch(event: FormEvent) {
+    event.preventDefault();
+    if (!selected) return;
+    setEditError(null);
+    setEditSuccess(null);
+    if (!editName.trim() || editName.trim().length > 120) {
+      setEditError("Tên chi nhánh bắt buộc và tối đa 120 ký tự.");
+      return;
+    }
+    setEditBusy(true);
+    const result = await requestBranchBff(`/api/branches/${selected.branchId}`, {
+      method: "PATCH",
+      body: { name: editName.trim(), status: editStatus },
+    });
+    setEditBusy(false);
+    if (!result.ok) {
+      setEditError(branchErrorMessage(result.problem?.code, result.error));
+      return;
+    }
+    const updated = parseBranch(result.payload);
+    if (!updated) {
+      setEditError(branchErrorMessage(undefined, "invalid_response"));
+      return;
+    }
+    setSelected(updated);
+    setEditSuccess(`Đã cập nhật chi nhánh ${updated.code} (${updated.status}).`);
+    await loadBranches(page, statusFilter);
   }
 
   async function handleCreate(event: FormEvent) {
@@ -300,6 +339,38 @@ export function BranchManagementWorkspace() {
             <dt className="muted">Tạo lúc</dt><dd>{formatTimestamp(selected.createdAt)}</dd>
             <dt className="muted">Cập nhật lúc</dt><dd>{formatTimestamp(selected.updatedAt)}</dd>
           </dl>
+          <form onSubmit={handleUpdateBranch} className="bank-form" style={{ marginTop: "1rem", borderTop: "1px solid var(--border, #d8dee6)", paddingTop: "1rem" }}>
+            <div style={{ display: "grid", gap: "0.9rem", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+              <label className="form-field">
+                <span>Tên chi nhánh mới</span>
+                <input
+                  className="bank-input"
+                  maxLength={120}
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  required
+                />
+              </label>
+              <label className="form-field">
+                <span>Trạng thái</span>
+                <select
+                  className="bank-input"
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value as BranchStatus)}
+                >
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="INACTIVE">INACTIVE</option>
+                </select>
+              </label>
+            </div>
+            <div style={{ marginTop: "0.75rem" }}>
+              <button className="bank-button" type="submit" disabled={editBusy}>
+                {editBusy ? "Đang lưu..." : "Lưu thay đổi"}
+              </button>
+            </div>
+            {editError ? <p className="field-error" role="alert" style={{ marginTop: "0.5rem" }}>{editError}</p> : null}
+            {editSuccess ? <p role="status" style={{ marginTop: "0.5rem", fontWeight: 600 }}>{editSuccess}</p> : null}
+          </form>
         </section>
       ) : null}
     </div>

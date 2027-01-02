@@ -38,7 +38,12 @@ Status dưới đây phân biệt requirement được xác nhận với thiết
 - **MANDATORY:** phải có idempotency và concurrency control để chống trùng và double spending.
 - **MANDATORY:** phân biệt `accepted`, `processing`, `settled`, `failed` và trạng thái external outcome chưa xác định.
 - **MANDATORY:** timeout không đồng nghĩa giao dịch thất bại; external outcome có thể chưa xác định cho đến khi được đối soát/xác minh.
-- **OPEN:** transaction limits, business-day/cutoff, phí, transfer cancellation, settlement, reversal và reconciliation.
+- **ACCEPTED (MVP Baseline — `transfer-service` `V8__create_limits_and_fees.sql`):**
+  - `INTERNAL`: tối đa `100,000,000 VND`/lần, `500,000,000 VND`/ngày; phí **0 VND** (`FIXED`).
+  - `INTERBANK`: tối đa `500,000,000 VND`/lần, `2,000,000,000 VND`/ngày; phí tham chiếu **11,000 VND** (`FIXED`).
+  - `CORPORATE_OUTBOUND`: tối đa `2,000,000,000 VND`/lần, `10,000,000,000 VND`/ngày; phí **0.05%** (`PERCENT`, min `10,000 VND`, max `500,000 VND`).
+  - Tổng hạn mức ngày tính theo múi giờ `Asia/Ho_Chi_Minh`. Phí hiện được tính toán/báo giá minh bạch; bút toán thu phí GL riêng sẽ bật khi GL fee account được cấp.
+- **OPEN:** business-day/cutoff, transfer cancellation policy, settlement, reversal và reconciliation chi tiết.
 - **OPEN:** protocol, provider, callback/query semantics và timeout policy của interbank network.
 - Contract và status mapping xem [API Contracts](../api/API-CONTRACTS.md) và [Event Contracts](../architecture/EVENT-CONTRACTS.md).
 

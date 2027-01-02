@@ -402,6 +402,17 @@
       "directAccessGrantsEnabled": false
     },
     {
+      "clientId": "identity-service",
+      "name": "Identity Service Resource Server",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "bearerOnly": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
       "clientId": "cash-service",
       "name": "Cash Service Resource Server",
       "enabled": true,
@@ -600,6 +611,12 @@
         {
           "name": "approver",
           "description": "May approve Identity provisioning requests submitted by another operator"
+        }
+      ],
+      "identity-service": [
+        {
+          "name": "identity-admin-directory-reader",
+          "description": "May query the Admin Portal Identity user directory"
         }
       ],
       "core-banking-web": [

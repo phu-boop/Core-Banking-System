@@ -46,11 +46,11 @@ export function parseBranchPage(value: unknown): BranchPage | null;
 export function requestBranchApi(
   url: string,
   accessToken: string,
-  options?: { method?: "GET" | "POST"; body?: unknown; correlationId?: string; fetchImpl?: typeof fetch },
+  options?: { method?: "GET" | "POST" | "PATCH"; body?: unknown; correlationId?: string; fetchImpl?: typeof fetch },
 ): Promise<BranchApiResult>;
 export function requestBranchBff(
   path: string,
-  options?: { method?: "GET" | "POST"; body?: unknown; fetchImpl?: typeof fetch },
+  options?: { method?: "GET" | "POST" | "PATCH"; body?: unknown; fetchImpl?: typeof fetch },
 ): Promise<BranchApiResult>;
 export function branchStatusTone(status: BranchStatus): "success" | "neutral";
 export function branchErrorMessage(code?: string, fallback?: string): string;

@@ -16,4 +16,8 @@ public interface BranchRepository {
                         boolean allBranches, List<UUID> branchIds);
 
     void recordCreateAudit(String actor, UUID branchId, String correlationId);
+
+    Optional<BranchResponse> update(UUID branchId, String name, BranchStatus status);
+
+    void recordUpdateAudit(String actor, UUID branchId, String correlationId);
 }

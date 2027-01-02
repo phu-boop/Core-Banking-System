@@ -1,25 +1,77 @@
 {
-  "$comment": "T4 interim coverage-signal baseline (JUnit execution counts + required high-risk test classes), explicitly recalibrated after T5.2 P0 file-based interaction fixtures and the approved LedgerSecurityProperties URI-validation restore. This is NOT code coverage; JaCoCo line/branch floors remain deferred until the plugin is available offline. Updating any floor requires an explicit reviewed change.",
+  "$comment": "T4 interim coverage-signal baseline (JUnit execution counts + required high-risk test classes), explicitly recalibrated after T5.2 P1 file-based interaction fixtures (transfer detail/reconcile + BFF failure-mapping). Includes reactor modules present in this workspace (including cash-service and identity-service). This is NOT code coverage; JaCoCo line/branch floors remain deferred until the plugin is available offline. Updating any floor requires an explicit reviewed change.",
   "version": 1,
-  "calibratedFrom": "2026-12-31 clean-env ./mvnw -o -B -ntp clean verify (T5.2 P0 interaction fixtures)",
-  "totalFloor": 382,
+  "calibratedFrom": "2027-01-02 clean-env ./mvnw -o -B -ntp clean verify (BUILD SUCCESS) + targeted offline verify for identity-provisioner/cash-service/identity-service to restore module report XMLs after reactor run; gate PASSED",
+  "totalFloor": 412,
   "modules": {
-    "platform-error-contract": { "unit": 17, "integration": 0 },
-    "services/account-service": { "unit": 35, "integration": 24 },
-    "services/api-docs-service": { "unit": 6, "integration": 0 },
-    "services/audit-service": { "unit": 4, "integration": 4 },
-    "services/branch-service": { "unit": 8, "integration": 7 },
-    "services/corporate-service": { "unit": 3, "integration": 20 },
-    "services/identity-provisioner": { "unit": 14, "integration": 35 },
-    "services/identity-service": { "unit": 14, "integration": 17 },
-    "services/ledger-service": { "unit": 11, "integration": 6 },
-    "services/notification-service": { "unit": 11, "integration": 9 },
-    "services/party-service": { "unit": 4, "integration": 9 },
-    "services/payment-service": { "unit": 13, "integration": 7 },
-    "services/reporting-service": { "unit": 7, "integration": 10 },
-    "services/service-template": { "unit": 7, "integration": 10 },
-    "services/transfer-service": { "unit": 45, "integration": 12 },
-    "tools/identity-provisioner-cli": { "unit": 13, "integration": 0 }
+    "platform-error-contract": {
+      "unit": 17,
+      "integration": 0
+    },
+    "services/account-service": {
+      "unit": 35,
+      "integration": 30
+    },
+    "services/api-docs-service": {
+      "unit": 6,
+      "integration": 0
+    },
+    "services/audit-service": {
+      "unit": 4,
+      "integration": 5
+    },
+    "services/branch-service": {
+      "unit": 8,
+      "integration": 7
+    },
+    "services/cash-service": {
+      "unit": 4,
+      "integration": 3
+    },
+    "services/corporate-service": {
+      "unit": 3,
+      "integration": 20
+    },
+    "services/identity-provisioner": {
+      "unit": 14,
+      "integration": 36
+    },
+    "services/identity-service": {
+      "unit": 14,
+      "integration": 17
+    },
+    "services/ledger-service": {
+      "unit": 11,
+      "integration": 6
+    },
+    "services/notification-service": {
+      "unit": 11,
+      "integration": 9
+    },
+    "services/party-service": {
+      "unit": 4,
+      "integration": 11
+    },
+    "services/payment-service": {
+      "unit": 17,
+      "integration": 10
+    },
+    "services/reporting-service": {
+      "unit": 7,
+      "integration": 11
+    },
+    "services/service-template": {
+      "unit": 7,
+      "integration": 10
+    },
+    "services/transfer-service": {
+      "unit": 48,
+      "integration": 14
+    },
+    "tools/identity-provisioner-cli": {
+      "unit": 13,
+      "integration": 0
+    }
   },
   "requiredTestClasses": [
     "com.banking.platform.error.contract.BankingProblemContractTests",

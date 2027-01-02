@@ -25,19 +25,21 @@ export default async function AdminHome() {
       <div className="capability-list">
         <Link className="capability-card" href="/user-provisioning">
           <StatusBadge tone="success">WORKFLOW</StatusBadge>
-          <StatusBadge>PHASE 3</StatusBadge>
+          <StatusBadge>IMPLEMENTED</StatusBadge>
           <strong>Duyệt yêu cầu tạo user</strong>
           <span>Branch Manager xem danh sách và APPROVE/REJECT kèm lý do; backend kiểm tra grant và maker-checker.</span>
         </Link>
         <Link className="capability-card" href="/user-provisioning/operations">
           <StatusBadge tone="success">WORKFLOW</StatusBadge>
-          <StatusBadge>PHASE 3</StatusBadge>
+          <StatusBadge>IMPLEMENTED</StatusBadge>
           <strong>Vận hành IAM (apply/activate)</strong>
           <span>Operator apply yêu cầu đã duyệt và activate user; hiển thị rõ lỗi 403/409/422/503 từ backend.</span>
         </Link>
         {Object.entries(adminCapabilities).map(([feature, capability]) => (
           <Link className="capability-card" href={`/${feature}`} key={feature}>
-            <StatusBadge tone="warning">BLOCKED</StatusBadge>
+            <StatusBadge tone={capability.status === "IMPLEMENTED" ? "success" : "warning"}>
+              {capability.status === "IMPLEMENTED" ? "WORKFLOW" : "PARTIAL"}
+            </StatusBadge>
             <StatusBadge>{capability.status}</StatusBadge>
             <strong>{capability.title}</strong>
             <span>{capability.summary}</span>

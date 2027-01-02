@@ -164,6 +164,29 @@ export async function internalTransferInteraction({ getToken, origin, authUrl, g
   return jsonResult({ transfer }, result.status === 201 ? 201 : 200);
 }
 
+export async function internalTransferDetailInteraction({ getToken, transferId, backend }) {
+  if (!isUuid(transferId)) return jsonResult({ error: "not_found" }, 404);
+  const token = await getToken();
+  if (!token) return jsonResult({ error: "unauthorized" }, 401);
+  const result = await backend("TRANSFER_API_BASE_URL", `/v1/transfers/internal/${transferId}`, token);
+  if (!result.ok) return jsonResult(backendErrorBody(result), result.status);
+  const transfer = parseRetailTransfer(result.payload);
+  if (!transfer) return jsonResult({ error: "invalid_response" }, 502);
+  return jsonResult({ transfer });
+}
+
+export async function internalTransferReconcileInteraction({ getToken, transferId, origin, authUrl, backend }) {
+  if (!isSameOriginMutation(origin, authUrl)) return jsonResult({ error: "forbidden" }, 403);
+  if (!isUuid(transferId)) return jsonResult({ error: "not_found" }, 404);
+  const token = await getToken();
+  if (!token) return jsonResult({ error: "unauthorized" }, 401);
+  const result = await backend("TRANSFER_API_BASE_URL", `/v1/transfers/internal/${transferId}/reconcile`, token, { method: "POST" });
+  if (!result.ok) return jsonResult(backendErrorBody(result), result.status);
+  const transfer = parseRetailTransfer(result.payload);
+  if (!transfer) return jsonResult({ error: "invalid_response" }, 502);
+  return jsonResult({ transfer });
+}
+
 export async function notificationsInteraction({ getToken, rawLimit, backend }) {
   if (!/^(?:[1-9]\d?|100)$/.test(rawLimit)) return jsonResult({ error: "validation_failed" }, 400);
   const token = await getToken();

@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,6 +35,15 @@ public class BranchController {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 branchService.create(request, jwt,
                         (String) servletRequest.getAttribute(CorrelationIdFilter.CORRELATION_ID_ATTRIBUTE)));
+    }
+
+    @PatchMapping("/{branchId}")
+    public BranchResponse update(@PathVariable UUID branchId,
+                                 @RequestBody UpdateBranchRequest request,
+                                 @AuthenticationPrincipal Jwt jwt,
+                                 HttpServletRequest servletRequest) {
+        return branchService.update(branchId, request, jwt,
+                (String) servletRequest.getAttribute(CorrelationIdFilter.CORRELATION_ID_ATTRIBUTE));
     }
 
     @GetMapping("/{branchId}")

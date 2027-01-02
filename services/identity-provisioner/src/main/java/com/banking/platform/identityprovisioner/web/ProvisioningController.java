@@ -1,10 +1,13 @@
 package com.banking.platform.identityprovisioner.web;
 
 import com.banking.platform.identityprovisioner.application.ProvisioningService;
+import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.AssignmentSummary;
+import com.banking.platform.identityprovisioner.domain.AssignableRoleVersionListResponse;
 import com.banking.platform.identityprovisioner.domain.ProvisioningCommand;
 import com.banking.platform.identityprovisioner.domain.ProvisioningPreview;
 import com.banking.platform.identityprovisioner.domain.ProvisioningResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -46,6 +50,31 @@ public class ProvisioningController {
         String correlationId = correlationId(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 service.submit(command, jwt, idempotencyKey, correlationId));
+    }
+
+    @GetMapping("/role-versions")
+    @PreAuthorize("hasAnyAuthority('operator', 'approver')")
+    public AssignableRoleVersionListResponse listAssignableRoleVersions(
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.listAssignableRoleVersions(jwt);
+    }
+
+    @GetMapping("/assignments")
+    @PreAuthorize("hasAnyAuthority('operator', 'approver')")
+    public List<AssignmentSummary> listActiveAssignments(
+            @RequestParam UUID userId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.listActiveAssignments(userId, jwt);
+    }
+
+    @GetMapping("/requests")
+    @PreAuthorize("hasAnyAuthority('operator', 'approver')")
+    public ProvisioningService.ProvisioningRequestPage list(
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.listRequests(status, page, size, jwt);
     }
 
     @GetMapping("/requests/{requestId}")

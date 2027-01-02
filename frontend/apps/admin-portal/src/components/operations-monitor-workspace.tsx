@@ -1,0 +1,226 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { StatusBadge } from "@corebank/ui/status-badge";
+
+type ServiceStatus = "UP" | "DOWN" | "UNAVAILABLE" | "UNCONFIGURED";
+
+type ServiceHealthItem = {
+  id: string;
+  label: string;
+  domain: string;
+  status: ServiceStatus;
+  httpStatus: number | null;
+  latencyMs: number | null;
+};
+
+type HealthSnapshot = {
+  checkedAt: string;
+  summary: {
+    total: number;
+    up: number;
+    down: number;
+    unavailable: number;
+    unconfigured: number;
+  };
+  services: ServiceHealthItem[];
+};
+
+function statusTone(status: ServiceStatus): "success" | "danger" | "warning" | "neutral" {
+  switch (status) {
+    case "UP":
+      return "success";
+    case "DOWN":
+      return "danger";
+    case "UNAVAILABLE":
+      return "warning";
+    default:
+      return "neutral";
+  }
+}
+
+function statusLabel(status: ServiceStatus): string {
+  switch (status) {
+    case "UP":
+      return "Hoạt động";
+    case "DOWN":
+      return "Sự cố (DOWN)";
+    case "UNAVAILABLE":
+      return "Không kết nối";
+    default:
+      return "Chưa cấu hình";
+  }
+}
+
+function formatTime(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "medium" });
+}
+
+export function OperationsMonitorWorkspace() {
+  const [snapshot, setSnapshot] = useState<HealthSnapshot | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [autoSeconds, setAutoSeconds] = useState<0 | 15 | 30>(0);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/operations/health", { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => {
+        if (!active) return;
+        if (!response.ok) {
+          setError(
+            response.status === 401
+              ? "Phiên đăng nhập hết hạn (401). Vui lòng đăng nhập lại."
+              : "Không thể lấy dữ liệu sức khỏe hệ thống lúc này.",
+          );
+          setLoading(false);
+          return;
+        }
+        const data = (await response.json()) as HealthSnapshot;
+        if (!active) return;
+        setSnapshot(data);
+        setError(null);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setError("Không thể kết nối tới BFF giám sát vận hành.");
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
+
+  useEffect(() => {
+    if (autoSeconds === 0) return;
+    const id = window.setInterval(() => {
+      setLoading(true);
+      setRefreshKey((value) => value + 1);
+    }, autoSeconds * 1000);
+    return () => window.clearInterval(id);
+  }, [autoSeconds]);
+
+  return (
+    <div className="provisioning-stack">
+      <section className="bank-panel" aria-labelledby="ops-summary-title">
+        <div className="panel-heading">
+          <div>
+            <h2 id="ops-summary-title">Tình trạng 13 Microservices</h2>
+            {snapshot ? (
+              <p className="muted-note">Cập nhật lần cuối: {formatTime(snapshot.checkedAt)}</p>
+            ) : null}
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
+              Tự động:
+              <select
+                value={autoSeconds}
+                onChange={(event) => setAutoSeconds(Number(event.target.value) as 0 | 15 | 30)}
+              >
+                <option value={0}>Tắt</option>
+                <option value={15}>15 giây</option>
+                <option value={30}>30 giây</option>
+              </select>
+            </label>
+            <button
+              className="bank-button"
+              disabled={loading}
+              onClick={() => {
+                setLoading(true);
+                setRefreshKey((value) => value + 1);
+              }}
+              type="button"
+            >
+              {loading ? "Đang kiểm tra…" : "Kiểm tra ngay"}
+            </button>
+          </div>
+        </div>
+
+        <p className="panel-note">
+          Kiểm tra health được thực hiện <strong>server-side</strong> qua BFF (không lộ URL nội bộ hay actuator details
+          ra trình duyệt). Chỉ số outbox backlog và replay dead-letter sẽ được nối khi hoàn thiện Phase 8.
+        </p>
+
+        {error ? (
+          <div className="state-box" role="alert">
+            <p className="field-error" style={{ margin: 0 }}>{error}</p>
+          </div>
+        ) : null}
+
+        {snapshot ? (
+          <div className="form-grid" style={{ padding: "0 22px 18px" }}>
+            <div className="state-box">
+              <p className="muted-note">Tổng service</p>
+              <strong style={{ fontSize: 24 }}>{snapshot.summary.total}</strong>
+            </div>
+            <div className="state-box">
+              <p className="muted-note">Đang hoạt động (UP)</p>
+              <strong style={{ fontSize: 24 }}>{snapshot.summary.up}</strong>
+            </div>
+            <div className="state-box">
+              <p className="muted-note">Sự cố / Mất kết nối</p>
+              <strong style={{ fontSize: 24 }}>
+                {snapshot.summary.down + snapshot.summary.unavailable}
+              </strong>
+            </div>
+            <div className="state-box">
+              <p className="muted-note">Chưa cấu hình URL</p>
+              <strong style={{ fontSize: 24 }}>{snapshot.summary.unconfigured}</strong>
+            </div>
+          </div>
+        ) : loading ? (
+          <div className="state-box" role="status">Đang kiểm tra trạng thái các microservices…</div>
+        ) : null}
+      </section>
+
+      {snapshot ? (
+        <section className="bank-panel" aria-labelledby="ops-table-title">
+          <div className="panel-heading">
+            <h2 id="ops-table-title">Chi tiết từng service</h2>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Link className="bank-button secondary" href="/payments">Đối soát payment</Link>
+              <Link className="bank-button secondary" href="/reports">Báo cáo vận hành</Link>
+              <Link className="bank-button secondary" href="/audit">Tra cứu Audit</Link>
+            </div>
+          </div>
+          <div className="data-table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Chức năng chính</th>
+                  <th>Trạng thái</th>
+                  <th>HTTP</th>
+                  <th>Độ trễ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {snapshot.services.map((service) => (
+                  <tr key={service.id}>
+                    <td>
+                      <strong>{service.label}</strong>
+                      <div className="muted-note"><code>{service.id}</code></div>
+                    </td>
+                    <td>{service.domain}</td>
+                    <td>
+                      <StatusBadge tone={statusTone(service.status)}>
+                        {statusLabel(service.status)}
+                      </StatusBadge>
+                    </td>
+                    <td>{service.httpStatus ?? "—"}</td>
+                    <td>{service.latencyMs !== null ? `${service.latencyMs} ms` : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}

@@ -2,6 +2,8 @@ package com.banking.platform.transfer.application.port.out;
 
 import com.banking.platform.transfer.domain.RetailTransferRecord;
 import com.banking.platform.transfer.domain.TransferStatus;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,6 +18,22 @@ public interface RetailTransferRepository {
     void insert(RetailTransferRecord transfer);
 
     Optional<RetailTransferRecord> find(UUID transferId);
+
+    List<RetailTransferRecord> findByActor(
+            String actorSubject,
+            UUID accountId,
+            TransferStatus status,
+            Instant from,
+            Instant to,
+            int offset,
+            int limit);
+
+    long countByActor(
+            String actorSubject,
+            UUID accountId,
+            TransferStatus status,
+            Instant from,
+            Instant to);
 
     boolean isSubmittedBy(UUID transferId, String actorSubject);
 

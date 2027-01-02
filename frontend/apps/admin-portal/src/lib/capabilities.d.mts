@@ -5,7 +5,7 @@ export type AdminCapabilitySection = {
 
 export type AdminCapability = {
   title: string;
-  status: "PARTIALLY IMPLEMENTED" | "BLOCKED" | "NEEDS VERIFICATION";
+  status: "IMPLEMENTED" | "PARTIALLY IMPLEMENTED" | "BLOCKED" | "NEEDS VERIFICATION";
   summary: string;
   reason: string;
   requiredBackendWork: string;

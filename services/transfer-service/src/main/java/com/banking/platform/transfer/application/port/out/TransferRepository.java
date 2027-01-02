@@ -2,6 +2,7 @@ package com.banking.platform.transfer.application.port.out;
 
 import com.banking.platform.transfer.domain.TransferRecord;
 import com.banking.platform.transfer.domain.TransferStatus;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,6 +16,11 @@ public interface TransferRepository {
     void insert(TransferRecord transfer);
 
     Optional<TransferRecord> find(UUID transferId);
+
+    List<TransferRecord> findByOrganization(
+            UUID organizationId, TransferStatus status, int offset, int limit);
+
+    long countByOrganization(UUID organizationId, TransferStatus status);
 
     void updateApproval(UUID transferId, UUID approvalRequestId, Integer policyVersion,
                         String approvalStatus, TransferStatus status);

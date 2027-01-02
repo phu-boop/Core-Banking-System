@@ -1,0 +1,164 @@
+{
+  "$comment": "T5.2 P1 consumer-only BFF failure-mapping fixtures (no provider replay): URL missing/invalid, timeout/network, HTTP 200 invalid JSON. Shared schema with P0 interaction fixtures; provider block intentionally absent.",
+  "id": "p1-bff-backend-failures",
+  "priority": "P1-3/4/5",
+  "consumer": "internet-banking-bff",
+  "provider": "none",
+  "cases": [
+    {
+      "name": "backend-url-missing-503",
+      "bff": {
+        "interaction": "internalTransferDetailInteraction",
+        "input": {
+          "accessToken": "server-access-token",
+          "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621"
+        },
+        "simulation": {
+          "kind": "missing-url",
+          "service": "TRANSFER_API_BASE_URL"
+        },
+        "expected": {
+          "status": 503,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "error": "configuration_missing"
+          }
+        }
+      }
+    },
+    {
+      "name": "backend-url-invalid-503",
+      "bff": {
+        "interaction": "internalTransferDetailInteraction",
+        "input": {
+          "accessToken": "server-access-token",
+          "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621"
+        },
+        "simulation": {
+          "kind": "invalid-url",
+          "service": "TRANSFER_API_BASE_URL",
+          "envValue": "http://user:pass@backend.example"
+        },
+        "expected": {
+          "status": 503,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "error": "configuration_invalid"
+          }
+        }
+      }
+    },
+    {
+      "name": "backend-timeout-503",
+      "bff": {
+        "interaction": "internalTransferDetailInteraction",
+        "input": {
+          "accessToken": "server-access-token",
+          "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621"
+        },
+        "simulation": {
+          "kind": "fetch-throw",
+          "service": "TRANSFER_API_BASE_URL",
+          "errorName": "TimeoutError",
+          "errorKind": "DOMException"
+        },
+        "expected": {
+          "status": 503,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "error": "unavailable"
+          }
+        }
+      }
+    },
+    {
+      "name": "backend-network-failure-503",
+      "bff": {
+        "interaction": "internalTransferDetailInteraction",
+        "input": {
+          "accessToken": "server-access-token",
+          "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621"
+        },
+        "simulation": {
+          "kind": "fetch-throw",
+          "service": "TRANSFER_API_BASE_URL",
+          "errorName": "TypeError",
+          "errorKind": "TypeError"
+        },
+        "expected": {
+          "status": 503,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "error": "unavailable"
+          }
+        }
+      }
+    },
+    {
+      "name": "backend-200-invalid-json-502",
+      "bff": {
+        "interaction": "internalTransferDetailInteraction",
+        "input": {
+          "accessToken": "server-access-token",
+          "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621"
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "GET",
+          "path": "/v1/transfers/internal/82936e5c-bf63-4df3-943a-10177e4b0621"
+        },
+        "backendResponse": {
+          "status": 200,
+          "contentType": "application/json",
+          "rawBody": "{\"transfer\":{\"transferId\":\"broken\"}"
+        },
+        "expected": {
+          "status": 502,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "error": "invalid_response"
+          }
+        }
+      }
+    },
+    {
+      "name": "backend-200-malformed-json-syntax-502",
+      "bff": {
+        "interaction": "internalTransferDetailInteraction",
+        "input": {
+          "accessToken": "server-access-token",
+          "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621"
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "GET",
+          "path": "/v1/transfers/internal/82936e5c-bf63-4df3-943a-10177e4b0621"
+        },
+        "backendResponse": {
+          "status": 200,
+          "contentType": "application/json",
+          "rawBody": "{not-json"
+        },
+        "expected": {
+          "status": 502,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "error": "invalid_response"
+          }
+        }
+      }
+    }
+  ]
+}

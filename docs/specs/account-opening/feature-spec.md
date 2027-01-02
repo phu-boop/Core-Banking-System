@@ -1,4 +1,4 @@
-# Feature Specification (PROPOSED): Mở tài khoản khách hàng — Self-service & Teller-assisted có phê duyệt
+# Feature Specification (IMPLEMENTED): Mở tài khoản khách hàng — Self-service & Teller-assisted có phê duyệt
 
 **Feature Branch**: `account-opening-authorization`  
 **Created**: 2026-12-23  

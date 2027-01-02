@@ -478,6 +478,174 @@ class TransferRepositoryIntegrationTests {
                 accountId, partyId, "PAYMENT", "VND", status);
     }
 
+    @Test
+    void replaysSharedP1RetailInternalDetailInteractionFixtures() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode fixture = interactionFixture("p1-internal-transfer-detail.json");
+        String token = "server-access-token";
+        UUID partyId = UUID.fromString("3f4e5d6c-7a8b-4c9d-8e0f-1a2b3c4d5e6f");
+        UUID userId = UUID.fromString("4f5e6d7c-8a9b-4d0e-9f1a-2b3c4d5e6f70");
+        String actor = "p0-customer";
+
+        for (JsonNode entry : fixture.path("cases")) {
+            JsonNode provider = entry.path("provider");
+            if (!provider.isObject()) continue;
+            String trigger = provider.path("trigger").asText();
+            if (trigger.isBlank()) trigger = entry.path("providerTrigger").asText();
+            JsonNode req = provider.path("mockMvc");
+            JsonNode expect = provider.path("expect");
+            String transferId = entry.path("bff").path("input").path("transferId").asText();
+
+            reset(jwtDecoder, identityPrincipalClient, accountEligibilityClient, ledgerExecutionClient);
+            when(jwtDecoder.decode(token)).thenReturn(jwt(token, actor, Map.of()));
+
+            UUID tid = UUID.fromString(transferId);
+            UUID source = UUID.fromString("1c29a3c8-5d8d-494d-aee2-7e365b713789");
+            UUID destination = UUID.fromString("30a2be95-7c33-4a06-9075-ea10954f332c");
+            UUID branch = UUID.fromString("ec15165c-841e-4e31-bd37-e9c4dd9d7af1");
+
+            switch (trigger) {
+                case "detail-happy" -> {
+                    stubAuthorizedRetailPrincipal(token, partyId, userId, source, destination, branch);
+                    insertRetailTransferForReplay(tid, source, destination, branch, actor, userId,
+                            TransferStatus.SETTLED, UUID.fromString("d3333333-3333-4333-8333-333333333333"));
+                }
+                case "detail-unknown-or-not-owner-403" -> {
+                    stubAuthorizedRetailPrincipal(token, partyId, userId, source, destination, branch);
+                    // transferId is random/unknown: isSubmittedBy returns false => AccessDenied (403)
+                }
+                case "detail-unauthorized-401" -> { /* no Authorization header */ }
+                case "detail-forbidden-403" -> {
+                    when(identityPrincipalClient.get(token)).thenReturn(null);
+                    insertRetailTransferForReplay(tid, source, destination, branch, "another-actor", userId,
+                            TransferStatus.SETTLED, UUID.fromString("d3333333-3333-4333-8333-333333333333"));
+                }
+                default -> throw new IllegalArgumentException("Unsupported P1 detail trigger: " + trigger);
+            }
+
+            var builder = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(req.path("path").asText());
+            if (!req.path("omitAuthorization").asBoolean(false)) {
+                builder.header("Authorization", "Bearer " + token);
+            }
+            MvcResult result = mockMvc.perform(builder)
+                    .andExpect(status().is(expect.path("status").asInt()))
+                    .andExpect(content().contentTypeCompatibleWith(expect.path("contentType").asText()))
+                    .andReturn();
+            JsonNode payload = mapper.readTree(result.getResponse().getContentAsString());
+            if (expect.has("requiredFields")) {
+                for (JsonNode field : expect.path("requiredFields")) {
+                    assertThat(payload.has(field.asText())).as("required field %s", field.asText()).isTrue();
+                }
+                assertThat(payload.path("transferId").asText()).isEqualTo(transferId);
+            } else {
+                for (String field : List.of("type", "title", "status", "detail", "instance", "code", "correlationId", "retryable")) {
+                    assertThat(payload.has(field)).as("RFC 9457 field %s", field).isTrue();
+                }
+                assertThat(payload.path("code").asText()).isEqualTo(expect.path("code").asText());
+                assertThat(payload.path("retryable").asBoolean()).isEqualTo(expect.path("retryable").asBoolean());
+                if (expect.has("wwwAuthenticate")) {
+                    assertThat(result.getResponse().getHeader("WWW-Authenticate")).isEqualTo(expect.path("wwwAuthenticate").asText());
+                }
+            }
+        }
+    }
+
+    @Test
+    void replaysSharedP1RetailInternalReconcileInteractionFixtures() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode fixture = interactionFixture("p1-internal-transfer-reconcile.json");
+        String token = "server-access-token";
+        UUID partyId = UUID.fromString("3f4e5d6c-7a8b-4c9d-8e0f-1a2b3c4d5e6f");
+        UUID userId = UUID.fromString("4f5e6d7c-8a9b-4d0e-9f1a-2b3c4d5e6f70");
+        String actor = "p0-customer";
+
+        for (JsonNode entry : fixture.path("cases")) {
+            JsonNode provider = entry.path("provider");
+            if (!provider.isObject()) continue;
+            String trigger = provider.path("trigger").asText();
+            if (trigger.isBlank()) trigger = entry.path("providerTrigger").asText();
+            JsonNode req = provider.path("mockMvc");
+            JsonNode expect = provider.path("expect");
+            String transferId = entry.path("bff").path("input").path("transferId").asText();
+
+            reset(jwtDecoder, identityPrincipalClient, accountEligibilityClient, ledgerExecutionClient);
+            when(jwtDecoder.decode(token)).thenReturn(jwt(token, actor, Map.of()));
+
+            UUID tid = UUID.fromString(transferId);
+            UUID source = UUID.fromString("1c29a3c8-5d8d-494d-aee2-7e365b713789");
+            UUID destination = UUID.fromString("30a2be95-7c33-4a06-9075-ea10954f332c");
+            UUID branch = UUID.fromString("ec15165c-841e-4e31-bd37-e9c4dd9d7af1");
+
+            switch (trigger) {
+                case "reconcile-happy" -> {
+                    stubAuthorizedRetailPrincipal(token, partyId, userId, source, destination, branch);
+                    String operationKey = "p1-reconcile-" + UUID.randomUUID();
+                    insertRetailTransferForReplay(tid, source, destination, branch, actor, userId,
+                            TransferStatus.PROCESSING, null);
+                    retailRepository.saveIdempotency(operationKey, actor, "branch:" + branch,
+                            "retail-internal-transfer", "payload-hash-" + UUID.randomUUID(), userId, tid);
+                    when(ledgerExecutionClient.getByOperationKey(operationKey))
+                            .thenReturn(new LedgerExecutionClient.LedgerOperationResponse(
+                                    UUID.fromString("d3333333-3333-4333-8333-333333333333"), "POSTED"));
+                }
+                case "reconcile-unknown-or-not-owner-403" -> {
+                    stubAuthorizedRetailPrincipal(token, partyId, userId, source, destination, branch);
+                    // transferId is random/unknown: isSubmittedBy returns false => AccessDenied (403)
+                }
+                case "reconcile-forbidden-403" -> {
+                    when(identityPrincipalClient.get(token)).thenReturn(null);
+                    insertRetailTransferForReplay(tid, source, destination, branch, "another-actor", userId,
+                            TransferStatus.PROCESSING, null);
+                }
+                default -> throw new IllegalArgumentException("Unsupported P1 reconcile trigger: " + trigger);
+            }
+
+            var builder = post(req.path("path").asText())
+                    .header("Content-Type", "application/json");
+            if (!req.path("omitAuthorization").asBoolean(false)) {
+                builder.header("Authorization", "Bearer " + token);
+            }
+            MvcResult result = mockMvc.perform(builder)
+                    .andExpect(status().is(expect.path("status").asInt()))
+                    .andExpect(content().contentTypeCompatibleWith(expect.path("contentType").asText()))
+                    .andReturn();
+            JsonNode payload = mapper.readTree(result.getResponse().getContentAsString());
+            if (expect.has("requiredFields")) {
+                for (JsonNode field : expect.path("requiredFields")) {
+                    assertThat(payload.has(field.asText())).as("required field %s", field.asText()).isTrue();
+                }
+                assertThat(payload.path("transferId").asText()).isEqualTo(transferId);
+                assertThat(payload.path("status").asText()).isEqualTo("SETTLED");
+                assertThat(payload.path("ledgerJournalId").asText()).isEqualTo("d3333333-3333-4333-8333-333333333333");
+            } else {
+                for (String field : List.of("type", "title", "status", "detail", "instance", "code", "correlationId", "retryable")) {
+                    assertThat(payload.has(field)).as("RFC 9457 field %s", field).isTrue();
+                }
+                assertThat(payload.path("code").asText()).isEqualTo(expect.path("code").asText());
+                assertThat(payload.path("retryable").asBoolean()).isEqualTo(expect.path("retryable").asBoolean());
+            }
+        }
+    }
+
+    private void insertRetailTransferForReplay(UUID transferId, UUID source, UUID destination,
+                                               UUID branch, String actor, UUID actorUserId,
+                                               TransferStatus status, UUID ledgerJournalId) {
+        Instant now = Instant.now();
+        RetailTransferRecord record = new RetailTransferRecord(
+                transferId, UUID.randomUUID(), RetailTransferType.INTERNAL,
+                source, destination, branch,
+                new BigDecimal("1250.50"), "VND", status,
+                ledgerJournalId, "c0ffee00-0000-4000-8000-000000000001", now, now);
+        try {
+            retailRepository.insert(record);
+        } catch (Exception ignored) {
+            // test may re-run against same DB state in local debug; record already present
+        }
+        retailRepository.saveIdempotency("p1-seed-" + transferId + "-" + actor, actor,
+                "branch:" + branch, "retail-internal-transfer",
+                "seed-hash-" + transferId + actor, actorUserId, transferId);
+    }
+
     private static JsonNode interactionFixture(String fileName) throws Exception {
         String configured = System.getProperty("t5.2.interaction.fixture.dir");
         Path directory;

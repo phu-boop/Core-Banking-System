@@ -23,6 +23,12 @@ public interface ProvisioningRepository {
 
     Optional<StoredRequest> findRequest(UUID requestId, boolean forUpdate);
 
+    List<StoredRequest> listRequests(String status, int offset, int limit);
+
+    long countRequests(String status);
+
+    List<AssignmentSummary> findActiveAssignmentsByUser(UUID targetUserId);
+
     SubmissionResult insertRequest(
             UUID requestId, String idempotencyKey, String actorSubject, UUID targetUserId,
             String action, ProvisioningCommand command, String payloadHash, String correlationId);
@@ -65,6 +71,12 @@ public interface ProvisioningRepository {
     record Assignment(UUID assignmentId, UUID userId, UUID roleVersionId,
                       String scopeType, String scopeId, String status,
                       Instant validFrom, Instant expiresAt) {
+    }
+
+    record AssignmentSummary(UUID assignmentId, UUID userId, UUID roleVersionId,
+                             String roleCode, int version, String scopeType,
+                             String scopeId, String status,
+                             Instant validFrom, Instant expiresAt) {
     }
 
     record StoredRequest(UUID requestId, String action, String actorSubject,

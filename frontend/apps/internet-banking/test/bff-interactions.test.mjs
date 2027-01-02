@@ -7,7 +7,9 @@ import {
   accountsInteraction,
   balanceInteraction,
   callBackendCore,
+  internalTransferDetailInteraction,
   internalTransferInteraction,
+  internalTransferReconcileInteraction,
   notificationReadInteraction,
   notificationsInteraction,
 } from "../src/lib/bff-interactions.mjs";
@@ -16,6 +18,8 @@ const handlers = {
   accountsInteraction,
   balanceInteraction,
   internalTransferInteraction,
+  internalTransferDetailInteraction,
+  internalTransferReconcileInteraction,
   notificationsInteraction,
   notificationReadInteraction,
 };
@@ -35,6 +39,9 @@ const fixtureFiles = [
   "p0-internal-transfer-problems.json",
   "p0-accounts-balance.json",
   "p0-notifications.json",
+  "p1-internal-transfer-detail.json",
+  "p1-internal-transfer-reconcile.json",
+  "p1-bff-backend-failures.json",
 ];
 
 function loadCases() {
@@ -49,6 +56,26 @@ function loadCases() {
 
 function makeBackend(bff) {
   const calls = [];
+  const simulation = bff.simulation;
+  if (simulation) {
+    if (simulation.kind === "missing-url") {
+      return { calls, backend: (service, requestPath, token, options) => callBackendCore({ env: {}, fetchImpl: async () => { throw new Error("fetch must not be called"); } }, service, requestPath, token, options) };
+    }
+    if (simulation.kind === "invalid-url") {
+      return { calls, backend: (service, requestPath, token, options) => callBackendCore({ env: { [simulation.service]: simulation.envValue }, fetchImpl: async () => { throw new Error("fetch must not be called"); } }, service, requestPath, token, options) };
+    }
+    if (simulation.kind === "fetch-throw") {
+      const env = { [simulation.service]: "https://backend.example" };
+      const fetchImpl = async () => {
+        if (simulation.errorKind === "DOMException") {
+          throw new DOMException("The operation timed out.", simulation.errorName);
+        }
+        throw new TypeError("fetch failed");
+      };
+      return { calls, backend: (service, requestPath, token, options) => callBackendCore({ env, fetchImpl }, service, requestPath, token, options) };
+    }
+    throw new Error(`Unknown simulation kind: ${simulation.kind}`);
+  }
   if (!bff.backendRequest) {
     return {
       calls,
@@ -75,7 +102,8 @@ function makeBackend(bff) {
       assert.deepEqual(body, req.body);
     }
     const response = bff.backendResponse;
-    return new Response(JSON.stringify(response.body), {
+    const rawBody = response.rawBody ?? JSON.stringify(response.body);
+    return new Response(rawBody, {
       status: response.status,
       headers: { "Content-Type": response.contentType, ...(response.headers ?? {}) },
     });
@@ -102,6 +130,12 @@ function runInteraction(bff, backend) {
     deps.branchId = bff.input.branchId;
   } else if (bff.interaction === "balanceInteraction") {
     deps.accountId = bff.input.accountId;
+  } else if (bff.interaction === "internalTransferDetailInteraction") {
+    deps.transferId = bff.input.transferId;
+  } else if (bff.interaction === "internalTransferReconcileInteraction") {
+    deps.transferId = bff.input.transferId;
+    deps.origin = bff.input.origin;
+    deps.authUrl = bff.input.authUrl;
   } else if (bff.interaction === "notificationsInteraction") {
     deps.rawLimit = bff.input.rawLimit;
   } else if (bff.interaction === "notificationReadInteraction") {
@@ -189,4 +223,42 @@ test("account and notification path guards reject before backend call", async ()
   });
   assert.equal(crossOrigin.status, 403);
   assert.deepEqual(crossOrigin.body, { error: "forbidden" });
+});
+
+test("transfer detail/reconcile guards reject before backend call", async () => {
+  const invalidDetailId = await internalTransferDetailInteraction({
+    getToken: async () => "server-access-token",
+    transferId: "not-a-uuid",
+    backend: async () => { throw new Error("backend must not be called"); },
+  });
+  assert.equal(invalidDetailId.status, 404);
+  assert.deepEqual(invalidDetailId.body, { error: "not_found" });
+
+  const missingDetailToken = await internalTransferDetailInteraction({
+    getToken: async () => null,
+    transferId: "82936e5c-bf63-4df3-943a-10177e4b0621",
+    backend: async () => { throw new Error("backend must not be called"); },
+  });
+  assert.equal(missingDetailToken.status, 401);
+  assert.deepEqual(missingDetailToken.body, { error: "unauthorized" });
+
+  const crossOriginReconcile = await internalTransferReconcileInteraction({
+    getToken: async () => { throw new Error("token must not be read before origin guard"); },
+    transferId: "82936e5c-bf63-4df3-943a-10177e4b0621",
+    origin: "https://attacker.example",
+    authUrl: "https://bank.example",
+    backend: async () => { throw new Error("backend must not be called"); },
+  });
+  assert.equal(crossOriginReconcile.status, 403);
+  assert.deepEqual(crossOriginReconcile.body, { error: "forbidden" });
+
+  const invalidReconcileId = await internalTransferReconcileInteraction({
+    getToken: async () => "server-access-token",
+    transferId: "not-a-uuid",
+    origin: "https://bank.example",
+    authUrl: "https://bank.example",
+    backend: async () => { throw new Error("backend must not be called"); },
+  });
+  assert.equal(invalidReconcileId.status, 404);
+  assert.deepEqual(invalidReconcileId.body, { error: "not_found" });
 });

@@ -5,7 +5,7 @@ export type TellerCapabilitySection = {
 
 export type TellerCapability = {
   title: string;
-  status: "NOT IMPLEMENTED" | "PARTIALLY IMPLEMENTED" | "NEEDS VERIFICATION";
+  status: "IMPLEMENTED" | "NOT IMPLEMENTED" | "PARTIALLY IMPLEMENTED" | "NEEDS VERIFICATION";
   summary: string;
   reason: string;
   requiredBackendWork: string;

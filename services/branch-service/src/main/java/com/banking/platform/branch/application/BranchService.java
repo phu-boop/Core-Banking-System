@@ -5,6 +5,7 @@ import com.banking.platform.branch.domain.BranchResponse;
 import com.banking.platform.branch.domain.BranchStatus;
 import com.banking.platform.branch.application.port.out.BranchRepository;
 import com.banking.platform.branch.web.CreateBranchRequest;
+import com.banking.platform.branch.web.UpdateBranchRequest;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -46,6 +47,21 @@ public class BranchService {
         } catch (DuplicateKeyException exception) {
             throw new DuplicateBranchCodeException(code);
         }
+    }
+
+    @Transactional
+    public BranchResponse update(UUID branchId, UpdateBranchRequest request, Jwt jwt, String correlationId) {
+        authorization.requireAdministration(jwt);
+        if (request == null || request.name() == null || request.name().isBlank() || request.name().trim().length() > 120) {
+            throw new InvalidBranchException("name is required and must be at most 120 characters");
+        }
+        if (request.status() == null) {
+            throw new InvalidBranchException("status is required");
+        }
+        BranchResponse updated = repository.update(branchId, request.name().trim(), request.status())
+                .orElseThrow(() -> new BranchNotFoundException(branchId));
+        repository.recordUpdateAudit(actor(jwt), branchId, correlationId);
+        return updated;
     }
 
     @Transactional(readOnly = true)

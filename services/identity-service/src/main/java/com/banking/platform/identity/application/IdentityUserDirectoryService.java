@@ -54,4 +54,34 @@ public class IdentityUserDirectoryService {
                 offset,
                 limit);
     }
+
+    @Transactional(readOnly = true)
+    public IdentityUserDirectoryResponse searchForAdmin(
+            String issuer,
+            String subject,
+            UUID targetUserId,
+            IdentityStatus status,
+            int offset,
+            int limit) {
+        identityMappingRepository.findByIssuerAndSubject(issuer, subject)
+                .filter(mapping -> mapping.status() == IdentityStatus.ACTIVE)
+                .orElseThrow(() -> new AccessDeniedException("Identity mapping is not active"));
+
+        List<IdentityMapping> mappings = identityUserDirectoryRepository.findAllForAdmin(
+                targetUserId, status, offset, limit);
+        var assignments = identityUserDirectoryRepository.findAssignments(
+                mappings.stream().map(IdentityMapping::userId).toList());
+        List<IdentityUserDirectoryEntry> users = mappings.stream()
+                .map(mapping -> new IdentityUserDirectoryEntry(
+                        mapping.userId(),
+                        mapping.status(),
+                        mapping.partyId(),
+                        assignments.getOrDefault(mapping.userId(), List.of())))
+                .collect(Collectors.toList());
+        return new IdentityUserDirectoryResponse(
+                users,
+                identityUserDirectoryRepository.countAllForAdmin(targetUserId, status),
+                offset,
+                limit);
+    }
 }

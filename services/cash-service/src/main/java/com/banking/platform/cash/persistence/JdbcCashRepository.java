@@ -42,6 +42,83 @@ public class JdbcCashRepository implements CashRepository {
     }
 
     @Override
+    public Optional<CashDrawer> findDrawerByBranch(UUID branchId) {
+        List<CashDrawer> rows = jdbc.query(
+                "SELECT drawer_id, branch_id, gl_account_id, currency, status "
+                        + "FROM cash_schema.cash_drawers WHERE branch_id = ?",
+                (rs, rowNum) -> new CashDrawer(
+                        rs.getObject("drawer_id", UUID.class),
+                        rs.getObject("branch_id", UUID.class),
+                        rs.getObject("gl_account_id", UUID.class),
+                        rs.getString("currency"),
+                        rs.getString("status")),
+                branchId);
+        return rows.stream().findFirst();
+    }
+
+    @Override
+    public CashDrawer upsertDrawerOpen(UUID drawerId, UUID branchId, UUID glAccountId, String currency) {
+        List<CashDrawer> rows = jdbc.query("""
+                INSERT INTO cash_schema.cash_drawers
+                    (drawer_id, branch_id, gl_account_id, currency, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, 'OPEN', now(), now())
+                ON CONFLICT (branch_id) DO UPDATE
+                    SET gl_account_id = EXCLUDED.gl_account_id,
+                        currency = EXCLUDED.currency,
+                        status = 'OPEN',
+                        updated_at = now()
+                RETURNING drawer_id, branch_id, gl_account_id, currency, status
+                """,
+                (rs, rowNum) -> new CashDrawer(
+                        rs.getObject("drawer_id", UUID.class),
+                        rs.getObject("branch_id", UUID.class),
+                        rs.getObject("gl_account_id", UUID.class),
+                        rs.getString("currency"),
+                        rs.getString("status")),
+                drawerId, branchId, glAccountId, currency);
+        return rows.getFirst();
+    }
+
+    @Override
+    public Optional<CashDrawer> updateDrawerStatus(UUID branchId, String status) {
+        List<CashDrawer> rows = jdbc.query("""
+                UPDATE cash_schema.cash_drawers
+                SET status = ?, updated_at = now()
+                WHERE branch_id = ?
+                RETURNING drawer_id, branch_id, gl_account_id, currency, status
+                """,
+                (rs, rowNum) -> new CashDrawer(
+                        rs.getObject("drawer_id", UUID.class),
+                        rs.getObject("branch_id", UUID.class),
+                        rs.getObject("gl_account_id", UUID.class),
+                        rs.getString("currency"),
+                        rs.getString("status")),
+                status, branchId);
+        return rows.stream().findFirst();
+    }
+
+    @Override
+    public DrawerDailySummary summarizeBranchToday(UUID branchId) {
+        return jdbc.queryForObject("""
+                SELECT
+                    COALESCE(SUM(CASE WHEN type = 'DEPOSIT' AND status = 'POSTED' AND created_at >= date_trunc('day', now()) THEN amount ELSE 0 END), 0) AS deposit_total,
+                    COALESCE(SUM(CASE WHEN type = 'WITHDRAWAL' AND status = 'POSTED' AND created_at >= date_trunc('day', now()) THEN amount ELSE 0 END), 0) AS withdrawal_total,
+                    COUNT(*) FILTER (WHERE status = 'POSTED' AND created_at >= date_trunc('day', now())) AS posted_count,
+                    COUNT(*) FILTER (WHERE status = 'PENDING_APPROVAL') AS pending_approval_count,
+                    COUNT(*) FILTER (WHERE status = 'UNKNOWN') AS unknown_count
+                FROM cash_schema.cash_transactions
+                WHERE branch_id = ?
+                """,
+                (rs, rowNum) -> new DrawerDailySummary(
+                        rs.getBigDecimal("deposit_total"),
+                        rs.getBigDecimal("withdrawal_total"),
+                        rs.getLong("posted_count"),
+                        rs.getLong("pending_approval_count"),
+                        rs.getLong("unknown_count")),
+                branchId);
+    }
+
+    @Override
     public Optional<IdempotencyRecord> findIdempotency(
             String key, String actorSubject, UUID branchId, String operation) {
         List<IdempotencyRecord> rows = jdbc.query(
@@ -194,6 +271,28 @@ public class JdbcCashRepository implements CashRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 UUID.randomUUID(), transactionId, branchId, actorUserId, action, result, detail, correlationId);
+    }
+
+    @Override
+    public List<CashAuditEntry> findAuditByTransaction(UUID transactionId, UUID branchId) {
+        return jdbc.query("""
+                SELECT audit_id, transaction_id, branch_id, actor_user_id, action,
+                       result, detail, correlation_id, created_at
+                FROM cash_schema.cash_audit
+                WHERE transaction_id = ? AND branch_id = ?
+                ORDER BY created_at DESC, audit_id DESC
+                """,
+                (rs, rowNum) -> new CashAuditEntry(
+                        rs.getObject("audit_id", UUID.class),
+                        rs.getObject("transaction_id", UUID.class),
+                        rs.getObject("branch_id", UUID.class),
+                        rs.getObject("actor_user_id", UUID.class),
+                        rs.getString("action"),
+                        rs.getString("result"),
+                        rs.getString("detail"),
+                        rs.getString("correlation_id"),
+                        rs.getTimestamp("created_at").toInstant()),
+                transactionId, branchId);
     }
 
     private CashTransactionRecord mapTransaction(ResultSet rs, int rowNum) throws SQLException {

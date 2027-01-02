@@ -1,0 +1,223 @@
+{
+  "$comment": "T5.2 P1 file-based interaction fixture: Internet Banking BFF -> transfer-service POST /v1/transfers/internal/{transferId}/reconcile. Shared by frontend node:test and TransferRepositoryIntegrationTests. No Pact/broker.",
+  "id": "p1-internal-transfer-reconcile",
+  "priority": "P1-2",
+  "consumer": "internet-banking-bff",
+  "provider": "transfer-service",
+  "cases": [
+    {
+      "name": "reconcile-happy",
+      "bff": {
+        "interaction": "internalTransferReconcileInteraction",
+        "input": {
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token",
+          "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621"
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/transfers/internal/82936e5c-bf63-4df3-943a-10177e4b0621/reconcile",
+          "headers": {
+            "Accept": "application/json, application/problem+json",
+            "Authorization": "Bearer server-access-token"
+          }
+        },
+        "backendResponse": {
+          "status": 200,
+          "contentType": "application/json",
+          "body": {
+            "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621",
+            "transactionId": "6e514ebf-4f82-4923-b2a7-c4781bb03f5c",
+            "operationType": "INTERNAL",
+            "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+            "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+            "processingBranchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+            "amount": "1250.50",
+            "currency": "VND",
+            "status": "SETTLED",
+            "ledgerJournalId": "d3333333-3333-4333-8333-333333333333",
+            "correlationId": "c0ffee00-0000-4000-8000-000000000001",
+            "createdAt": "2026-12-30T00:00:00Z",
+            "updatedAt": "2026-12-30T00:00:01Z",
+            "failureCode": null
+          }
+        },
+        "expected": {
+          "status": 200,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "transfer": {
+              "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621",
+              "transactionId": "6e514ebf-4f82-4923-b2a7-c4781bb03f5c",
+              "operationType": "INTERNAL",
+              "sourceAccountId": "1c29a3c8-5d8d-494d-aee2-7e365b713789",
+              "destinationAccountId": "30a2be95-7c33-4a06-9075-ea10954f332c",
+              "processingBranchId": "ec15165c-841e-4e31-bd37-e9c4dd9d7af1",
+              "amount": "1250.50",
+              "currency": "VND",
+              "status": "SETTLED",
+              "ledgerJournalId": "d3333333-3333-4333-8333-333333333333",
+              "correlationId": "c0ffee00-0000-4000-8000-000000000001"
+            }
+          }
+        }
+      },
+      "provider": {
+        "trigger": "reconcile-happy",
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/transfers/internal/82936e5c-bf63-4df3-943a-10177e4b0621/reconcile"
+        },
+        "expect": {
+          "status": 200,
+          "contentType": "application/json",
+          "requiredFields": [
+            "transferId",
+            "transactionId",
+            "operationType",
+            "sourceAccountId",
+            "destinationAccountId",
+            "processingBranchId",
+            "amount",
+            "currency",
+            "status",
+            "ledgerJournalId",
+            "correlationId"
+          ]
+        }
+      }
+    },
+    {
+      "name": "reconcile-unknown-or-not-owner-403",
+      "providerTrigger": "reconcile-unknown-or-not-owner-403",
+      "bff": {
+        "interaction": "internalTransferReconcileInteraction",
+        "input": {
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token",
+          "transferId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/transfers/internal/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/reconcile",
+          "headers": {
+            "Accept": "application/json, application/problem+json",
+            "Authorization": "Bearer server-access-token"
+          }
+        },
+        "backendResponse": {
+          "status": 403,
+          "contentType": "application/problem+json",
+          "body": {
+            "type": "https://problems.core-banking.internal/v1/auth/access-denied",
+            "title": "Forbidden",
+            "status": 403,
+            "detail": "Access to this operation is denied.",
+            "instance": "/v1/transfers/internal/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/reconcile",
+            "code": "AUTH.ACCESS_DENIED",
+            "correlationId": "corr-t52-p1-x403",
+            "retryable": false
+          }
+        },
+        "expected": {
+          "status": 403,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "error": "forbidden",
+            "problem": {
+              "type": "https://problems.core-banking.internal/v1/auth/access-denied",
+              "code": "AUTH.ACCESS_DENIED",
+              "title": "Forbidden",
+              "detail": "Access to this operation is denied.",
+              "correlationId": "corr-t52-p1-x403",
+              "retryable": false
+            }
+          }
+        }
+      },
+      "provider": {
+        "trigger": "reconcile-unknown-or-not-owner-403",
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/transfers/internal/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/reconcile"
+        },
+        "expect": {
+          "status": 403,
+          "contentType": "application/problem+json",
+          "code": "AUTH.ACCESS_DENIED",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "reconcile-forbidden-403",
+      "providerTrigger": "reconcile-forbidden-403",
+      "bff": {
+        "interaction": "internalTransferReconcileInteraction",
+        "input": {
+          "origin": "https://bank.example",
+          "authUrl": "https://bank.example",
+          "accessToken": "server-access-token",
+          "transferId": "82936e5c-bf63-4df3-943a-10177e4b0621"
+        },
+        "backendRequest": {
+          "service": "TRANSFER_API_BASE_URL",
+          "method": "POST",
+          "path": "/v1/transfers/internal/82936e5c-bf63-4df3-943a-10177e4b0621/reconcile"
+        },
+        "backendResponse": {
+          "status": 403,
+          "contentType": "application/problem+json",
+          "body": {
+            "type": "https://problems.core-banking.internal/v1/auth/access-denied",
+            "title": "Forbidden",
+            "status": 403,
+            "detail": "Access to this operation is denied.",
+            "instance": "/v1/transfers/internal/82936e5c-bf63-4df3-943a-10177e4b0621/reconcile",
+            "code": "AUTH.ACCESS_DENIED",
+            "correlationId": "corr-t52-p1-r403",
+            "retryable": false
+          }
+        },
+        "expected": {
+          "status": 403,
+          "headers": {
+            "Cache-Control": "private, no-store"
+          },
+          "body": {
+            "error": "forbidden",
+            "problem": {
+              "type": "https://problems.core-banking.internal/v1/auth/access-denied",
+              "code": "AUTH.ACCESS_DENIED",
+              "title": "Forbidden",
+              "detail": "Access to this operation is denied.",
+              "correlationId": "corr-t52-p1-r403",
+              "retryable": false
+            }
+          }
+        }
+      },
+      "provider": {
+        "trigger": "reconcile-forbidden-403",
+        "mockMvc": {
+          "method": "POST",
+          "path": "/v1/transfers/internal/82936e5c-bf63-4df3-943a-10177e4b0621/reconcile"
+        },
+        "expect": {
+          "status": 403,
+          "contentType": "application/problem+json",
+          "code": "AUTH.ACCESS_DENIED",
+          "retryable": false
+        }
+      }
+    }
+  ]
+}

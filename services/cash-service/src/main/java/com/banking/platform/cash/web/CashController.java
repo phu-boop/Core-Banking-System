@@ -1,7 +1,10 @@
 package com.banking.platform.cash.web;
 
 import com.banking.platform.cash.application.CashAuthorizationService;
+import com.banking.platform.cash.application.CashExceptions;
 import com.banking.platform.cash.application.CashService;
+import com.banking.platform.cash.application.port.out.CashRepository;
+import com.banking.platform.cash.domain.CashModels.CashDrawer;
 import com.banking.platform.cash.domain.CashModels.CashDecisionRequest;
 import com.banking.platform.cash.domain.CashModels.CashPageResponse;
 import com.banking.platform.cash.domain.CashModels.CashReceiptRecord;
@@ -27,10 +30,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class CashController {
     private final CashService service;
     private final CashAuthorizationService authorization;
+    private final CashRepository repository;
 
-    public CashController(CashService service, CashAuthorizationService authorization) {
+    public CashController(
+            CashService service,
+            CashAuthorizationService authorization,
+            CashRepository repository) {
         this.service = service;
         this.authorization = authorization;
+        this.repository = repository;
     }
 
     @PostMapping("/deposits")
@@ -101,6 +109,15 @@ public class CashController {
         return service.get(transactionId, branchId);
     }
 
+    @GetMapping("/transactions/{transactionId}/audit")
+    public java.util.List<CashRepository.CashAuditEntry> getAudit(
+            @PathVariable UUID transactionId,
+            @RequestParam UUID branchId,
+            @AuthenticationPrincipal Jwt jwt) {
+        authorization.requireBranchPermission(jwt, "cash:read", branchId);
+        return repository.findAuditByTransaction(transactionId, branchId);
+    }
+
     @GetMapping("/receipts/{receiptId}")
     public CashReceiptRecord getReceipt(
             @PathVariable UUID receiptId,
@@ -123,5 +140,40 @@ public class CashController {
                 receiptId, branchId, actor, request != null ? request.reason() : null, correlationId);
     }
 
+    @GetMapping("/drawer")
+    public DrawerStatusResponse getDrawer(
+            @RequestParam UUID branchId,
+            @AuthenticationPrincipal Jwt jwt) {
+        authorization.requireBranchPermission(jwt, "cash:read", branchId);
+        CashDrawer drawer = repository.findDrawerByBranch(branchId).orElse(null);
+        var summary = repository.summarizeBranchToday(branchId);
+        return new DrawerStatusResponse(drawer, summary);
+    }
+
+    @PostMapping("/drawer/open")
+    public CashDrawer openDrawer(
+            @RequestParam UUID branchId,
+            @RequestBody OpenDrawerRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        authorization.requireBranchPermission(jwt, "cash:approve", branchId);
+        if (request == null || request.glAccountId() == null) {
+            throw new CashExceptions.InvalidCashException("INVALID_GL_ACCOUNT", "glAccountId is required");
+        }
+        return repository.upsertDrawerOpen(UUID.randomUUID(), branchId, request.glAccountId(), "VND");
+    }
+
+    @PostMapping("/drawer/close")
+    public CashDrawer closeDrawer(
+            @RequestParam UUID branchId,
+            @AuthenticationPrincipal Jwt jwt) {
+        authorization.requireBranchPermission(jwt, "cash:approve", branchId);
+        return repository.updateDrawerStatus(branchId, "CLOSED")
+                .orElseThrow(() -> new CashExceptions.CashNotFoundException("Cash drawer not found"));
+    }
+
     public record ReprintRequest(String reason) {}
+
+    public record OpenDrawerRequest(UUID glAccountId) {}
+
+    public record DrawerStatusResponse(CashDrawer drawer, CashRepository.DrawerDailySummary dailySummary) {}
 }

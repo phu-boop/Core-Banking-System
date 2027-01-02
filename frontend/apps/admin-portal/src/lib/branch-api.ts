@@ -9,7 +9,7 @@ const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 export async function callBranchService(
   pathWithQuery: string,
   accessToken: string,
-  options: { method?: "GET" | "POST"; body?: unknown; correlationId?: string } = {},
+  options: { method?: "GET" | "POST" | "PATCH"; body?: unknown; correlationId?: string } = {},
 ): Promise<BranchApiResult> {
   const configured = process.env.BRANCH_SERVICE_BASE_URL;
   if (!configured) return { ok: false, status: 503, error: "configuration_missing" };

@@ -135,3 +135,42 @@
 - Không commit file `.env`, không log raw access/refresh/ID tokens hoặc PII.
 - Không nhận `branchId` trực tiếp từ browser trong BFF — luôn derive từ session/staff scope ở server.
 - Không sửa `capabilities.mjs` nếu chưa cập nhật đồng bộ với tests đang assert trạng thái cũ.
+
+---
+
+## Backlog tiếp theo (sau commit `88d6236`)
+
+### Nhóm A — Hoàn thiện các trang `BlockedFeature`
+- [x] **#1 Teller `/customers` (Tra cứu khách hàng)** — dùng BFF `/api/customers/lookup` & `party-service` `GET /v1/customers` có sẵn, hiển thị bảng kết quả, lọc loại/trạng thái/từ khóa, sao chép Party UUID, tóm tắt hồ sơ & lối tắt sang Mở TK / Liên kết user / Vòng đời TK *(chờ commit)*
+- [x] **#2 Internet Banking `/transactions` (Lịch sử giao dịch khách hàng)** — thêm `GET /v1/transfers/internal` phân trang + lọc theo `accountId`/`status`/`from`/`to` (strictly actor-scoped) trên `transfer-service`, contract `@corebank/api-contracts/retail-history`, BFF `GET /api/transfers/internal`, và UI `/transactions` *(chờ commit)*
+- [x] **#3 Teller `/accounts` & #6 Admin `/accounts` (Tra cứu tài khoản nhân viên)** — thêm `GET /v1/staff/accounts` (branch-scoped, masked `****XXXX`, tái dùng grant `account-opening`/`account-lifecycle`) trên `account-service`, contract `@corebank/api-contracts/staff-account`, BFF `GET /api/staff/accounts`, và UI `/accounts` cho cả 2 portal *(chờ commit)*
+- [x] **#4 Admin `/users` (Danh bạ người dùng)** — thêm `GET /v1/identity/admin/users` (`identity-admin-directory-reader`) trên `identity-service`, contract `@corebank/api-contracts/identity-directory`, BFF `GET /api/users`, và UI `admin-portal` `/users` *(chờ commit)*
+- [x] **#5 Admin `/roles` (Quản lý roles & permissions maker-checker)** — bổ sung `GET /internal/v1/provisioning/{role-versions,assignments,requests}` trên `identity-provisioner`, contract `@corebank/api-contracts/role-management`, BFF `/api/roles/**`, và UI `admin-portal` `/roles` (dry-run, submit, approve, apply với kiểm soát `payloadHash` & SoD) *(chờ commit)*
+- [x] **#7 Admin `/operations` (Giám sát vận hành)** — thêm BFF server-side `GET /api/operations/health` probe toàn bộ 13 microservices (không lộ URL nội bộ/actuator chi tiết) và UI `admin-portal` `/operations` *(hoàn thành toàn bộ `BlockedFeature` Nhóm A; outbox replay thuộc Phase 8)*
+
+### Nhóm B — Backend đã có endpoint, chưa có UI/BFF
+- [x] **#8 Corporate Org, Members & Mandates** — thêm contract `@corebank/api-contracts/corporate-org`, BFF `/api/corporate/organizations/**`, và UI `admin-portal` `/corporate/organizations` (tạo/tra cứu tổ chức, thêm/xem members, cấp/xem mandates) *(chờ commit)*
+- [x] **#9 Transfer Execute/Cancel & Payment Reconcile/Outcome** — thêm BFF + nút `Thực thi`/`Hủy` trên `internet-banking` `/corporate`; thêm contract `@corebank/api-contracts/payment-ops`, BFF `/api/payments/[paymentId]/**`, và UI `admin-portal` `/payments` (lookup, reconcile, record verified outcome với `payment:outcome:record`) *(chờ commit)*
+- [x] **#10 Cash Drawer Management** — thêm `GET /v1/cash/drawer`, `POST /v1/cash/drawer/{open,close}` + tổng kết thu/chi ngày trên `cash-service`; BFF & UI `teller-portal` `/cash/drawer` *(chờ commit)*
+- [x] **#11 Cập nhật hồ sơ khách hàng KYC** — thêm BFF `GET/PATCH /api/customers/[partyId]` và form cập nhật inline (optimistic locking `version`) ngay trong `teller-portal` `/customers` *(chờ commit)*
+- [x] **#12 Notification Delivery & Retry Ops** — thêm BFF `/api/notifications/[notificationId]/**` và UI `admin-portal` `/notifications` (tra cứu, attempts, deliver) *(chờ commit)*
+- [x] **#13 Hồ sơ cá nhân (`internet-banking`)** — thêm BFF `GET /api/profile` (`GET /v1/identity/me`) và trang `/profile` *(chờ commit)*
+
+### Nhóm C — Production Readiness (Phase 8)
+- [ ] Xem [`docs/specs/phase-8-production-readiness/feature-spec.md`](phase-8-production-readiness/feature-spec.md) *(đã giao AI khác)*
+
+### Đợt bổ sung Mức 1 (2027-01-02)
+- [x] **Corporate Transfer List (`GET /v1/transfers?organizationId=...`)** — thêm API list theo tổ chức trên `transfer-service`, `GET /api/transfers/corporate` và bảng danh sách trên `internet-banking` `/corporate` *(chờ commit)*
+- [x] **Tạo Party độc lập (`POST /v1/customers`)** — thêm `POST /api/customers` và form **Tạo Party mới** (`ORGANIZATION` / `INDIVIDUAL`) trên `teller-portal` `/customers` *(chờ commit)*
+- [x] **Chi tiết tài khoản (`internet-banking` `/accounts/[accountId]`)** — số dư posted, link từ `/accounts`, 10 giao dịch nội bộ gần nhất lọc theo `accountId` *(chờ commit)*
+
+### Đợt bổ sung Mức 2 (2027-01-02)
+- [x] **Ledger Journal Lookup & Reversal (`admin-portal` `/ledger`)** — BFF `/api/ledger/{journals,operations}/**` và UI tra cứu bút toán + tạo bút toán đảo (`ledger-journal-reader`/`ledger-journal-reverser`) *(chờ commit)*
+- [x] **Cash Audit Trail View (`cash-service` + `teller-portal` `/history`)** — thêm `GET /v1/cash/transactions/{id}/audit`, BFF & bảng timeline audit inline trên `/history` *(chờ commit)*
+- [x] **Branch Lifecycle Update (`branch-service` + `admin-portal` `/branches`)** — thêm migration `V2__grant_branch_update.sql`, `PATCH /v1/branches/{branchId}`, BFF & form cập nhật tên/trạng thái chi nhánh *(chờ commit)*
+- [x] **Danh bạ người thụ hưởng (`transfer-service` `V7` + `internet-banking` `/beneficiaries`)** — lưu/xem/xóa thụ hưởng `INTERNAL`/`INTERBANK` scoped theo `owner_subject`, sao chép nhanh khi chuyển tiền *(chờ commit)*
+- [x] **Quick-pick người thụ hưởng trên form chuyển tiền (`internet-banking`)** — dropdown chọn nhanh trên `/transfers/internal` (khớp tài khoản đủ điều kiện) và `/corporate` (tự điền `operationType`/`currency`/`operationReference`) *(chờ commit)*
+- [x] **Hộp thư thông báo nội bộ cho nhân viên (`teller-portal` & `admin-portal` `/inbox`)** — tái dùng `NotificationInboxController` (`/v1/notifications`, `/{id}/read`), BFF `/api/notifications/inbox/**`, bổ sung `NOTIFICATION_API_BASE_URL` cho `teller-portal` *(chờ commit)*
+- [x] **Đồng bộ `capabilities.mjs` & badge trang chủ (`teller-portal` & `admin-portal`)** — cập nhật trạng thái thực tế (`IMPLEMENTED`; riêng `admin/operations` là `PARTIALLY IMPLEMENTED` chờ outbox Phase 8) và cập nhật `capabilities.test.mjs` *(chờ commit)*
+- [x] **Limits & Fee Engine (MVP VND)** — migration `V8__create_limits_and_fees.sql`, `TransferPolicyService` (kiểm tra hạn mức/lần & ngày `Asia/Ho_Chi_Minh`, tính phí `FIXED`/`PERCENT` min/max), `GET/PUT /v1/transfer-policies`, `GET /v1/transfer-policies/quote`, UI `admin-portal` `/limits` và báo giá phí inline trên `internet-banking` *(chờ commit)*
+- [x] **Dọn nhãn `(PROPOSED)` cũ** trong `account-opening/feature-spec.md` & `user-provisioning/feature-spec.md` → `(IMPLEMENTED)` *(chờ commit)*

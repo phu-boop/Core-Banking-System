@@ -12,11 +12,24 @@ import {
 } from "@corebank/api-contracts/teller-cash";
 import { StatusBadge } from "@corebank/ui/status-badge";
 
+type CashAuditEntry = {
+  auditId: string;
+  action: string;
+  result: string;
+  detail: string | null;
+  actorUserId: string | null;
+  correlationId: string | null;
+  createdAt: string;
+};
+
 export function CashHistoryWorkspace() {
   const [data, setData] = useState<CashPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [auditTxId, setAuditTxId] = useState<string | null>(null);
+  const [auditItems, setAuditItems] = useState<CashAuditEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,6 +64,31 @@ export function CashHistoryWorkspace() {
     setRefreshTick((t) => t + 1);
   }
 
+  async function handleViewAudit(transactionId: string) {
+    if (auditTxId === transactionId) {
+      setAuditTxId(null);
+      setAuditItems([]);
+      return;
+    }
+    setAuditTxId(transactionId);
+    setAuditLoading(true);
+    try {
+      const response = await fetch(`/api/cash/transactions/${transactionId}/audit`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        setAuditItems([]);
+        setError("Không thể tải lịch sử audit cho giao dịch này.");
+        return;
+      }
+      const payload = (await response.json()) as { items?: CashAuditEntry[] };
+      setAuditItems(Array.isArray(payload.items) ? payload.items : []);
+    } finally {
+      setAuditLoading(false);
+    }
+  }
+
   return (
     <section className="panel">
       <div className="panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -80,11 +118,16 @@ export function CashHistoryWorkspace() {
                   <td><StatusBadge tone={cashStatusTone(tx.status)}>{cashStatusLabel(tx.status)}</StatusBadge></td>
                   <td>{tx.receiptId ? <a href={`/receipts?receiptId=${tx.receiptId}`}>Xem</a> : "—"}</td>
                   <td>
-                    {(tx.status === "UNKNOWN" || tx.status === "PROCESSING") ? (
-                      <button className="bank-button secondary" type="button" onClick={() => void handleReconcile(tx.transactionId)}>
-                        Đối soát
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {(tx.status === "UNKNOWN" || tx.status === "PROCESSING") ? (
+                        <button className="bank-button secondary" type="button" onClick={() => void handleReconcile(tx.transactionId)}>
+                          Đối soát
+                        </button>
+                      ) : null}
+                      <button className="bank-button secondary" type="button" onClick={() => void handleViewAudit(tx.transactionId)}>
+                        {auditTxId === tx.transactionId ? "Ẩn audit" : "Audit"}
                       </button>
-                    ) : "—"}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -92,6 +135,32 @@ export function CashHistoryWorkspace() {
           </table>
         </div>
       )}
+      {auditTxId ? (
+        <div className="state-box" style={{ marginTop: 16 }}>
+          <strong>Audit trail — <code>{auditTxId}</code></strong>
+          {auditLoading ? (
+            <p className="muted">Đang tải lịch sử audit…</p>
+          ) : auditItems.length === 0 ? (
+            <p className="muted">Chưa có bản ghi audit.</p>
+          ) : (
+            <table className="bank-table" style={{ width: "100%", borderCollapse: "collapse", marginTop: 8 }}>
+              <thead>
+                <tr><th>Hành động</th><th>Kết quả</th><th>Chi tiết</th><th>Thời điểm</th></tr>
+              </thead>
+              <tbody>
+                {auditItems.map((entry) => (
+                  <tr key={entry.auditId}>
+                    <td><strong>{entry.action}</strong></td>
+                    <td>{entry.result}</td>
+                    <td>{entry.detail ?? "—"}</td>
+                    <td>{new Date(entry.createdAt).toLocaleString("vi-VN")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }

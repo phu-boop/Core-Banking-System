@@ -71,3 +71,17 @@ export function notificationReadInteraction(deps: {
   authUrl: string | undefined;
   backend: BackendCall;
 }): Promise<InteractionResult>;
+
+export function internalTransferDetailInteraction(deps: {
+  getToken: () => Promise<string | null>;
+  transferId: string;
+  backend: BackendCall;
+}): Promise<InteractionResult>;
+
+export function internalTransferReconcileInteraction(deps: {
+  getToken: () => Promise<string | null>;
+  transferId: string;
+  origin: string | null;
+  authUrl: string | undefined;
+  backend: BackendCall;
+}): Promise<InteractionResult>;

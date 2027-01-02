@@ -3,6 +3,7 @@ package com.banking.platform.identityprovisioner.persistence;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.AssignableRoleVersion;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.Assignment;
+import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.AssignmentSummary;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.Operator;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.RoleVersion;
 import com.banking.platform.identityprovisioner.application.port.out.ProvisioningRepository.StoredRequest;
@@ -145,6 +146,66 @@ public class JdbcProvisioningRepository implements ProvisioningRepository {
                 WHERE request_id = ?
                 """ + lock, JdbcProvisioningRepository::mapRequest, requestId);
         return rows.stream().findFirst();
+    }
+
+    public List<StoredRequest> listRequests(String status, int offset, int limit) {
+        if (status != null && !status.isBlank()) {
+            return jdbcTemplate.query("""
+                    SELECT request_id, action_type, actor_subject, target_user_id,
+                           payload_json::text AS payload_json, payload_hash, reason,
+                           ticket_reference, status, submitted_at, correlation_id
+                    FROM identity_schema.provisioning_request
+                    WHERE status = ?
+                    ORDER BY submitted_at DESC, request_id DESC
+                    LIMIT ? OFFSET ?
+                    """, JdbcProvisioningRepository::mapRequest, status.trim(), limit, offset);
+        }
+        return jdbcTemplate.query("""
+                SELECT request_id, action_type, actor_subject, target_user_id,
+                       payload_json::text AS payload_json, payload_hash, reason,
+                       ticket_reference, status, submitted_at, correlation_id
+                FROM identity_schema.provisioning_request
+                ORDER BY submitted_at DESC, request_id DESC
+                LIMIT ? OFFSET ?
+                """, JdbcProvisioningRepository::mapRequest, limit, offset);
+    }
+
+    public long countRequests(String status) {
+        Long count;
+        if (status != null && !status.isBlank()) {
+            count = jdbcTemplate.queryForObject("""
+                    SELECT count(*) FROM identity_schema.provisioning_request
+                    WHERE status = ?
+                    """, Long.class, status.trim());
+        } else {
+            count = jdbcTemplate.queryForObject("""
+                    SELECT count(*) FROM identity_schema.provisioning_request
+                    """, Long.class);
+        }
+        return count == null ? 0L : count;
+    }
+
+    public List<AssignmentSummary> findActiveAssignmentsByUser(UUID targetUserId) {
+        return jdbcTemplate.query("""
+                SELECT ra.assignment_id, ra.user_id, ra.role_version_id,
+                       rv.role_code, rv.version, ra.scope_type, ra.scope_id,
+                       ra.status, ra.valid_from, ra.expires_at
+                FROM identity_schema.role_assignment ra
+                JOIN identity_schema.role_version rv
+                  ON rv.role_version_id = ra.role_version_id
+                WHERE ra.user_id = ? AND ra.status = 'ACTIVE'
+                ORDER BY ra.assigned_at DESC, ra.assignment_id DESC
+                """, (rs, rowNum) -> new AssignmentSummary(
+                rs.getObject("assignment_id", UUID.class),
+                rs.getObject("user_id", UUID.class),
+                rs.getObject("role_version_id", UUID.class),
+                rs.getString("role_code"),
+                rs.getInt("version"),
+                rs.getString("scope_type"),
+                rs.getString("scope_id"),
+                rs.getString("status"),
+                rs.getTimestamp("valid_from").toInstant(),
+                nullableInstant(rs.getTimestamp("expires_at"))), targetUserId);
     }
 
     public SubmissionResult insertRequest(

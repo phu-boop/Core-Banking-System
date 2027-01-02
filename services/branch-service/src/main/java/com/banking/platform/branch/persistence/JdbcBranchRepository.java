@@ -97,4 +97,34 @@ public class JdbcBranchRepository implements BranchRepository {
                 "resourceId", branchId.toString(),
                 "correlationId", correlationId));
     }
+
+    @Transactional
+    public Optional<BranchResponse> update(UUID branchId, String name, BranchStatus status) {
+        var rows = jdbc.query("""
+                UPDATE branch_schema.branch
+                SET name = :name,
+                    status = :status,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE branch_id = :id
+                RETURNING branch_id, code, name, status, created_at, updated_at
+                """, Map.of(
+                "id", branchId,
+                "name", name,
+                "status", status.name()), BRANCH_MAPPER);
+        return rows.stream().findFirst();
+    }
+
+    public void recordUpdateAudit(String actor, UUID branchId, String correlationId) {
+        jdbc.update("""
+                INSERT INTO branch_schema.branch_audit
+                    (audit_id, actor, action, resource_type, resource_id, result,
+                     occurred_at, correlation_id)
+                VALUES (:auditId, :actor, 'BRANCH_UPDATE', 'BRANCH', :resourceId,
+                        'SUCCESS', CURRENT_TIMESTAMP, :correlationId)
+                """, Map.of(
+                "auditId", UUID.randomUUID(),
+                "actor", actor,
+                "resourceId", branchId.toString(),
+                "correlationId", correlationId));
+    }
 }

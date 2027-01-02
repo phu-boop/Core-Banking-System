@@ -1,4 +1,4 @@
-# Feature Specification (PROPOSED): User Provisioning — Tạo user/identity cho khách hàng & nhân viên
+# Feature Specification (IMPLEMENTED): User Provisioning — Tạo user/identity cho khách hàng & nhân viên
 
 **Feature Branch**: `user-provisioning`  
 **Created**: 2026-12-23  

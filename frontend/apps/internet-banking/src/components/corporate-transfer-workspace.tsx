@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   corporateTransferErrorMessage,
   corporateTransferStatusLabel,
@@ -13,6 +14,21 @@ import {
   type CorporateTransferRecord,
 } from "@corebank/api-contracts/corporate-transfer";
 import { StatusBadge } from "@corebank/ui/status-badge";
+
+type SavedBeneficiary = {
+  beneficiaryId: string;
+  nickname: string;
+  beneficiaryType: "INTERNAL" | "INTERBANK";
+  destinationReference: string;
+  bankCode: string | null;
+};
+
+type FeeQuote = {
+  feeAmount: number;
+  totalDebitAmount: number;
+  maxPerTxnAmount: number;
+  withinPerTxnLimit: boolean;
+};
 
 function generateIdempotencyKey() {
   return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -32,8 +48,55 @@ export function CorporateTransferWorkspace() {
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("VND");
   const [pendingKey, setPendingKey] = useState<{ fingerprint: string; key: string } | null>(null);
+  const [beneficiaries, setBeneficiaries] = useState<SavedBeneficiary[]>([]);
+  const [feeQuote, setFeeQuote] = useState<FeeQuote | null>(null);
+
+  useEffect(() => {
+    const valid = /^(?:0|[1-9]\d{0,16})(?:\.\d{1,2})?$/.test(amount.trim()) && Number(amount.trim()) > 0;
+    const isVnd = operationType === "INTERBANK" || currency === "VND";
+    if (!valid || !isVnd) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      const query = new URLSearchParams({ operationType, amount: amount.trim() }).toString();
+      void fetch(`/api/transfers/policies/quote?${query}`, { cache: "no-store" })
+        .then(async (response) => {
+          if (!active || !response.ok) return;
+          const data = (await response.json()) as FeeQuote;
+          if (active && typeof data.feeAmount === "number") setFeeQuote(data);
+        })
+        .catch(() => {
+          // Non-blocking fee quote preview.
+        });
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [amount, operationType, currency]);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/beneficiaries", { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(async (response) => {
+        if (!active || !response.ok) return;
+        const data = (await response.json()) as { items?: SavedBeneficiary[] };
+        if (active && Array.isArray(data.items)) {
+          setBeneficiaries(data.items);
+        }
+      })
+      .catch(() => {
+        // Non-blocking quick-pick helper.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [lookupId, setLookupId] = useState("");
+  const [listOrgId, setListOrgId] = useState("");
+  const [listStatus, setListStatus] = useState("");
+  const [orgTransfers, setOrgTransfers] = useState<CorporateTransferRecord[] | null>(null);
+  const [orgTotal, setOrgTotal] = useState(0);
   const [transfer, setTransfer] = useState<CorporateTransferRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,15 +173,42 @@ export function CorporateTransferWorkspace() {
     setTransfer(parsed);
   }
 
-  async function handleRefresh(kind: "approval" | "payment") {
+  async function handleListByOrg(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    const trimmed = listOrgId.trim();
+    if (!isTransferUuid(trimmed)) {
+      setError("Organization ID phải là UUID hợp lệ.");
+      return;
+    }
+    const params = new URLSearchParams({ organizationId: trimmed, page: "0", size: "20" });
+    if (listStatus) params.set("status", listStatus);
+    setBusy(true);
+    const result = await requestCorporateTransferBff(`/api/transfers/corporate?${params.toString()}`);
+    setBusy(false);
+    if (!result.ok) {
+      setError(corporateTransferErrorMessage(result.problem?.code, result.error, result.problem?.detail));
+      return;
+    }
+    const data = result.payload as { items?: CorporateTransferRecord[]; total?: number };
+    setOrgTransfers(Array.isArray(data.items) ? data.items : []);
+    setOrgTotal(typeof data.total === "number" ? data.total : 0);
+  }
+
+  async function handleAction(kind: "approval" | "payment" | "execute" | "cancel") {
     if (!transfer) return;
+    if (kind === "cancel" && !window.confirm(`Xác nhận hủy giao dịch ${transfer.transferId}?`)) {
+      return;
+    }
     setError(null);
     setNotice(null);
     setBusy(true);
-    const result = await requestCorporateTransferBff(
-      `/api/transfers/corporate/${transfer.transferId}/${kind}/refresh`,
-      { method: "POST" },
-    );
+    const path =
+      kind === "approval" || kind === "payment"
+        ? `/api/transfers/corporate/${transfer.transferId}/${kind}/refresh`
+        : `/api/transfers/corporate/${transfer.transferId}/${kind}`;
+    const result = await requestCorporateTransferBff(path, { method: "POST" });
     setBusy(false);
     if (!result.ok) {
       setError(corporateTransferErrorMessage(result.problem?.code, result.error, result.problem?.detail));
@@ -133,7 +223,11 @@ export function CorporateTransferWorkspace() {
     setNotice(
       kind === "approval"
         ? "Đã làm mới trạng thái phê duyệt doanh nghiệp."
-        : "Đã làm mới trạng thái thanh toán liên ngân hàng.",
+        : kind === "payment"
+          ? "Đã làm mới trạng thái thanh toán liên ngân hàng."
+          : kind === "execute"
+            ? `Đã gửi yêu cầu thực thi giao dịch (trạng thái: ${corporateTransferStatusLabel(parsed.status)}).`
+            : `Đã hủy giao dịch (trạng thái: ${corporateTransferStatusLabel(parsed.status)}).`,
     );
   }
 
@@ -177,6 +271,36 @@ export function CorporateTransferWorkspace() {
               </select>
             </label>
             <label className="form-field">
+              <span>Chọn nhanh từ danh bạ</span>
+              <select
+                className="bank-input"
+                defaultValue=""
+                onChange={(e) => {
+                  const selected = beneficiaries.find((item) => item.beneficiaryId === e.target.value);
+                  if (!selected) return;
+                  if (selected.beneficiaryType === "INTERBANK") {
+                    setOperationType("INTERBANK");
+                    setCurrency("VND");
+                    setOperationReference(
+                      selected.bankCode
+                        ? `${selected.bankCode}-${selected.destinationReference}`
+                        : selected.destinationReference,
+                    );
+                  } else {
+                    setOperationReference(selected.destinationReference);
+                  }
+                }}
+              >
+                <option value="">— {beneficiaries.length > 0 ? "Chọn người thụ hưởng đã lưu" : "Chưa có thụ hưởng"} —</option>
+                {beneficiaries.map((item) => (
+                  <option key={item.beneficiaryId} value={item.beneficiaryId}>
+                    {item.nickname} ({item.beneficiaryType === "INTERBANK" ? item.bankCode ?? "INTERBANK" : "INTERNAL"})
+                  </option>
+                ))}
+              </select>
+              <small className="muted"><Link href="/beneficiaries">Quản lý danh bạ thụ hưởng</Link></small>
+            </label>
+            <label className="form-field">
               <span>Tham chiếu đích / Ngân hàng nhận</span>
               <input
                 className="bank-input"
@@ -214,6 +338,13 @@ export function CorporateTransferWorkspace() {
             <button className="bank-button" type="submit" disabled={busy}>
               {busy ? "Đang xử lý..." : "Gửi yêu cầu"}
             </button>
+            {feeQuote ? (
+              <span className={feeQuote.withinPerTxnLimit ? "muted" : "field-error"}>
+                Phí dự kiến: <strong>{new Intl.NumberFormat("vi-VN").format(feeQuote.feeAmount)} VND</strong> ·{" "}
+                Hạn mức/lần: {new Intl.NumberFormat("vi-VN").format(feeQuote.maxPerTxnAmount)} VND
+                {!feeQuote.withinPerTxnLimit ? " (VƯỢT HẠN MỨC)" : ""}
+              </span>
+            ) : null}
             {pendingKey ? (
               <span className="muted">
                 Giữ nguyên khóa <code>{pendingKey.key}</code> khi thử lại để tránh tạo trùng.
@@ -240,6 +371,87 @@ export function CorporateTransferWorkspace() {
             Tra cứu
           </button>
         </form>
+      </section>
+
+      <section className="panel" aria-labelledby="corp-list-heading">
+        <div className="panel-header">
+          <h2 id="corp-list-heading">Danh sách giao dịch theo Tổ chức</h2>
+        </div>
+        <form onSubmit={handleListByOrg} style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginBottom: "1rem" }}>
+          <input
+            className="bank-input"
+            style={{ flex: "1 1 260px" }}
+            value={listOrgId}
+            onChange={(e) => setListOrgId(e.target.value)}
+            placeholder="Nhập Organization UUID"
+            required
+          />
+          <select
+            className="bank-input"
+            value={listStatus}
+            onChange={(e) => setListStatus(e.target.value)}
+          >
+            <option value="">Tất cả trạng thái</option>
+            <option value="PENDING_APPROVAL">PENDING_APPROVAL</option>
+            <option value="APPROVED">APPROVED</option>
+            <option value="PENDING_INTERBANK">PENDING_INTERBANK</option>
+            <option value="UNRESOLVED_INTERBANK">UNRESOLVED_INTERBANK</option>
+            <option value="INTERBANK_SETTLED">INTERBANK_SETTLED</option>
+            <option value="INTERBANK_FAILED">INTERBANK_FAILED</option>
+            <option value="REJECTED">REJECTED</option>
+          </select>
+          <button className="bank-button secondary" type="submit" disabled={busy}>
+            Tải danh sách
+          </button>
+        </form>
+        {orgTransfers !== null ? (
+          orgTransfers.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>Chưa có lệnh chuyển khoản nào cho tổ chức này.</p>
+          ) : (
+            <div className="data-table-scroll">
+              <p className="muted" style={{ margin: "0 0 0.5rem" }}>Tổng: <strong>{orgTotal}</strong> lệnh</p>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Transfer ID</th>
+                    <th>Loại / Tham chiếu</th>
+                    <th>Số tiền</th>
+                    <th>Trạng thái</th>
+                    <th>Cập nhật</th>
+                    <th>Chọn</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orgTransfers.map((item) => (
+                    <tr key={item.transferId}>
+                      <td><code>{item.transferId.slice(0, 8)}…</code></td>
+                      <td>{item.operationType} · <code>{item.operationReference}</code></td>
+                      <td><strong>{item.amount} {item.currency}</strong></td>
+                      <td>
+                        <StatusBadge tone={corporateTransferStatusTone(item.status)}>
+                          {corporateTransferStatusLabel(item.status)}
+                        </StatusBadge>
+                      </td>
+                      <td>{formatTimestamp(item.updatedAt)}</td>
+                      <td>
+                        <button
+                          className="link-button"
+                          type="button"
+                          onClick={() => {
+                            setTransfer(item);
+                            setLookupId(item.transferId);
+                          }}
+                        >
+                          Xem
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : null}
       </section>
 
       {error ? (
@@ -284,10 +496,18 @@ export function CorporateTransferWorkspace() {
 
           <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
             <button
+              className="bank-button"
+              type="button"
+              disabled={busy || transfer.status !== "APPROVED"}
+              onClick={() => void handleAction("execute")}
+            >
+              Thực thi giao dịch
+            </button>
+            <button
               className="bank-button secondary"
               type="button"
               disabled={busy}
-              onClick={() => void handleRefresh("approval")}
+              onClick={() => void handleAction("approval")}
             >
               Làm mới phê duyệt
             </button>
@@ -295,9 +515,17 @@ export function CorporateTransferWorkspace() {
               className="bank-button secondary"
               type="button"
               disabled={busy || !transfer.paymentRequestId}
-              onClick={() => void handleRefresh("payment")}
+              onClick={() => void handleAction("payment")}
             >
               Làm mới thanh toán
+            </button>
+            <button
+              className="bank-button secondary"
+              type="button"
+              disabled={busy || (transfer.status !== "PENDING_APPROVAL" && transfer.status !== "APPROVED")}
+              onClick={() => void handleAction("cancel")}
+            >
+              Hủy giao dịch
             </button>
           </div>
         </section>

@@ -6,6 +6,7 @@ const navigation: ChannelNavigationItem[] = [
   { href: "/", label: "Tổng quan", description: "Tài chính cá nhân" },
   { href: "/accounts", label: "Tài khoản", description: "Số dư đã ghi sổ", group: "Ngân hàng số" },
   { href: "/transfers/internal", label: "Chuyển tiền", description: "Chuyển khoản nội bộ", group: "Ngân hàng số" },
+  { href: "/beneficiaries", label: "Thụ hưởng", description: "Danh bạ đã lưu", group: "Ngân hàng số" },
   { href: "/corporate", label: "Corporate", description: "Dịch vụ doanh nghiệp", group: "Ngân hàng số" },
   {
     href: "/notifications",
@@ -14,7 +15,8 @@ const navigation: ChannelNavigationItem[] = [
     group: "Theo dõi",
     badge: <UnreadNotificationBadge />,
   },
-  { href: "/transactions", label: "Lịch sử", description: "Chưa có API lịch sử", group: "Theo dõi" },
+  { href: "/transactions", label: "Lịch sử", description: "Giao dịch chuyển tiền", group: "Theo dõi" },
+  { href: "/profile", label: "Hồ sơ", description: "Định danh & quyền", group: "Theo dõi" },
 ];
 
 export function InternetBankingShell({

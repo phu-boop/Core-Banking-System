@@ -1,8 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseAccounts, parseRetailTransfer, type AccountSummary, type RetailTransfer } from "@corebank/api-contracts";
 import { parseProblem, toastForError, type ApiProblem } from "@/lib/api-error";
+
+type SavedBeneficiary = {
+  beneficiaryId: string;
+  nickname: string;
+  beneficiaryType: "INTERNAL" | "INTERBANK";
+  destinationReference: string;
+};
+
+type FeeQuote = {
+  feeAmount: number;
+  totalDebitAmount: number;
+  maxPerTxnAmount: number;
+  maxDailyAmount: number;
+  withinPerTxnLimit: boolean;
+};
 
 type AccountState =
   | { status: "loading" }
@@ -109,6 +125,8 @@ export function RetailTransferForm({
   signInAgainAction: () => Promise<void>;
 }) {
   const [accounts, setAccounts] = useState<AccountState>({ status: "loading" });
+  const [beneficiaries, setBeneficiaries] = useState<SavedBeneficiary[]>([]);
+  const [feeQuote, setFeeQuote] = useState<FeeQuote | null>(null);
   const [sourceId, setSourceId] = useState("");
   const [destinationId, setDestinationId] = useState("");
   const [amount, setAmount] = useState("");
@@ -138,17 +156,55 @@ export function RetailTransferForm({
     return () => { active = false; };
   }, [attempt]);
 
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/beneficiaries", { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(async (response) => {
+        if (!active || !response.ok) return;
+        const data = (await response.json()) as { items?: SavedBeneficiary[] };
+        if (active && Array.isArray(data.items)) {
+          setBeneficiaries(data.items.filter((item) => item.beneficiaryType === "INTERNAL"));
+        }
+      })
+      .catch(() => {
+        // Non-blocking helper data; regular account dropdown still works.
+      });
+    return () => { active = false; };
+  }, []);
+
   const eligible = useMemo(
     () => accounts.status === "ready"
       ? accounts.accounts.filter((account) => account.status === "ACTIVE" && account.currency === "VND")
       : [],
     [accounts],
   );
+  const matchingBeneficiaries = useMemo(() => {
+    const eligibleIds = new Set(eligible.map((account) => account.accountId));
+    return beneficiaries.filter(
+      (item) => eligibleIds.has(item.destinationReference) && item.destinationReference !== sourceId,
+    );
+  }, [beneficiaries, eligible, sourceId]);
   const source = eligible.find((account) => account.accountId === sourceId);
   const destination = eligible.find((account) => account.accountId === destinationId);
   const validAmount = /^(?:0|[1-9]\d{0,16})(?:\.\d{1,2})?$/.test(amount) &&
     BigInt((amount || "0").replace(".", "")) > 0n;
   const valid = Boolean(source && destination && sourceId !== destinationId && validAmount);
+
+  useEffect(() => {
+    if (!reviewing || !validAmount) return;
+    let active = true;
+    const query = new URLSearchParams({ operationType: "INTERNAL", amount }).toString();
+    void fetch(`/api/transfers/policies/quote?${query}`, { cache: "no-store" })
+      .then(async (response) => {
+        if (!active || !response.ok) return;
+        const data = (await response.json()) as FeeQuote;
+        if (active && typeof data.feeAmount === "number") setFeeQuote(data);
+      })
+      .catch(() => {
+        // Non-blocking fee quote preview; backend enforces limit on submit.
+      });
+    return () => { active = false; };
+  }, [reviewing, validAmount, amount]);
   const accountLabel = (account: AccountSummary) => `${account.maskedAccountNumber} · ${account.accountType} · ${account.currency}`;
 
   async function sendTransfer() {
@@ -279,6 +335,13 @@ export function RetailTransferForm({
             <div><dt>Tài khoản nguồn</dt><dd>{source ? accountLabel(source) : "—"}</dd></div>
             <div><dt>Tài khoản nhận</dt><dd>{destination ? accountLabel(destination) : "—"}</dd></div>
             <div><dt>Số tiền</dt><dd>{amount} VND</dd></div>
+            <div>
+              <dt>Phí giao dịch (ước tính)</dt>
+              <dd>{feeQuote ? `${new Intl.NumberFormat("vi-VN").format(feeQuote.feeAmount)} VND` : "0 VND (nội bộ miễn phí)"}</dd>
+            </div>
+            {feeQuote && !feeQuote.withinPerTxnLimit ? (
+              <div><dt>Cảnh báo hạn mức</dt><dd className="amount-error">{`Vượt hạn mức ${new Intl.NumberFormat("vi-VN").format(feeQuote.maxPerTxnAmount)} VND/lần`}</dd></div>
+            ) : null}
           </dl>
           {error ? (
             <div className="state-box error" role="alert">
@@ -313,6 +376,29 @@ export function RetailTransferForm({
                 {eligible.map((account) => <option key={account.accountId} value={account.accountId}>{accountLabel(account)}</option>)}
               </select>
             </label>
+            {matchingBeneficiaries.length > 0 ? (
+              <label>
+                Chọn nhanh từ danh bạ thụ hưởng
+                <select
+                  value={matchingBeneficiaries.some((item) => item.destinationReference === destinationId) ? destinationId : ""}
+                  onChange={(event) => {
+                    if (event.target.value) setDestinationId(event.target.value);
+                  }}
+                >
+                  <option value="">— Chọn thụ hưởng đã lưu —</option>
+                  {matchingBeneficiaries.map((item) => (
+                    <option key={item.beneficiaryId} value={item.destinationReference}>
+                      {item.nickname} ({item.destinationReference.slice(0, 8)}…)
+                    </option>
+                  ))}
+                </select>
+                <small><Link href="/beneficiaries">Quản lý danh bạ thụ hưởng</Link></small>
+              </label>
+            ) : (
+              <p className="muted-note" style={{ margin: 0 }}>
+                Mẹo: lưu tài khoản thường dùng tại <Link href="/beneficiaries">Danh bạ thụ hưởng</Link> để chọn nhanh.
+              </p>
+            )}
             <label>
               Tài khoản nhận
               <select required value={destinationId} onChange={(event) => setDestinationId(event.target.value)}>

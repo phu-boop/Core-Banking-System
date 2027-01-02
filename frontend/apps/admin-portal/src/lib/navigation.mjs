@@ -61,6 +61,30 @@ export const adminNavigation = [
     group: "Quản trị & Danh mục",
   },
   {
+    href: "/corporate/organizations",
+    label: "Tổ chức DN",
+    description: "Members & mandates",
+    group: "Quản trị & Danh mục",
+  },
+  {
+    href: "/payments",
+    label: "Đối soát payment",
+    description: "Reconcile & ghi nhận kết quả",
+    group: "Quản trị & Danh mục",
+  },
+  {
+    href: "/ledger",
+    label: "Bút toán Ledger",
+    description: "Tra cứu & đảo bút toán",
+    group: "Quản trị & Danh mục",
+  },
+  {
+    href: "/limits",
+    label: "Hạn mức & Phí",
+    description: "Chính sách chuyển tiền VND",
+    group: "Quản trị & Danh mục",
+  },
+  {
     href: "/reports",
     label: "Báo cáo",
     description: "Projection & export jobs",
@@ -76,6 +100,18 @@ export const adminNavigation = [
     href: "/operations",
     label: "Giám sát",
     description: "Tình trạng hệ thống",
+    group: "Báo cáo & Kiểm toán",
+  },
+  {
+    href: "/notifications",
+    label: "Gửi thông báo",
+    description: "Attempts & gửi lại",
+    group: "Báo cáo & Kiểm toán",
+  },
+  {
+    href: "/inbox",
+    label: "Hộp thư",
+    description: "Thông báo nội bộ cá nhân",
     group: "Báo cáo & Kiểm toán",
   },
 ];

@@ -4,6 +4,7 @@ const customerAndAccountFeatures = new Set(["customers", "accounts"]);
 
 export const tellerNavigation = [
   { href: "/", label: "Tổng quan", description: "Bàn giao dịch" },
+  { href: "/inbox", label: "Hộp thư", description: "Thông báo cá nhân" },
   {
     href: "/user-provisioning",
     label: "Tạo user",
@@ -21,6 +22,12 @@ export const tellerNavigation = [
     label: "Vòng đời TK",
     description: "Khóa / Mở khóa / Đóng TK",
     group: "Khách hàng & Tài khoản",
+  },
+  {
+    href: "/cash/drawer",
+    label: "Quỹ tiền mặt",
+    description: "Mở / đóng & chốt ngày",
+    group: "Tiền mặt & Biên nhận",
   },
   ...Object.entries(tellerCapabilities).map(([feature, capability]) => ({
     href: `/${feature}`,
