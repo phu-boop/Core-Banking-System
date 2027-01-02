@@ -1,6 +1,6 @@
 # CD Pipeline Specification (TO-BE)
 
-> **Trạng thái:** DESIGN (read-only). Chưa tạo workflow YAML, không cấu hình runner, không deploy.
+> **Trạng thái:** Phase 1 (R1/R3) và R2 Steps 1–5 đã implement/verify trong `publish.yml`, `cd-deploy.yml`, `deploy/local/deploy-digests.sh`, `.gitignore` và 2 docs CD; đã verify offline bằng stub `gh`/`kubectl` + diễn tập live có kiểm soát trên Minikube (rollback no-op 16 Deployment, không đổi image/pod, không đụng DB). Chưa chạy deploy digest thật qua runner (cần `ghcr-pull` + pod Ready). Mục 1–4 dưới đây là thiết kế nền, mục 3/5/7 phản ánh trạng thái implement hiện tại.
 
 ## 1) AS-IS evidence
 - `.github/workflows/ci.yml`: **chỉ CI** trên `ubuntu-latest` (`secret-scan` gitleaks, 10 service jobs riêng, `workspace-verify` build toàn reactor + vòng lặp build Docker `:ci` + `.github/scripts/workspace-smoke.sh`).
@@ -22,7 +22,7 @@ flowchart TD
     MIG -->|không| ROLL[Deploy digest\nkubectl set image / apply]
     MIGJOB -->|pass| ROLL
     ROLL --> HEALTH[Rollout status + readiness\n+ cluster smoke]
-    HEALTH -->|fail| RB[Manual / gated rollback\nrollout undo + digest trước đó]
+    HEALTH -->|fail| RB[Manual / opt-in auto rollback image\nkhôi phục previous_images từ journal v2\nKHÔNG đụng DB/migration]
     HEALTH -->|pass| TUNNEL[Smoke public HTTPS\nqua Cloudflare Tunnel]
 ```
 
@@ -42,13 +42,12 @@ flowchart TD
 | B. GitHub-hosted runner → expose K8s API/public tunnel | Mở API/SSH từ Internet vào máy local | **Không chấp nhận**: mở inbound attack surface trên máy Developer |
 | C. Pull-based agent trong cluster (Argo CD / Flux) | Cluster chủ động pull desired state từ Git/GHCR | Hợp GitOps khi quy mô lớn; nặng hơn cho local dev (xem mục 4) |
 
-**Luồng deploy cụ thể (Cách A, TO-BE):**
-1. Publish job lưu `image-digests.json` (`{"account-service":"ghcr.io/<owner>/account-service@sha256:..."}`) làm workflow artifact.
-2. CD job trên self-hosted runner tải artifact, xác minh chữ ký/nguồn artifact (từ cùng run ID), lấy `GHCR_PULL_TOKEN` từ GitHub Secret để `kubectl create secret docker-registry ghcr-pull ...` (mask output).
-3. Áp dụng `imagePullSecrets` + namespace (một lần ở Phase 1/3), sau đó cập nhật từng Deployment theo digest: `kubectl set image deployment/<svc> <svc>=<digest> -n core-banking` (hoặc render kustomize với hình ảnh bất biến).
-4. `kubectl rollout status deployment/<svc> -n core-banking --timeout=...`; kiểm tra `/actuator/health/readiness`.
-5. Smoke test nội bộ (`kubectl port-forward` hoặc curl qua ClusterIP từ pod debug) và (Phase 5) smoke qua public hostname.
-6. Ghi digest đã deploy vào `deployments-state.json` (artifact/run summary) làm điểm rollback; **không** tự commit vào Git nếu chưa duyệt cơ chế GitOps write token.
+**Luồng deploy cụ thể (Cách A, TO-BE — Phase 1 + R2 Steps 1–3):**
+1. Publish job (`publish.yml`) lưu `image-digests.json` chứa `git_sha`, `ci_run_id` và `images[svc] = {image, tag, digest, immutable_ref, git_sha}` làm workflow artifact; `immutable_ref = image@sha256:<64 hex>`.
+2. CD job (`cd-deploy.yml`) **restore deployment state** ngay sau checkout (local durable state nếu hợp lệ và `updated_at >= artifact`, ngược lại artifact `deployment-state` mới nhất từ tối đa 20 run CD trước; local corrupt → fail closed), rồi xác minh publish run `success` trên `main`, `artifact.git_sha == publish.headSha`, CI success cùng SHA, đủ 16 workload và đúng `immutable_ref` **trước mọi lệnh `kubectl`**; kiểm tra `ghcr-pull` tồn tại (không tạo secret trong CD).
+3. `deploy/local/deploy-digests.sh` chụp **live image** của đủ 16 Deployment, ghi checkpoint `active_tx` (schema v2, `fcntl.flock` + atomic write) **trước** lệnh mutate đầu tiên, rồi cập nhật từng Deployment theo `immutable_ref`: `kubectl set image deployment/<svc> <svc>=<immutable_ref> -n core-banking`; lưu status `PENDING → IMAGE_SET → READY / FAILED` sau từng workload.
+4. `kubectl rollout status deployment/<svc> -n core-banking --timeout=300s`; sau đó `k8s-smoke.sh --require-immutable` kiểm tra 16 workload vẫn giữ immutable digest + health/metrics.
+5. **Upload artifact `deployment-state`** với `if: always()` (retention 90d) và ghi `tx_id`/status/lỗi rollback vào audit summary; state bền vững mặc định `${XDG_STATE_HOME:-$HOME/.local/state}/core-banking-cd/deployments-state.json` (ngoài `$GITHUB_WORKSPACE` để `actions/checkout clean: true` không xoá), override bằng `CD_STATE_FILE`/`--state-file`; **không** tự commit vào Git.
 
 ## 4) Self-hosted runner vs Argo CD GitOps
 
@@ -72,7 +71,11 @@ flowchart TD
 
 ## 5) Migration, rollback & approval gates
 - **Approval gate** trước: (1) publish GHCR public/private change, (2) deploy lên namespace public, (3) chạy migration Job có thay đổi schema, (4) bất kỳ thao tác destructive/rollback DB. Chi tiết tại [`database-migration-strategy.md`](./database-migration-strategy.md).
-- **Application rollback**: `kubectl rollout undo deployment/<svc>` hoặc redeploy digest trước đó từ `deployments-state.json`; chỉ an toàn khi migration backward-compatible (expand/contract).
+- **Journal & deterministic rollback (R2):**
+  - State v2 (`active_tx` + `history` 20 tx gần nhất) lưu `tx_id`, `status`, `namespace`, `cd_run_id`, `actor`, `publish_run_id`, `ci_run_id`, `git_sha`, `previous_images`, `target_images`, `workloads[svc]` và `rollback.errors`; ghi atomic dưới `fcntl.flock`, **không chứa secret**.
+  - `previous_images` được chụp **từ cluster** trước `kubectl set image` đầu tiên → rollback dùng `previous_images` của **chính tx thất bại** qua `deploy-digests.sh --rollback --tx-id <tx_id> [--state-file <path>]`; sửa lỗi off-by-one của state `previous` cũ (vốn khôi phục nhầm thế hệ N−1 khi deploy N+1 fail sau N thành công) và khôi phục đúng `:ci` lúc bootstrap. Không có `--tx-id` → rollback tx thành công gần nhất trong `history`.
+  - Rollback best-effort, tiếp tục qua lỗi từng workload; nếu còn lỗi thì ghi `active_tx=ROLLBACK_FAILED` + danh sách lỗi và **chặn deploy mới** cho tới khi chạy lại `--rollback` thành công (tránh trạng thái mixed).
+  - **Gated auto rollback image:** input `workflow_dispatch.auto_rollback_on_failure` mặc định `false`; chỉ khi `true` mới truyền `--rollback-on-failure`. Deploy step vẫn exit non-zero khi rollout fail để run báo failure. Không có migration/DB nào được tự chạy trong luồng này; chỉ an toàn khi migration backward-compatible (expand/contract).
 - **Không auto rollback DB**: không `flyway undo`, không `DROP`/`TRUNCATE` tự động; recovery bằng backup/PITR theo runbook có người duyệt.
 
 ## 6) Responsibilities
@@ -81,9 +84,9 @@ flowchart TD
 | GitHub Actions CI | Chạy test/scan, tạo artifact build |
 | Publish job | Push immutable SHA/digest lên GHCR, phát hành `image-digests.json` |
 | Environment `local-minikube` | Kiểm soát reviewer + secrets cho CD |
-| Self-hosted runner | Thực thi deploy, rollout status, smoke, ghi state |
-| Kubernetes RBAC | Giới hạn quyền CD ServiceAccount theo namespace |
-| Developer | Duyệt thay đổi hạ tầng, approval deploy, xử lý sự cố |
+| Self-hosted runner | Restore/journal state bền vững, thực thi deploy, rollout status, smoke, upload artifact `deployment-state` |
+| Kubernetes RBAC | Giới hạn quyền CD ServiceAccount theo namespace (`deployments get/list/patch/update` đủ cho deploy + rollback) |
+| Developer | Duyệt thay đổi hạ tầng, approval deploy, quyết định `auto_rollback_on_failure`, xử lý sự cố |
 
 ## 7) Risks & Checklist
 | Rủi ro | Giảm thiểu |
@@ -91,12 +94,15 @@ flowchart TD
 | Runner bị lạm dụng để đọc secret/cluster | Environment protection, không chạy fork PR, RBAC tối thiểu, ephemeral runner |
 | Deploy nhầm image do cache local | Dùng digest + verify `kubectl get pods -o jsonpath='{...imageID}'` |
 | Không có smoke sau deploy | Bắt buộc rollout status + health + smoke (backend và public hostname) |
-| CD job chạy song song ghi đè deployment | `concurrency: group: local-minikube-deploy, cancel-in-progress: false` |
-| Secret trong log | Mask, không echo token, gitleaks + Secret scanning |
+| CD job chạy song song ghi đè deployment | `concurrency: group: local-minikube-deploy, cancel-in-progress: false` + `fcntl.flock` trên state file |
+| `actions/checkout` (`clean: true`) xoá state trong workspace | State v2 ngoài workspace + artifact `deployment-state` (`if: always()`, 90d) |
+| Rollback nhầm thế hệ (off-by-one) / bootstrap `:ci` | `previous_images` chụp live của chính tx trước mutate, không dùng `state.previous` cũ |
+| Rollback dở dang để lại trạng thái mixed | Best-effort + `ROLLBACK_FAILED` giữ `active_tx`, chặn deploy mới |
+| Secret trong log | Mask, không echo token, gitleaks + Secret scanning; state v2 không lưu secret |
 
 **Acceptance Criteria**
-- [ ] CI, Publish, CD là 3 workflow/job tách biệt với runner và permissions riêng.
-- [ ] CD deploy thành công image `@sha256:` từ GHCR vào Minikube bằng `imagePullSecrets`.
+- [x] CI, Publish, CD là 3 workflow/job tách biệt với runner và permissions riêng.
+- [ ] CD deploy thành công image `@sha256:` từ GHCR vào Minikube bằng `imagePullSecrets` (cần `ghcr-pull` + GHCR access).
 - [ ] Không có inbound port mở vào máy Developer; không chạy PR từ fork trên self-hosted runner.
-- [ ] Rollback về digest trước đó thành công trong < 5 phút (không đổi DB).
-- [ ] Mọi deploy có audit trail: run ID, actor, digest, kết quả rollout/smoke.
+- [ ] Rollback về digest trước đó thành công trong < 5 phút (không đổi DB) — đã verify offline 20/20 + 10/10 + 7/7 + 9/9 và live rehearsal no-op 16/16; **chưa thử với digest thật**.
+- [x] Mọi deploy có audit trail offline-verified: run ID, actor, `tx_id`, digest, status từng workload, kết quả rollout/smoke.

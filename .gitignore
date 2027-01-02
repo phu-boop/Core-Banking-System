@@ -51,3 +51,6 @@ graphify-out/
 node_modules/
 **/.next/
 minikube-linux-amd64
+
+# Local CD deployment state (durable copy lives outside the workspace; ignore legacy path)
+deploy/local/deployments-state.json*

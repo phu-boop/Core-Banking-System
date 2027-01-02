@@ -150,7 +150,7 @@ public class UserProvisioningService {
                 actorSubject, operator.userId(),
                 "REQUEST_CREATED", "SUCCESS", correlationId);
 
-        UserProvisioningResponse response = saved.toResponse();
+        UserProvisioningResponse response = saved.toResponseForViewer(operator.userId());
         repository.insertIdempotency(new IdempotencyRecord(
                 actorSubject, "USER_PROVISIONING_REQUEST", normKey,
                 payloadHash, serializeResponse(response)));
@@ -167,12 +167,13 @@ public class UserProvisioningService {
                 .orElseThrow(() -> failure(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND",
                         "User provisioning request was not found"));
         boolean hasOperatorRole = hasClientRole(jwt, "operator") || hasClientRole(jwt, "approver");
+        Operator viewer;
         if (!hasOperatorRole) {
-            authorizationService.requireReadGrant(jwt, request.branchId());
+            viewer = authorizationService.requireReadGrant(jwt, request.branchId());
         } else {
-            authorizationService.requireOperatorRole(jwt);
+            viewer = authorizationService.requireOperatorRole(jwt);
         }
-        return request.toResponse();
+        return request.toResponseForViewer(viewer.userId());
     }
 
     @Transactional(readOnly = true)
@@ -184,12 +185,12 @@ public class UserProvisioningService {
         if (size < 1 || size > 100) {
             throw failure(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "size must be 1..100");
         }
-        authorizationService.requireReadGrant(jwt, branchId);
+        Operator viewer = authorizationService.requireReadGrant(jwt, branchId);
         int offset = page * size;
         List<UserProvisioningRequest> items = repository.listByBranch(branchId, status, offset, size);
         long total = repository.countByBranch(branchId, status);
         List<UserProvisioningResponse> responses = items.stream()
-                .map(UserProvisioningRequest::toResponse)
+                .map(request -> request.toResponseForViewer(viewer.userId()))
                 .toList();
         return new UserProvisioningListResponse(responses, page, size, total);
     }
@@ -235,7 +236,7 @@ public class UserProvisioningService {
                 throw failure(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT",
                         "Idempotency-Key was already used with a different payload");
             }
-            return deserializeResponse(existing.get().responseBody());
+            return deserializeResponse(existing.get().responseBody()).withMaskedUsername();
         }
 
         UserProvisioningRequest request = repository.findById(requestId, true)
@@ -267,10 +268,69 @@ public class UserProvisioningService {
                 auditAction, "SUCCESS", correlationId);
 
         UserProvisioningRequest updated = repository.findById(requestId, false).orElseThrow();
-        UserProvisioningResponse response = updated.toResponse();
+        UserProvisioningResponse response = updated.toResponseForViewer(approver.userId());
         repository.insertIdempotency(new IdempotencyRecord(
                 actorSubject, "USER_PROVISIONING_DECISION", normKey,
                 payloadHash, serializeResponse(response)));
+        return response;
+    }
+
+    @Transactional
+    public UserProvisioningResponse cancelRequest(
+            UUID requestId,
+            Jwt jwt,
+            String idempotencyKey,
+            String correlationId) {
+
+        String normKey = normalizeIdempotencyKey(idempotencyKey);
+        String actorSubject = actorSubject(jwt);
+        String payloadHash = payloadHash(requestId);
+        String operation = "USER_PROVISIONING_CANCEL";
+
+        Optional<IdempotencyRecord> existing = repository.findIdempotency(
+                actorSubject, operation, normKey);
+        if (existing.isPresent()) {
+            if (!existing.get().payloadHash().equals(payloadHash)) {
+                throw failure(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT",
+                        "Idempotency-Key was already used with a different payload");
+            }
+            return deserializeResponse(existing.get().responseBody());
+        }
+
+        UserProvisioningRequest request = repository.findById(requestId, true)
+                .orElseThrow(() -> failure(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND",
+                        "User provisioning request was not found"));
+        existing = repository.findIdempotency(actorSubject, operation, normKey);
+        if (existing.isPresent()) {
+            if (!existing.get().payloadHash().equals(payloadHash)) {
+                throw failure(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT",
+                        "Idempotency-Key was already used with a different payload");
+            }
+            return deserializeResponse(existing.get().responseBody());
+        }
+        Operator maker = authorizationService.requireRequestGrant(jwt, request.branchId());
+
+        if (!actorSubject.equals(request.initiatorActor())
+                || !maker.userId().equals(request.initiatorUserId())) {
+            throw failure(HttpStatus.FORBIDDEN, "REQUEST_NOT_MAKER",
+                    "Only the original maker may cancel this request");
+        }
+        if (!"PENDING_APPROVAL".equals(request.status())) {
+            throw failure(HttpStatus.CONFLICT, "REQUEST_NOT_PENDING",
+                    "Only a pending user provisioning request can be cancelled");
+        }
+
+        repository.updateStatus(requestId, "CANCELLED");
+        repository.insertAudit(
+                requestId, request.partyId(), request.branchId(),
+                actorSubject, maker.userId(),
+                "REQUEST_CANCELLED", "SUCCESS", correlationId);
+
+        UserProvisioningRequest updated = repository.findById(requestId, false).orElseThrow();
+        UserProvisioningResponse response = updated.toResponseForViewer(maker.userId());
+        repository.insertIdempotency(new IdempotencyRecord(
+                actorSubject, operation, normKey, payloadHash, serializeResponse(response)));
+
         return response;
     }
 
@@ -278,7 +338,6 @@ public class UserProvisioningService {
     // APPLY
     // ================================================================
 
-    @Transactional
     public UserProvisioningResponse apply(
             UUID requestId,
             UserProvisioningApplyRequest body,
@@ -293,9 +352,7 @@ public class UserProvisioningService {
         Optional<IdempotencyRecord> existing = repository.findIdempotency(
                 actorSubject, "USER_PROVISIONING_APPLY", normKey);
 
-        // No FOR UPDATE here — markPartialNewTransaction uses REQUIRES_NEW which
-        // would deadlock against a row lock held by this transaction.
-        UserProvisioningRequest request = repository.findById(requestId, false)
+        UserProvisioningRequest request = repository.findById(requestId, true)
                 .orElseThrow(() -> failure(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND",
                         "User provisioning request was not found"));
 
@@ -304,11 +361,16 @@ public class UserProvisioningService {
                 throw failure(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT",
                         "Idempotency-Key was already used with a different payload");
             }
-            return deserializeResponse(existing.get().responseBody());
+            if ("{}".equals(existing.get().responseBody())) {
+                throw failure(HttpStatus.CONFLICT, "IDEMPOTENCY_IN_PROGRESS",
+                        "The original provisioning operation is still in progress");
+            }
+            return responseForViewer(
+                    deserializeResponse(existing.get().responseBody()), request, operator.userId());
         }
 
         if ("COMPLETED".equals(request.status()) || "READY_TO_ACTIVATE".equals(request.status())) {
-            UserProvisioningResponse resp = request.toResponse();
+            UserProvisioningResponse resp = request.toResponseForViewer(operator.userId());
             repository.insertIdempotency(new IdempotencyRecord(
                     actorSubject, "USER_PROVISIONING_APPLY", normKey,
                     request.payloadHash(), serializeResponse(resp)));
@@ -336,6 +398,13 @@ public class UserProvisioningService {
                     "Operator cannot apply a request they approved");
         }
 
+        if (!repository.reserveIdempotency(new IdempotencyRecord(
+                actorSubject, "USER_PROVISIONING_APPLY", normKey,
+                request.payloadHash(), "{}"))) {
+            throw failure(HttpStatus.CONFLICT, "IDEMPOTENCY_IN_PROGRESS",
+                    "The provisioning operation is already being processed");
+        }
+
         UUID partyId = executePartySaga(request, correlationId);
         UUID keycloakUserId = executeKeycloakSaga(request, partyId);
         executeIdentityMappingSaga(request, keycloakUserId, partyId);
@@ -350,8 +419,8 @@ public class UserProvisioningService {
                 "REQUEST_APPLIED", "SUCCESS", correlationId);
 
         UserProvisioningRequest applied = repository.findById(requestId, false).orElseThrow();
-        UserProvisioningResponse response = applied.toResponse();
-        repository.insertIdempotency(new IdempotencyRecord(
+        UserProvisioningResponse response = applied.toResponseForViewer(operator.userId());
+        repository.completeIdempotency(new IdempotencyRecord(
                 actorSubject, "USER_PROVISIONING_APPLY", normKey,
                 request.payloadHash(), serializeResponse(response)));
         return response;
@@ -361,7 +430,6 @@ public class UserProvisioningService {
     // ACTIVATE
     // ================================================================
 
-    @Transactional
     public UserProvisioningResponse activate(
             UUID requestId,
             UserProvisioningActivateRequest body,
@@ -386,11 +454,16 @@ public class UserProvisioningService {
                 throw failure(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT",
                         "Idempotency-Key was already used with a different payload");
             }
-            return deserializeResponse(existing.get().responseBody());
+            if ("{}".equals(existing.get().responseBody())) {
+                throw failure(HttpStatus.CONFLICT, "IDEMPOTENCY_IN_PROGRESS",
+                        "The original provisioning operation is still in progress");
+            }
+            return responseForViewer(
+                    deserializeResponse(existing.get().responseBody()), request, operator.userId());
         }
 
         if ("COMPLETED".equals(request.status())) {
-            UserProvisioningResponse resp = request.toResponse();
+            UserProvisioningResponse resp = request.toResponseForViewer(operator.userId());
             repository.insertIdempotency(new IdempotencyRecord(
                     actorSubject, "USER_PROVISIONING_ACTIVATE", normKey,
                     request.payloadHash(), serializeResponse(resp)));
@@ -416,6 +489,12 @@ public class UserProvisioningService {
             throw failure(HttpStatus.CONFLICT, "KEYCLOAK_USER_MISSING",
                     "Keycloak user reference is missing; apply must complete first");
         }
+        if (!repository.reserveIdempotency(new IdempotencyRecord(
+                actorSubject, "USER_PROVISIONING_ACTIVATE", normKey,
+                request.payloadHash(), "{}"))) {
+            throw failure(HttpStatus.CONFLICT, "IDEMPOTENCY_IN_PROGRESS",
+                    "The provisioning operation is already being processed");
+        }
         KeycloakUserInfo userInfo = keycloakClient.inspectUser(request.keycloakUserId());
         if (userInfo.enabled()) {
             throw failure(HttpStatus.CONFLICT, "KEYCLOAK_USER_ALREADY_ENABLED",
@@ -436,8 +515,8 @@ public class UserProvisioningService {
                 "REQUEST_ACTIVATED", "SUCCESS", correlationId);
 
         UserProvisioningRequest completed = repository.findById(requestId, false).orElseThrow();
-        UserProvisioningResponse response = completed.toResponse();
-        repository.insertIdempotency(new IdempotencyRecord(
+        UserProvisioningResponse response = completed.toResponseForViewer(operator.userId());
+        repository.completeIdempotency(new IdempotencyRecord(
                 actorSubject, "USER_PROVISIONING_ACTIVATE", normKey,
                 request.payloadHash(), serializeResponse(response)));
         return response;
@@ -739,6 +818,16 @@ public class UserProvisioningService {
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Cannot deserialize idempotency response", ex);
         }
+    }
+
+    private UserProvisioningResponse responseForViewer(
+            UserProvisioningResponse response,
+            UserProvisioningRequest request,
+            UUID viewerUserId) {
+        return request.initiatorUserId() != null
+                        && request.initiatorUserId().equals(viewerUserId)
+                ? response
+                : response.withMaskedUsername();
     }
 
     private ProvisioningException failure(HttpStatus status, String code, String message) {

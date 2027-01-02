@@ -13,10 +13,12 @@ import com.banking.platform.notification.application.port.out.NotificationReposi
 import com.banking.platform.notification.domain.NotificationRequest;
 import com.banking.platform.notification.domain.TransferFailedEvent;
 import com.banking.platform.notification.domain.TransferSettledEvent;
+import com.banking.platform.notification.domain.P2pReceivedEvent;
 import com.banking.platform.notification.integration.TransferFailedEventListener;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.UUID;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -68,6 +70,16 @@ class TransferSettledEventTests {
         NotificationService notificationService = mock(NotificationService.class);
         TransferFailedEventListener listener = new TransferFailedEventListener(MAPPER, notificationService);
 
+        P2pReceivedEvent received = new P2pReceivedEvent(
+                UUID.randomUUID(), "P2PReceived", 1, Instant.parse("2027-01-02T06:59:00Z"),
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("50000.00"), "corr-p");
+        listener.receive(MAPPER.writeValueAsString(received));
+        ArgumentCaptor<P2pReceivedEvent> p2pCaptor = ArgumentCaptor.forClass(P2pReceivedEvent.class);
+        verify(notificationService).recordP2pReceived(p2pCaptor.capture());
+        assertThat(p2pCaptor.getValue().eventId()).isEqualTo(received.eventId());
+        assertThat(p2pCaptor.getValue().amount().compareTo(received.amount())).isZero();
+
         TransferSettledEvent settled = new TransferSettledEvent(
                 UUID.randomUUID(), "TransferSettled", 1, Instant.parse("2027-01-02T07:00:00Z"),
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "corr-s");
@@ -79,5 +91,41 @@ class TransferSettledEventTests {
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "INSUFFICIENT_FUNDS", "corr-f");
         listener.receive(MAPPER.writeValueAsString(failed));
         verify(notificationService).recordTransferFailed(failed);
+    }
+
+    @Test
+    void recordsP2pReceivedNotificationForRecipient() {
+        NotificationRepository repository = mock(NotificationRepository.class);
+        NotificationService service = new NotificationService(repository);
+        P2pReceivedEvent event = new P2pReceivedEvent(
+                UUID.randomUUID(),
+                "P2PReceived",
+                1,
+                Instant.parse("2027-01-02T08:00:00Z"),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                new BigDecimal("250000.00"),
+                "corr-p2p");
+        when(repository.recordP2pReceived(event)).thenReturn(true);
+
+        assertThat(service.recordP2pReceived(event)).isTrue();
+        verify(repository).recordP2pReceived(event);
+    }
+
+    @Test
+    void rejectsInvalidP2pReceivedEvent() {
+        NotificationRepository repository = mock(NotificationRepository.class);
+        NotificationService service = new NotificationService(repository);
+        P2pReceivedEvent event = new P2pReceivedEvent(
+                UUID.randomUUID(), "P2PReceived", 1, Instant.now(),
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), UUID.randomUUID(), BigDecimal.ZERO, "");
+
+        assertThatThrownBy(() -> service.recordP2pReceived(event))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(repository);
     }
 }

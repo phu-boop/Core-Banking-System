@@ -22,6 +22,7 @@ export function OtpVerifyForm({
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [cooldownSec, setCooldownSec] = useState(RESEND_COOLDOWN_SECONDS);
   const [verifyKey] = useState(() => crypto.randomUUID());
+  const resendKey = useRef<string | null>(null);
   const cooldownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   function clearCooldown() {
@@ -110,7 +111,7 @@ export function OtpVerifyForm({
 
       const data = payload as { passwordSetupEmailSent?: boolean } | null;
       const emailSent = data?.passwordSetupEmailSent === true;
-      router.push(`/register/complete?passwordEmail=${emailSent ? "sent" : "pending"}`);
+      router.push(`/register/complete?requestId=${encodeURIComponent(requestId)}&passwordEmail=${emailSent ? "sent" : "pending"}`);
     } finally {
       setBusy(false);
     }
@@ -119,13 +120,17 @@ export function OtpVerifyForm({
   async function handleResend() {
     if (resending || cooldownSec > 0) return;
     setResending(true);
+    resendKey.current ??= crypto.randomUUID();
 
     try {
       const response = await fetch(
         `/api/register/${encodeURIComponent(requestId)}/resend`,
         {
           method: "POST",
-          headers: { "Accept": "application/json" },
+          headers: {
+            "Accept": "application/json",
+            "Idempotency-Key": resendKey.current,
+          },
           credentials: "same-origin",
         },
       );
@@ -147,6 +152,7 @@ export function OtpVerifyForm({
       }
 
       toast.success("Đã gửi lại mã OTP mới. Vui lòng kiểm tra hộp thư email.");
+      resendKey.current = null;
       setOtpCode("");
       setFieldError(null);
       startCooldown();

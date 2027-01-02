@@ -276,6 +276,25 @@ public class RetailTransferService {
             repository.updateStatus(transferId, TransferStatus.SETTLED, journalId);
             repository.audit(transferId, actor, "LEDGER_POST", "SETTLED", correlationId);
             emitSettledEvent(transferId, transactionId, actorUserId, correlationId);
+            if (accounts != null && identity != null) {
+                try {
+                    AccountEligibilityClient.AccountEligibilityResponse destination =
+                            accounts.get(request.destinationAccountId(), accessToken);
+                    if (destination != null && destination.partyId() != null) {
+                        UUID recipientUserId = identity.resolvePartyUserId(destination.partyId());
+                        if (recipientUserId != null) {
+                            repository.insertP2pReceivedEvent(
+                                    UUID.randomUUID(), transferId, transactionId, recipientUserId,
+                                    request.sourceAccountId(), request.destinationAccountId(),
+                                    request.amount(), correlationId, Instant.now());
+                        }
+                    }
+                } catch (RuntimeException exception) {
+                    LOGGER.warn("P2P received notification mapping unavailable; "
+                            + "transfer remains settled, transferId={}, correlationId={}",
+                            transferId, correlationId);
+                }
+            }
             return repository.find(transferId).orElseThrow();
         } catch (ServiceIdentityRejectedException exception) {
             LOGGER.error("Ledger rejected service identity during P2P transfer, transferId={}", transferId, exception);

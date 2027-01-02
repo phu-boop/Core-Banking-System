@@ -4,6 +4,25 @@ import { getServerAccessToken } from "@/lib/server-session";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
+export async function GET(request: Request) {
+  const token = await getServerAccessToken();
+  if (!token) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
+  const url = new URL(request.url);
+  const status = url.searchParams.get("status")?.trim() ?? "";
+  const channel = url.searchParams.get("channel")?.trim() ?? "";
+  const templateCode = url.searchParams.get("templateCode")?.trim() ?? "";
+  const page = url.searchParams.get("page") ?? "0";
+  const size = url.searchParams.get("size") ?? "50";
+  const qs = new URLSearchParams({
+    ...(status ? { status } : {}),
+    ...(channel ? { channel } : {}),
+    ...(templateCode ? { templateCode } : {}),
+    page,
+    size,
+  });
+  return proxyNotificationOps(`/internal/notifications?${qs}`, token);
+}
+
 export async function POST(request: Request) {
   if (!isSameOriginMutation(request.headers.get("origin"), process.env.AUTH_URL)) {
     return NextResponse.json({ error: "forbidden" }, { status: 403, headers: NO_STORE });

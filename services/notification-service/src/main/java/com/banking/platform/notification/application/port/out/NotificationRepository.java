@@ -34,9 +34,22 @@ public interface NotificationRepository {
                                           Instant occurredAt) {
         return false;
     }
+    default boolean recordP2pReceived(com.banking.platform.notification.domain.P2pReceivedEvent event) {
+        return false;
+    }
     List<NotificationInboxItem> findInbox(String recipientRef, int limit);
     Optional<NotificationInboxItem> markRead(UUID notificationId, String recipientRef,
                                              Instant readAt);
+    List<NotificationRecord> list(String status, String channel, String templateCode,
+                                  int offset, int limit);
+    long count(String status, String channel, String templateCode);
+
+    List<com.banking.platform.notification.domain.NotificationOutboxItem> listOutbox(
+            String status, int offset, int limit);
+
+    long countOutbox(String status);
+
+    int replayOutbox(UUID notificationId, Instant now);
 
     record DeliveryDispatch(NotificationRecord notification, UUID claimToken) {
     }

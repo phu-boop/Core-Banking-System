@@ -1,6 +1,7 @@
 package com.banking.platform.notification.integration;
 
 import com.banking.platform.notification.application.NotificationService;
+import com.banking.platform.notification.domain.P2pReceivedEvent;
 import com.banking.platform.notification.domain.TransferFailedEvent;
 import com.banking.platform.notification.domain.TransferSettledEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -33,6 +34,11 @@ public class TransferFailedEventListener {
         }
         String eventType = root == null ? "" : root.path("eventType").asText("");
         try {
+            if ("P2PReceived".equals(eventType)) {
+                P2pReceivedEvent received = objectMapper.treeToValue(root, P2pReceivedEvent.class);
+                notificationService.recordP2pReceived(received);
+                return;
+            }
             if ("TransferSettled".equals(eventType)) {
                 TransferSettledEvent settled = objectMapper.treeToValue(root, TransferSettledEvent.class);
                 notificationService.recordTransferSettled(settled);

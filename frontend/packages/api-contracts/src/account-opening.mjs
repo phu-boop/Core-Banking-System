@@ -242,6 +242,8 @@ function mapStatusToError(status) {
 
 export function accountOpeningErrorMessage(code, fallbackError) {
   switch (code) {
+    case "ACCOUNT_OPENING.REQUEST_NOT_MAKER":
+      return "Chỉ người tạo yêu cầu mới được hủy yêu cầu mở tài khoản này.";
     case "ACCOUNT_OPENING.MAKER_CHECKER_VIOLATION":
       return "Bạn không thể tự phê duyệt yêu cầu do chính mình tạo.";
     case "ACCOUNT_OPENING.INVALID_STATE":

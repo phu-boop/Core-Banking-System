@@ -2,16 +2,16 @@
 
 **Feature Branch**: `user-provisioning`  
 **Created**: 2026-12-23  
-**Status**: PROPOSED — Phase 0–2 backend đã có mã nguồn (chưa commit); **P0-1 → P0-3 đã sửa, P0-4 còn mở**  
+**Status**: IMPLEMENTED in source; live Keycloak/service configuration and full integration verification remain environment-dependent.
 **Input**: Câu hỏi “user ai được tạo?” dựa trên hiện trạng repo, thực tiễn vận hành ngân hàng và nguyên tắc IAM/maker-checker.
 
-> **Cảnh báo phạm vi:** Phần lớn tài liệu là thiết kế đích; các mục người dùng đánh dấu `PROPOSED` mô tả TO-BE. Trạng thái code thực tế và lộ trình sửa P0 được theo dõi tại Mục 0; hiện trạng ban đầu trước khi triển khai được ghi ở Mục 2.
+> **Cảnh báo phạm vi:** Các yêu cầu TO-BE và quyết định vận hành còn mở được phân biệt với phần đã triển khai. Mục 0 theo dõi trạng thái hiện tại; các mô tả ban đầu ở Mục 1–2 là bối cảnh lịch sử, không phải trạng thái code hiện nay.
 
 ---
 
 ## 0. Roadmap ưu tiên P0 (checklist theo dõi)
 
-> Cập nhật: 2026-12-24. `[x]` = đã có code trong working tree/branch; `[ ]` = chưa làm hoặc còn phụ thuộc cấu hình ngoài repo.
+> Cập nhật: 2027-01-02. `[x]` = đã có code; phụ thuộc runtime/Keycloak được ghi riêng, không được hiểu là live E2E đã pass.
 
 - [x] **P0-1 — Resolve grant theo role assignment**
   - `JdbcUserProvisioningRepository.hasGrant` kiểm tra cả `authorization_grant` trực tiếp và grant suy ra từ `role_assignment` → `role_version` (PUBLISHED) → `role_catalog`/`permission_catalog` ACTIVE; yêu cầu `user_identity.status = 'ACTIVE'`, assignment `ACTIVE`, trong thời hạn hiệu lực, `revoked_at IS NULL` (khớp logic `JdbcIdentityMappingRepository.FIND_GRANTS_SQL`).
@@ -25,17 +25,19 @@
   - `OidcUserProvisioningBranchClient`: gọi `GET /internal/v1/branches/{branchId}/reference` (branch-service bổ sung endpoint + client role `branch-reference-reader`) để validate branch tồn tại/`ACTIVE`.
   - Stub giữ làm fallback fail-closed → `503` khi chưa cấu hình; lỗi/không gọi được service → `503`.
   - Còn phụ thuộc vận hành: tạo/cấp Keycloak service client `user-provisioning-*` + secret ngoài repo (Party client cần audience `party-service` + role `party:create`/`party-reference-reader`; Branch client cần audience `branch-service` + role `branch-reference-reader`).
-- [ ] **P0-4 — Gia cố saga/transaction/retry/idempotency (còn mở)**
-  - HTTP call (Party/Keycloak) vẫn nằm trong `@Transactional` của `apply`; cần tách transaction boundary/outbox hoặc cơ chế bù trừ rõ ràng.
-  - `markPartialNewTransaction` dùng `REQUIRES_NEW` có thể giữ lock/không nhất quán với rollback; idempotency record cho apply/activate chỉ ghi sau khi thành công nên retry cùng key sau lỗi chưa replay được.
-  - Chưa có khóa nghiêm ngặt chống 2 apply/activate đồng thời trên cùng request ngoài trạng thái hiện tại; chưa có test concurrency/PARTIAL đầy đủ cho mọi nhánh lỗi.
-  - Chưa thống nhất hoàn toàn `X-Correlation-Id` vs `X-Correlation-ID` và audit nguồn gốc correlation.
+- [x] **P0-4 — Gia cố saga/transaction/retry/idempotency**
+  - Các HTTP outbound của Party/Keycloak được thực hiện ngoài transaction ngắn ghi trạng thái; request được khóa khi apply/activate và thao tác dùng idempotency reservation để chống apply trùng.
+  - Correlation ID được truyền xuyên BFF/service và gắn audit.
+    - **Đã xác minh 2027-01-02:** toàn bộ 24 test trong `UserProvisioningEndpointIntegrationTests` pass.
+    - Root cause trước đó: thiếu `UPDATE` trên `identity_schema.user_provisioning_idempotency_record`; migration `V28__grant_user_provisioning_idempotency_update.sql` đã bổ sung grant least-privilege cho provisioner.
 
 ---
 
 ## 1. Mục tiêu & bối cảnh
 
-### 1.1 Vấn đề hiện tại
+### 1.1 Bối cảnh trước triển khai (historical)
+
+Các quan sát dưới đây mô tả trạng thái ban đầu khi viết spec ngày 2026-12-23; không đại diện cho trạng thái hiện tại.
 
 Trong `Core-Banking-System` hiện nay:
 
@@ -53,7 +55,7 @@ Trong `Core-Banking-System` hiện nay:
   - Cơ chế employee ↔ branch cho nhân viên khởi tạo yêu cầu.
   - Bảng lưu request/approval/step/audit cho user provisioning.
   - Cách cấp phát và đồng bộ Keycloak user ↔ `user_identity` ↔ Party một cách có kiểm soát ngoài seed local.
-  - UI/API cho Admin Portal `/users` (hiện được đánh dấu partial/blocked trong báo cáo frontend).
+  - UI/API cho Admin Portal `/users` (đã được triển khai sau mốc đánh giá ban đầu).
 
 ### 1.2 Phân biệt thuật ngữ
 
@@ -90,7 +92,9 @@ Nguồn tham khảo:
 
 ---
 
-## 2. Hiện trạng đã kiểm chứng trong source (AS-IS)
+## 2. Baseline source ban đầu (historical, 2026-12-23)
+
+Các bảng dưới đây mô tả source trước khi user-provisioning được triển khai. Không dùng chúng để suy ra trạng thái hiện tại; xem Mục 0 và Mục 3–9.
 
 ### 2.1 Thành phần & bằng chứng
 
@@ -105,7 +109,7 @@ Nguồn tham khảo:
 | Retail Seed | Local-only, bật bởi `provisioner.retail-seed.enabled=true` + `SEED_TARGET_ENVIRONMENT=local`; chỉ tạo cố định `demo-customer-01`/`DEMO-CUST-001`; user tạo disabled, có `UPDATE_PASSWORD`; mapping `user_identity` được insert bởi provisioner; role assignment qua ProvisioningService cần approver khác; `complete` mới enable login | `RetailSeedController`, `RetailSeedService`, `OidcKeycloakAdminClient`, `JdbcRetailSeedStore`, `V9__create_retail_seed_workflow.sql` |
 | Keycloak Admin service account | `identity-provisioner-keycloak-admin` được cấp `realm-management` role `manage-users` (theo README local); chỉ dùng cho Retail Seed local | `services/identity-provisioner/README.md` |
 | Tạo Party | `POST /v1/customers` yêu cầu authority `party:create`; tạo `party_schema.party`, không tạo Keycloak user hay `user_identity` | `PartyController.create`, `PartyService.create` |
-| Admin Portal `/users` | Partial backend; blocked cho đến khi có Admin client, Party scope và audit policy | `docs/reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md` |
+| Admin Portal `/users` | Historical state at initial review; current directory and user lifecycle workflows are implemented, subject to live role/configuration | `frontend/apps/admin-portal/src/components/admin-users-workspace.tsx` |
 
 ### 2.2 Ai đang làm được gì với user?
 
@@ -122,7 +126,7 @@ Nguồn tham khảo:
 | Keycloak realm admin / bootstrap ngoài ứng dụng | **Có — ngoài luồng ứng dụng** | Tạo user trong Keycloak; cần insert `user_identity` bằng migrator/quy trình privileged (repo không tự động hóa) |
 | Retail Seed local-only | **Có — chỉ user demo cố định** | Caller cần client role `operator` + active mapping; tạo `demo-customer-01` disabled, mapping, Party, Account, role request; `complete` mới enable login |
 
-### 2.3 Khoảng trống so với thực tế ngân hàng
+### 2.3 Khoảng trống tại baseline ban đầu (historical)
 
 1. Không có API/quy trình tạo user cho khách hàng thật.
 2. Không có self-registration/eKYC; không có teller/RM khởi tạo yêu cầu tạo user.
@@ -139,7 +143,7 @@ Nguồn tham khảo:
 
 ## 3. Phạm vi (Scope)
 
-### 3.1 In scope — Phase 1 (đề xuất)
+### 3.1 In scope — Phase 1 (implemented)
 
 - **Staff-assisted user onboarding** cho khách hàng cá nhân:
   - Teller/RM có grant `user-provisioning:request` scope `BRANCH` được tạo **yêu cầu tạo user** cho khách trong chi nhánh.
@@ -149,6 +153,7 @@ Nguồn tham khảo:
 - Hỗ trợ 2 loại request:
   - `NEW_CUSTOMER`: tạo Party mới + Keycloak user + mapping.
   - `LINK_EXISTING_PARTY`: gắn user mới vào Party đã tồn tại (ví dụ khách đã có hồ sơ nhưng chưa có user đăng nhập).
+- UI workflow hiện có: Teller tạo request; Admin xem/approve/reject/apply/activate theo quyền.
 - Kiểm tra KYC/consent reference, idempotency, state machine, audit append-only, correlation ID.
 - Tách nhiệm vụ: requester ≠ approver; approver ≠ applier; không có bypass cho admin/IT nếu thiếu grant/quy trình.
 - Giữ nguyên `POST /v1/accounts` và luồng account-opening; tạo account là feature riêng.
@@ -161,7 +166,6 @@ Nguồn tham khảo:
 - Quản lý credential/MFA/password reset/SSO/federation trong repo (Keycloak đảm nhiệm; chỉ cấu hình `UPDATE_PASSWORD` và trạng thái enabled/disabled).
 - Xóa user, merge user, chuyển mapping sang Party khác, thay đổi email/username sau khi tạo.
 - Tạo tài khoản ngân hàng/ledger/tiền mặt/thẻ.
-- UI hoàn chỉnh cho Teller/Admin Portal (có thể làm Phase 3; Phase 1 ưu tiên backend API + tests).
 - Cấp phát Keycloak client/role tự động; cấu hình realm production nằm ngoài code.
 - Cấp phát production secret; không lưu credential trong source/audit/response.
 
@@ -171,11 +175,11 @@ Nguồn tham khảo:
 - Invitation/activation qua email/SMS/OTP có token một lần.
 - User disable/lock/unlock, đổi email/username theo quy trình có duyệt.
 - Tích hợp HR/IAM cho tài khoản nhân viên nội bộ (staff user) và đồng bộ employee ↔ branch.
-- Admin Portal `/users` đầy đủ theo permission/Party scope/audit policy.
+- Mở rộng Admin Portal `/users` beyond directory, user lifecycle và provisioning workflow hiện có (nếu có thêm yêu cầu cụ thể).
 
 ---
 
-## 4. Vai trò & ma trận phân quyền (TO-BE, PROPOSED)
+## 4. Vai trò & ma trận phân quyền (IMPLEMENTED BASELINE)
 
 ### 4.1 Danh sách actor
 
@@ -185,7 +189,7 @@ Nguồn tham khảo:
 | **Teller / RM (Initiator)** | Nhân viên chi nhánh có active Identity mapping + grant `user-provisioning:request` scope `BRANCH` | **Không tạo trực tiếp**; được **tạo yêu cầu** cho khách trong branch | Không tự duyệt; không có quyền apply/activate |
 | **Branch Approver / Manager / Ops** | Nhân viên có active Identity mapping + grant `user-provisioning:approve` scope `BRANCH` | **Không tạo trực tiếp**; được **APPROVE/REJECT** request thuộc branch | `approver != requester`; không apply request do chính mình duyệt |
 | **Branch Read/Auditor** | Có grant `user-provisioning:read` scope `BRANCH` | **Không** | Chỉ xem request/trạng thái trong branch; dữ liệu PII được mask |
-| **IAM Operator** | Caller có client role `operator` trên `identity-provisioner-cli` + active Identity mapping | **Có — chỉ qua apply/activate request đã approve** | Không tạo user tùy ý ngoài request; `operator != requester` và `operator != approver` (đề xuất) |
+| **IAM Operator** | Caller có client role `operator` trên `identity-provisioner-cli` + active Identity mapping | **Có — chỉ qua apply/activate request đã approve** | Không tạo user tùy ý ngoài request; `operator != requester` và `operator != approver` |
 | **IAM Approver (role assignment)** | Client role `approver` hiện có | **Không tạo user** | Chỉ approve `ASSIGN_ROLE`/`REVOKE_ASSIGNMENT` theo luồng hiện tại |
 | **IT / System Admin / Platform Admin** | Quản trị kỹ thuật/hạ tầng | **Không có đường nghiệp vụ** | Không có wildcard; nếu can thiệp Keycloak/DB phải theo break-glass có phê duyệt + audit riêng |
 | **Keycloak realm admin** | Quản trị Keycloak ngoài ứng dụng | **Có — bootstrap/break-glass ngoài luồng** | Không dùng cho onboarding thường ngày; phải có ticket/audit |
@@ -193,14 +197,14 @@ Nguồn tham khảo:
 | **Service client nội bộ** | Keycloak Admin service account của provisioner | **Chỉ thực thi kỹ thuật theo request đã duyệt** | Không expose ra ngoài; secret chỉ trong secret store/env |
 | **Người chưa xác thực / token sai audience** | Không có JWT hợp lệ | **Không** | 401/403 |
 
-### 4.2 Ma trận quyền đề xuất
+### 4.2 Ma trận quyền được áp dụng
 
 | Hành động | Permission / role | Scope bắt buộc | Ghi chú |
 |---|---|---|---|
-| Tạo yêu cầu tạo user (teller/RM) | `user-provisioning:request` (**mới**) | `BRANCH`, `scopeId = branchId` | Request body phải có `branchId`; phải khớp grant |
-| Xem request/list | `user-provisioning:read` (**mới**) hoặc `request`/`approve` | `BRANCH` | Chỉ thấy request thuộc branch được cấp |
-| Phê duyệt/từ chối yêu cầu | `user-provisioning:approve` (**mới**) | `BRANCH` | Phải cùng branch với request; `actor != initiator` |
-| Apply tạo Keycloak user/Party/mapping | `operator` (client role hiện có) + active mapping | Audience `identity-provisioner` | Chỉ request đã `APPROVED`; `operator != requester/approver` (đề xuất) |
+| Tạo yêu cầu tạo user (teller/RM) | `user-provisioning:request` | `BRANCH`, `scopeId = branchId` | Request body phải có `branchId`; phải khớp grant |
+| Xem request/list | `user-provisioning:read` hoặc `request`/`approve` | `BRANCH` | Chỉ thấy request thuộc branch được cấp |
+| Phê duyệt/từ chối yêu cầu | `user-provisioning:approve` | `BRANCH` | Phải cùng branch với request; `actor != initiator` |
+| Apply tạo Keycloak user/Party/mapping | `operator` (client role hiện có) + active mapping | Audience `identity-provisioner` | Chỉ request đã `APPROVED`; `operator != requester/approver` |
 | Activate/enable login | `operator` + active mapping | Audience `identity-provisioner` | Chỉ request đã apply xong; có `activationReference` |
 | Gán role ban đầu | Nội bộ trong apply hoặc request `ASSIGN_ROLE` riêng | `SELF`/`ACCOUNT`/`BRANCH` theo role version | Nếu gộp vào request, approval của request bao phủ; nếu tách, dùng maker-checker hiện có |
 | Dry-run/submit/apply role assignment hiện có | `operator` | — | Giữ nguyên hành vi hiện tại |
@@ -263,9 +267,9 @@ Nguồn tham khảo:
 
 ---
 
-## 6. Thiết kế API (PROPOSED)
+## 6. API contract (IMPLEMENTED)
 
-> Tất cả endpoint dưới đây là **đề xuất**, chưa tồn tại trong source. Base path `/internal/v1/user-provisioning` thuộc `identity-provisioner` (private workload, port mặc định 8084 trong local). Production chỉ expose qua BFF/network policy; không expose trực tiếp ra Internet.
+> Base path `/internal/v1/user-provisioning` được triển khai trong `identity-provisioner`. Controller hiện có create/list/get/role-version/decision/cancel/apply/activate; BFF ở Teller/Admin gọi từ server-side. Không expose endpoint nội bộ trực tiếp ra Internet. Các policy eKYC/production ở phần dưới vẫn là đề xuất hoặc phụ thuộc vận hành, không làm thay đổi trạng thái API.
 
 ### 6.1 Giữ nguyên endpoint hiện có
 
@@ -278,6 +282,8 @@ Nguồn tham khảo:
 Các endpoint này tiếp tục chỉ hỗ trợ `ASSIGN_ROLE`/`REVOKE_ASSIGNMENT`; không thay đổi contract hiện tại.
 
 ### 6.2 Endpoint mới
+
+Các endpoint trong mục này đã được triển khai. Request/decision/apply/activate/cancel dùng idempotency key; correlation ID được đọc từ `X-Correlation-Id` hoặc `X-Correlation-ID` và được chuẩn hóa ở service.
 
 #### `POST /internal/v1/user-provisioning/requests` — Tạo yêu cầu tạo user
 
@@ -481,9 +487,9 @@ hoặc:
 ```
 - Lỗi: `400` thiếu activationReference, `403` SOD/role, `409` request chưa apply/không đúng trạng thái/Keycloak user mismatch, `422` Party/mapping invalid, `503` Keycloak unavailable.
 
-#### (Tùy chọn phase sau) `POST /internal/v1/user-provisioning/requests/{requestId}/cancel`
+#### `POST /internal/v1/user-provisioning/requests/{requestId}/cancel`
 
-- Chỉ người tạo request khi `PENDING_APPROVAL`, có `user-provisioning:request`; chuyển `CANCELLED`, audit. Không bắt buộc Phase 1.
+- Đã triển khai: chỉ người tạo request có grant `user-provisioning:request` được hủy khi đang `PENDING_APPROVAL`; thao tác khóa request, chuyển `CANCELLED`, ghi audit và hỗ trợ idempotent retry.
 
 ### 6.3 Enum trạng thái request
 
@@ -495,11 +501,11 @@ hoặc:
 | `READY_TO_ACTIVATE` | Đã tạo Keycloak user disabled + Party + mapping (+ role) | Không |
 | `COMPLETED` | Đã activate, user có thể login và bắt đổi mật khẩu | Có |
 | `REJECTED` | Bị từ chối, có reason | Có |
-| `CANCELLED` | Người tạo hủy (phase sau) | Có |
+| `CANCELLED` | Người tạo hủy request trước khi được quyết định | Có |
 
 ### 6.4 Idempotency & error model
 
-- Header `Idempotency-Key` bắt buộc cho `POST` tạo request, decision, apply, activate.
+- Header `Idempotency-Key` bắt buộc cho `POST` tạo request, decision, cancel, apply, activate.
 - Lưu `(actor, operation, key, payload_hash, response_body, created_at)`; operation là `USER_PROVISIONING_REQUEST`, `USER_PROVISIONING_DECISION`, `USER_PROVISIONING_APPLY`, `USER_PROVISIONING_ACTIVATE`.
 - Response lỗi chuẩn (theo `ProvisioningExceptionHandler` hiện có):
 ```json
@@ -513,11 +519,13 @@ hoặc:
 
 ---
 
-## 7. Thiết kế dữ liệu (PROPOSED)
+## 7. Thiết kế dữ liệu ban đầu (historical proposal)
 
-### 7.1 Migration mới `services/identity-service/src/main/resources/db/migration/V14__create_user_provisioning_workflow.sql`
+DDL dưới đây là bản phác thảo lúc thiết kế, không phải schema hiện hành và không nên dùng để tạo database. Source migrations và repository hiện tại là nguồn chuẩn cho schema; các luồng P0 đã được triển khai, nhưng dữ liệu/runtime phải được xác minh riêng.
 
-> Đây là DDL phác thảo; cần review trước khi đưa vào code. Không dùng FK xuyên schema; `branch_id`, `party_id` là logical reference. Migration V15 (permission/role version) có thể tách riêng.
+### 7.1 DDL phác thảo ban đầu (không áp dụng trực tiếp)
+
+> Giữ lại để ghi lại quyết định thiết kế; tên migration và chi tiết schema trong ví dụ không còn là kế hoạch triển khai hiện tại.
 
 ```sql
 CREATE TABLE identity_schema.user_provisioning_request (
@@ -666,13 +674,13 @@ GRANT SELECT, INSERT ON identity_schema.user_provisioning_audit
 ### 7.2 Ghi chú dữ liệu & bảo mật
 
 - Không lưu mật khẩu, token, secret trong bất kỳ bảng/audit/response nào.
-- `username`/`email` là PII; API list/get mask email; audit không lưu full email/username nếu không cần; retention theo policy.
+- `username`/`email` là PII; API list/get mask username với người xem không phải owner và mask email; audit không lưu full email/username nếu không cần; retention theo policy.
 - `user_identity` hiện có `UNIQUE (issuer, subject)`; khi tạo mapping mới phải xử lý conflict rõ ràng.
 - Cần siết quyền DB: hiện V9 cấp `INSERT` toàn bảng `user_identity` cho `identity_service_provisioner`; khi triển khai rộng cần cân nhắc function/SP hoặc trigger giới hạn chỉ insert mapping hợp lệ từ workflow, hoặc tách DB role chuyên dụng.
 - `party_id`/`branch_id`/`keycloak_user_id` là logical/external reference; không FK xuyên schema.
 - Nếu dùng `initialRoleVersionId`, cần kiểm tra Role Version published/active và toàn bộ permission active trước khi insert assignment; nếu không, để luồng `ASSIGN_ROLE` hiện có xử lý riêng.
 
-### 7.3 Migration V15 (đề xuất) — permission & role version
+### 7.3 Phương án IAM ban đầu (historical proposal)
 
 - Thêm permission vào `identity_schema.permission_catalog`:
   - `user-provisioning:request`
@@ -683,15 +691,17 @@ GRANT SELECT, INSERT ON identity_schema.user_provisioning_audit
 
 ---
 
-## 8. Thiết kế Authorization chi tiết (PROPOSED)
+## 8. Authorization baseline (IMPLEMENTED; live grants remain environment-dependent)
+
+Service kiểm tra active Identity mapping, các grant `user-provisioning:request`, `user-provisioning:approve`, `user-provisioning:read` theo branch scope, và client role `operator` cho apply/activate. Các role assignment/grants cụ thể không được tự động seed; cần xác minh dữ liệu IAM và Keycloak của môi trường trước khi live use.
 
 ### 8.1 Permission & Role Version
 
-| Permission code | Status đề xuất | Mô tả |
+| Permission code | Enforcement | Mô tả |
 |---|---|---|
-| `user-provisioning:request` | `ACTIVE` khi role version được publish | Tạo yêu cầu tạo user trong branch |
-| `user-provisioning:approve` | `ACTIVE` hoặc `RESTRICTED` theo policy | Phê duyệt/từ chối yêu cầu trong branch |
-| `user-provisioning:read` | `ACTIVE` | Xem request/trạng thái trong branch |
+| `user-provisioning:request` | Grant phải active và khớp branch | Tạo yêu cầu tạo user trong branch |
+| `user-provisioning:approve` | Grant phải active và khớp branch | Phê duyệt/từ chối yêu cầu trong branch |
+| `user-provisioning:read` | Grant phải active và khớp branch | Xem request/trạng thái trong branch |
 
 - `BANK_TELLER` version mới: `branch:read`, `user-provisioning:request`, `user-provisioning:read`.
 - `BRANCH_MANAGER` version mới: `branch:read`, `user-provisioning:approve`, `user-provisioning:read` (và `request` nếu manager cũng tạo request; vẫn không được tự approve).
@@ -758,7 +768,7 @@ sequenceDiagram
     A-->>O: COMPLETED
 ```
 
-### 9.2 TO-BE: Teller tạo yêu cầu user
+### 9.2 Teller tạo yêu cầu user (IMPLEMENTED)
 
 ```mermaid
 sequenceDiagram
@@ -780,7 +790,7 @@ sequenceDiagram
 - Nếu Idempotency-Key replay: trả response cũ nếu payload khớp; `409` nếu khác.
 - Nếu thiếu KYC/customerRequestReference → `400/422`.
 
-### 9.3 TO-BE: Approver duyệt/từ chối
+### 9.3 Approver duyệt/từ chối (IMPLEMENTED)
 
 ```mermaid
 sequenceDiagram
@@ -804,7 +814,7 @@ sequenceDiagram
 
 - `REJECT` tương tự: cập nhật `REJECTED`, bắt buộc reason, audit `REQUEST_REJECTED`, không tạo user.
 
-### 9.4 TO-BE: IAM operator apply tạo user (saga)
+### 9.4 IAM operator apply tạo user (saga, IMPLEMENTED)
 
 ```mermaid
 sequenceDiagram
@@ -840,7 +850,7 @@ sequenceDiagram
 
 - **Không** gọi Keycloak/Party bên trong transaction DB dài; dùng step table + idempotency. Nếu lỗi giữa chừng → status `PARTIAL`, retry an toàn; không tạo user/mapping rác.
 
-### 9.5 TO-BE: Activate user
+### 9.5 Activate user (IMPLEMENTED)
 
 ```mermaid
 sequenceDiagram
@@ -966,6 +976,8 @@ sequenceDiagram
 ---
 
 ## 11. Kế hoạch triển khai theo bước (Implementation Checklist)
+
+> Đây là checklist thiết kế ban đầu được giữ làm lịch sử, không phải backlog hiện tại; nhiều mục đã được triển khai và checkbox không được cập nhật theo từng thay đổi. Trạng thái code/P0 hiện tại nằm ở Mục 0; live configuration và test evidence được ghi riêng.
 
 ### Phase 0 — Chốt quyết định & điều kiện tiên quyết
 

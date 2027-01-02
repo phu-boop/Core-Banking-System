@@ -2,7 +2,7 @@
 
 **Feature Branch**: `phase-8-production-readiness`
 **Created**: 2026-11-22
-**Status**: Planning
+**Status**: Partially Implemented
 
 ## Scope Baseline
 
@@ -20,6 +20,16 @@
   - API Gateway product and event broker product selection.
   - External interbank provider and reconciliation behavior.
   - Production transaction limits and business-day rules.
+
+## Implemented Readiness Evidence
+
+- Outbox backlog and controlled replay are observable through the Admin `/operations` workspace.
+- Release evidence can be checked hermetically with
+  `.github/scripts/release-go-no-go-check.py`.
+- The gate blocks when JUnit reports contain failures/errors, no immutable digest
+  artifact is supplied, or secret-like placeholder values appear in Kubernetes manifests.
+- Unit tests for digest, JUnit, and manifest-secret checks live in
+  `.github/scripts/test_release_go_no_go_check.py`.
 
 ## Functional Requirements
 

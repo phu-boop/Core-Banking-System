@@ -81,6 +81,10 @@ public interface UserProvisioningRepository {
 
     void insertIdempotency(IdempotencyRecord record);
 
+    boolean reserveIdempotency(IdempotencyRecord record);
+
+    void completeIdempotency(IdempotencyRecord record);
+
     // ---- Steps ----
 
     record StepRecord(UUID stepId, UUID requestId, String stepName, String stepStatus,

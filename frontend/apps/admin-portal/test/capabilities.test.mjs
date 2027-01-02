@@ -26,5 +26,5 @@ test("admin capability statuses match implemented workflows and Phase 8 boundary
   assert.equal(adminCapabilities.branches.status, "IMPLEMENTED");
   assert.equal(adminCapabilities.accounts.status, "IMPLEMENTED");
   assert.equal(adminCapabilities.audit.status, "IMPLEMENTED");
-  assert.equal(adminCapabilities.operations.status, "PARTIALLY IMPLEMENTED");
+  assert.equal(adminCapabilities.operations.status, "IMPLEMENTED");
 });

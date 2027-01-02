@@ -494,6 +494,30 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "transfer-service-party-resolver",
+      "name": "Transfer Service Identity Party Resolver",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "replace-with-local-transfer-identity-secret",
+      "protocolMappers": [
+        {
+          "name": "identity-service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "identity-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -525,6 +549,16 @@
       "clientRoles": {
         "account-service": [
           "account-eligibility-reader"
+        ]
+      }
+    },
+    {
+      "username": "service-account-transfer-service-party-resolver",
+      "enabled": true,
+      "serviceAccountClientId": "transfer-service-party-resolver",
+      "clientRoles": {
+        "identity-service": [
+          "identity-party-resolver"
         ]
       }
     }
@@ -617,6 +651,14 @@
         {
           "name": "identity-admin-directory-reader",
           "description": "May query the Admin Portal Identity user directory"
+        },
+        {
+          "name": "identity-party-resolver",
+          "description": "May resolve an active Party UUID to a user UUID for trusted internal transfer events"
+        },
+        {
+          "name": "identity-user-lifecycle-manager",
+          "description": "May disable, lock, or unlock Identity users"
         }
       ],
       "core-banking-web": [

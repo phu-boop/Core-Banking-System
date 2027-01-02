@@ -63,4 +63,13 @@ public class AccountOpeningController {
             @AuthenticationPrincipal Jwt jwt) {
         return service.decide(requestId, request, jwt, idempotencyKey, correlationId);
     }
+
+    @PostMapping("/{requestId}/cancel")
+    public AccountOpeningResponse cancel(
+            @PathVariable UUID requestId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestHeader(value = "X-Correlation-Id", defaultValue = "none") String correlationId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.cancel(requestId, jwt, idempotencyKey, correlationId);
+    }
 }

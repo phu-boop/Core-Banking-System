@@ -1,6 +1,6 @@
 # Kế hoạch Triển khai — Tháng 1/2027 (Core Banking System)
 
-**Cập nhật:** 2027-01-01  
+**Cập nhật:** 2027-01-02
 **Nhánh làm việc:** `modernize/java-20261222124829`
 
 > Ghi chú trạng thái nhanh:
@@ -136,6 +136,24 @@
 - Không nhận `branchId` trực tiếp từ browser trong BFF — luôn derive từ session/staff scope ở server.
 - Không sửa `capabilities.mjs` nếu chưa cập nhật đồng bộ với tests đang assert trạng thái cũ.
 
+## Rà soát frontend tiếp theo (2027-01-02)
+
+- Ghi nhận kết quả rà soát và backlog theo thứ tự tại [`frontend-gap-plan-2027-01.md`](frontend-gap-plan-2027-01.md).
+- Không có capability Teller/Admin nào trong danh mục hiện tại còn được đánh dấu blocked; Live E2E và một số Phase 8 evidence vẫn bị chặn bởi cấu hình/runtime và các quyết định vận hành.
+- Khoảng trống đầu tiên được chọn: người tạo chưa thể hủy user-provisioning request đang `PENDING_APPROVAL`, dù contract/UI đã nhận diện `CANCELLED` là trạng thái cuối.
+- [x] Hoàn thiện hủy request maker-only qua Teller BFF; backend yêu cầu grant + đúng người tạo + trạng thái pending, khóa hàng, audit và idempotent retry.
+- [x] Hoàn thiện hủy Account Opening maker-only: `POST /v1/account-opening-requests/{requestId}/cancel`, migration V5, Teller BFF và nút hủy inline; maker-only, trạng thái pending, locking, audit và idempotency (AccountOpeningEndpointIntegrationTests: 10/10 pass).
+- [x] Đồng bộ user-provisioning/account-opening docs: API và authorization đã triển khai được phân biệt với schema sketch/baseline lịch sử; ghi nhận Teller `/accounts/open`, Admin `/accounts/approvals`, customer lookup `/customers`, cùng các phụ thuộc live chưa xác minh.
+- [x] Làm rõ account-opening spec: phân biệt baseline 2026-12-23 với trạng thái hiện tại; cập nhật scope UI, trạng thái `CANCELLED`, idempotency/error model, test evidence, runbook và các quyết định còn mở.
+- [x] Đối chiếu Phase 7: trạng thái IMPLEMENTED cùng các mục deferred cho production vẫn đúng; không tìm thấy nhãn blocked/partial lỗi thời cần sửa.
+- [x] Bổ sung tests hành vi cho Teller user-provisioning: mapping payload khách mới/liên kết Party có xác thực contract, idempotency key theo fingerprint và lỗi body server/BFF; test/typecheck/lint đều pass.
+- [x] Sửa 4 test apply 500 trong `UserProvisioningEndpointIntegrationTests`: migration V28 bổ sung `UPDATE` cho `user_provisioning_idempotency_record`; rerun toàn bộ 24/24 test pass.
+- [x] Cập nhật regression legacy provisioning: assertion Flyway version bây giờ mong đợi V28 thay vì V25; `ProvisioningEndpointIntegrationTests` rerun 12/12 pass.
+- [x] Cố định idempotency key khi resend OTP trên Internet Banking: UI giữ cùng key cho retry, BFF validate requestId/key, không sinh key mới mỗi lần gọi route; tests/typecheck/lint pass.
+- [x] Hardening OTP verify: backend kiểm tra payload hash với Idempotency-Key, reject key trùng nhưng OTP khác bằng `409 IDEMPOTENCY_CONFLICT`; BFF verify validate requestId/key/body OTP 6 số; integration/frontend pass.
+- [x] Thêm validator OTP 6 chữ số dùng chung cho BFF và test Node; Internet Banking rerun 35/35 pass.
+- [x] Khóa các trường của form Teller trong lúc submit để tránh mất nội dung nhập thêm khi request hoàn tất; thêm `aria-busy`.
+
 ---
 
 ## Backlog tiếp theo (sau commit `88d6236`)
@@ -157,7 +175,7 @@
 - [x] **#13 Hồ sơ cá nhân (`internet-banking`)** — thêm BFF `GET /api/profile` (`GET /v1/identity/me`) và trang `/profile` *(chờ commit)*
 
 ### Nhóm C — Production Readiness (Phase 8)
-- [ ] Xem [`docs/specs/phase-8-production-readiness/feature-spec.md`](phase-8-production-readiness/feature-spec.md) *(đã giao AI khác)*
+- [~] Xem [`docs/specs/phase-8-production-readiness/feature-spec.md`](phase-8-production-readiness/feature-spec.md) — đã triển khai outbox backlog/replay và release Go/No-Go evidence gate; còn SLO targets, RPO/RTO, provider/secret-store topology chờ xác nhận.
 
 ### Đợt bổ sung Mức 1 (2027-01-02)
 - [x] **Corporate Transfer List (`GET /v1/transfers?organizationId=...`)** — thêm API list theo tổ chức trên `transfer-service`, `GET /api/transfers/corporate` và bảng danh sách trên `internet-banking` `/corporate` *(chờ commit)*
@@ -212,10 +230,52 @@
 
 ### Nhóm B — Tính năng ngân hàng số mới (MVP-compatible, VND)
 - [x] **#6 Dashboard KPI thực tế (`admin-portal` `/` & `teller-portal` `/`)** — đếm real-time yêu cầu chờ duyệt và trạng thái quỹ tiền mặt *(chờ commit)*
-- [ ] **#7 Thông báo P2P nhận tiền & chuyển thành công (In-app)** *(deferred: cần Kafka event mới hoặc Phase 8 outbox)*
+- [x] **#7 Thông báo P2P nhận tiền & chuyển thành công (In-app)** — `P2PReceived` event qua outbox, listener notification-service, inbox template `P2P_RECEIVED`, đồng thời giữ `TRANSFER_SETTLED` cho người gửi *(đã triển khai 2027-01-02)*
 - [x] **#8 Chuyển tiền định kỳ / hẹn giờ (Scheduled / Standing Orders)** — migration `V10__create_scheduled_transfers.sql`, `ScheduledTransferController`, BFF & UI `internet-banking /transfers/scheduled` *(chờ commit)*
 - [x] **#9 Mã QR nhận tiền nội bộ (Internal QR)** — mã payload `CBS-PAY|accountId|amount|VND` & deep-link P2P trên `/accounts/[accountId]` + nút nạp mã nhanh trên `/transfers/p2p` *(chờ commit)*
 
 ### Nhóm C — Test chuyên biệt & Live E2E
 - [x] **#10 Integration tests chuyên biệt** — đã bổ sung & chạy PASS trên Testcontainers: `Beneficiaries` (`POST/PATCH/DELETE`), `TransferPolicy` (`403`/`200`) + `audit` (`V8`/`V9`), `ScheduledTransfers` (`V10`), `GET /v1/customers/duplicates`, và `listExports` *(chờ commit)*
 - [ ] **#11 Live E2E smoke test xuyên 3 portal**
+
+---
+
+## Kế hoạch đề xuất (4 đợt)
+
+### Đợt 1 — Quick Wins Parity (Frontend + CRUD nhỏ, nhanh & rủi ro thấp)
+
+1. [x] **#1** BFF + nút xem lịch sử duyệt DN trên `internet-banking` `/corporate/approvals`.
+2. [x] **#2** BFF + hiển thị trạng thái thật trên `internet-banking` `/register/complete` (`self-registration/{id}/status`).
+3. [x] **#3** Thêm `PATCH /v1/scheduled-transfers/{id}` và `DELETE /v1/scheduled-transfers/{id}` trên `transfer-service`; bổ sung UI sửa/xóa trên `internet-banking` `/transfers/scheduled`.
+4. [x] **#11** Dọn nhãn lỗi thời trong `plan-jan.md`, `phase-7-channels-operations/feature-spec.md` và `account-opening/feature-spec.md`.
+
+### Đợt 2 — Nghiệp vụ Cross-Service cốt lõi
+
+1. [x] **#5** Hỗ trợ `P2P_RECEIVED` cho người nhận:
+   - Thêm API server-to-server least-privilege `partyId → userId` trong `identity-service`.
+   - Chỉ `transfer-service` được phép gọi API nội bộ này.
+   - Không expose `partyId` hoặc `userId` ra browser.
+2. [x] **#7** Thêm guard kiểm tra số dư bằng 0 từ Ledger khi duyệt `CLOSE` ở `account-service`.
+   - Ưu tiên config flag hoặc trả `422 ACCOUNT.NON_ZERO_BALANCE`.
+   - **Recheck 2027-01-03:** `AccountLifecycleEndpointIntegrationTests` mặc định còn 1/3 test fail vì fixture `LedgerBalanceClient` chưa stub số dư nhưng test mong `CLOSE` thành công (nhận 503). Khi tắt guard bằng `account.lifecycle.close-balance-check-enabled=false`, suite pass 3/3; cần cập nhật fixture/test riêng trước khi coi suite mặc định là xanh.
+3. [x] **#9** Thêm `GET /internal/notifications` có phân trang và filter; bổ sung bảng danh sách trên `admin-portal` `/notifications`.
+
+### Đợt 3 — Hardening & IAM Lifecycle
+
+1. [x] **#6** Xử lý `user-provisioning` P0-4:
+   - Tách HTTP outbound khỏi `@Transactional`.
+   - Thêm idempotency/locking chống apply trùng.
+   - Thống nhất `X-Correlation-Id` xuyên suốt luồng provisioning.
+2. [x] **#8** Thêm API và UI `Disable / Lock / Unlock user` trên `admin-portal` `/users`.
+   - Áp dụng maker-checker hoặc phân quyền operator phù hợp.
+   - Ghi audit đầy đủ cho mọi thay đổi trạng thái.
+
+### Đợt 4 — Live E2E Verification
+
+1. [~] **#10** Sau khi điền 3 secret trong `cash-service/.env` và đồng bộ Keycloak trên `:8180`, chạy kiểm thử E2E xuyên suốt cả 3 portal.
+   - Bao phủ Cash.
+   - Bao phủ Limits/GL fee.
+   - Bao phủ Scheduled Runner `V11`.
+   - Bao phủ `TRANSFER_SETTLED` và `P2P_RECEIVED`.
+   - **Preflight 2027-01-02:** Docker infra `postgres`, `keycloak`, `kafka`, `kafka-ui` và `mailpit` đang healthy. Backend Spring Boot (`8080–8094`) và frontend Next.js (`3000–3002`) chưa chạy. `CASH_DATASOURCE_PASSWORD`, `CASH_LEDGER_CLIENT_SECRET` và `CASH_ACCOUNT_CLIENT_SECRET` trong `cash-service/.env` đang trống. Minikube/Kubernetes runtime không truy cập được API `192.168.49.2:8443`.
+   - **Recheck 2027-01-02:** Sau xác nhận của người dùng, recheck an toàn vẫn thấy cả ba secret trên là trống và không cổng backend/frontend nào lắng nghe. Đợt 4 tiếp tục blocked cho đến khi cấu hình thật được ghi vào `.env` và services được khởi động.

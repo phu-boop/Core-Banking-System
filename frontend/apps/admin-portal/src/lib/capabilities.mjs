@@ -101,10 +101,10 @@ export const adminCapabilities = {
   },
   operations: {
     title: "Giám sát vận hành",
-    status: "PARTIALLY IMPLEMENTED",
-    summary: "Giám sát tình trạng health của toàn bộ 13 microservices qua BFF server-side.",
-    reason: "Đã nối BFF /api/operations/health probe /actuator/health (timeout 2.5s, không lộ URL nội bộ). Phần outbox backlog/replay thuộc Phase 8.",
-    requiredBackendWork: "Hoàn thiện API outbox backlog/dead-letter và replay trong Phase 8.",
+    status: "IMPLEMENTED",
+    summary: "Giám sát health 13 microservices và backlog/replay outbox qua BFF server-side.",
+    reason: "Đã nối health probe và API outbox Notification/Transfer; replay controlled có kiểm tra trạng thái.",
+    requiredBackendWork: "Các mục production-only còn lại của Phase 8 vẫn cần quyết định hạ tầng.",
     sections: [
       {
         title: "Tình trạng hệ thống",
@@ -115,11 +115,11 @@ export const adminCapabilities = {
         ],
       },
       {
-        title: "Outbox & replay (Phase 8)",
+        title: "Outbox & replay",
         items: [
-          "Theo dõi backlog và dead-letter outbox sẽ nối khi Phase 8 hoàn tất.",
-          "Yêu cầu phân quyền và audit riêng cho thao tác replay.",
-          "Không hiển thị số liệu giả trên giao diện.",
+          "Danh sách backlog Notification và Transfer Event outbox có phân trang.",
+          "Replay có kiểm tra trạng thái PENDING/IN_FLIGHT; lỗi trả conflict.",
+          "Toàn bộ endpoint nội bộ chỉ truy cập qua BFF same-origin.",
         ],
       },
     ],

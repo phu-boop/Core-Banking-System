@@ -44,6 +44,8 @@ spring:
 server:
   port: ${SERVER_PORT:8085}
 account:
+  lifecycle:
+    close-balance-check-enabled: ${ACCOUNT_CLOSE_BALANCE_CHECK_ENABLED:true}
   security:
     issuer-uri: ${KEYCLOAK_ISSUER_URI:}
     jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}

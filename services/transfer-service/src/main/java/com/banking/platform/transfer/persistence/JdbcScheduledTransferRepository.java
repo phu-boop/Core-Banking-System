@@ -1,6 +1,7 @@
 package com.banking.platform.transfer.persistence;
 
 import com.banking.platform.transfer.application.port.out.ScheduledTransferRepository;
+import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -83,6 +84,45 @@ public class JdbcScheduledTransferRepository implements ScheduledTransferReposit
                     updated_at = ?
                 WHERE schedule_id = ? AND owner_subject = ?
                 """, status, Timestamp.from(updatedAt), scheduleId, ownerSubject);
+    }
+
+    @Override
+    public int updateSchedule(
+            UUID scheduleId,
+            String ownerSubject,
+            UUID destinationAccountId,
+            BigDecimal amount,
+            String frequency,
+            LocalDate nextRunDate,
+            String note,
+            Instant updatedAt) {
+        return jdbc.update("""
+                UPDATE transfer_schema.scheduled_transfer
+                SET destination_account_id = ?,
+                    amount = ?,
+                    frequency = ?,
+                    next_run_date = ?,
+                    note = ?,
+                    locked_until = NULL,
+                    updated_at = ?
+                WHERE schedule_id = ? AND owner_subject = ?
+                """,
+                destinationAccountId,
+                amount,
+                frequency,
+                Date.valueOf(nextRunDate),
+                note,
+                Timestamp.from(updatedAt),
+                scheduleId,
+                ownerSubject);
+    }
+
+    @Override
+    public int deleteSchedule(UUID scheduleId, String ownerSubject) {
+        return jdbc.update("""
+                DELETE FROM transfer_schema.scheduled_transfer
+                WHERE schedule_id = ? AND owner_subject = ?
+                """, scheduleId, ownerSubject);
     }
 
     @Override

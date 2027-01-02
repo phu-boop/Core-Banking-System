@@ -39,6 +39,11 @@ spring:
             client-id: ${TRANSFER_LEDGER_CLIENT_ID:transfer-service-ledger-writer}
             client-secret: ${TRANSFER_LEDGER_CLIENT_SECRET:}
             authorization-grant-type: client_credentials
+          identity-service:
+            provider: keycloak
+            client-id: ${TRANSFER_IDENTITY_CLIENT_ID:transfer-service-party-resolver}
+            client-secret: ${TRANSFER_IDENTITY_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
         provider:
           keycloak:
             token-uri: ${KEYCLOAK_TOKEN_URI}

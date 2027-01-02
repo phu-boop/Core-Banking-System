@@ -31,6 +31,9 @@ export function AdminUsersWorkspace() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [state, setState] = useState<DirectoryState>({ status: "loading" });
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [lifecycleNotice, setLifecycleNotice] = useState<string | null>(null);
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -100,6 +103,33 @@ export function AdminUsersWorkspace() {
       }, 2000);
     } catch {
       // Clipboard may be unavailable.
+    }
+  }
+
+  async function changeLifecycle(userId: string, action: "DISABLE" | "LOCK" | "UNLOCK") {
+    if (busyUserId) return;
+    setBusyUserId(userId);
+    setLifecycleNotice(null);
+    setLifecycleError(null);
+    try {
+      const response = await fetch(`/api/users/${userId}/lifecycle`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      if (!response.ok) {
+        setLifecycleError(
+          response.status === 403
+            ? "Tài khoản hiện tại không có quyền quản lý vòng đời Identity."
+            : "Không thể thay đổi trạng thái người dùng.",
+        );
+        return;
+      }
+      setLifecycleNotice(`Đã ${action === "UNLOCK" ? "mở khóa" : action === "LOCK" ? "khóa" : "vô hiệu hóa"} user ${userId.slice(0, 8)}…`);
+      setRefreshKey((value) => value + 1);
+    } finally {
+      setBusyUserId(null);
     }
   }
 
@@ -177,6 +207,8 @@ export function AdminUsersWorkspace() {
             <span className="muted-note">Tổng: <strong>{state.data.total}</strong></span>
           ) : null}
         </div>
+        {lifecycleError ? <div className="state-box" role="alert"><p className="field-error" style={{ margin: 0 }}>{lifecycleError}</p></div> : null}
+        {lifecycleNotice ? <div className="state-box" role="status"><strong>{lifecycleNotice}</strong></div> : null}
 
         {state.status === "loading" ? (
           <div className="state-box" role="status">Đang tải danh bạ người dùng…</div>
@@ -214,6 +246,7 @@ export function AdminUsersWorkspace() {
                       <th>Trạng thái</th>
                       <th>Party ID</th>
                       <th>Role Assignments</th>
+                      <th>Vòng đời</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -252,6 +285,19 @@ export function AdminUsersWorkspace() {
                               ))}
                             </div>
                           )}
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            {user.status !== "DISABLED" ? (
+                              <button className="link-button" type="button" disabled={busyUserId === user.userId} onClick={() => void changeLifecycle(user.userId, "DISABLE")}>Disable</button>
+                            ) : null}
+                            {user.status !== "LOCKED" ? (
+                              <button className="link-button" type="button" disabled={busyUserId === user.userId} onClick={() => void changeLifecycle(user.userId, "LOCK")}>Lock</button>
+                            ) : null}
+                            {user.status !== "ACTIVE" ? (
+                              <button className="link-button" type="button" disabled={busyUserId === user.userId} onClick={() => void changeLifecycle(user.userId, "UNLOCK")}>Unlock</button>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     ))}

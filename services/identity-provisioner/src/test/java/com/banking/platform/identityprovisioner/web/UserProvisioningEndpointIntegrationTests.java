@@ -56,7 +56,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Integration tests for the User Provisioning workflow:
- * POST /requests → POST /requests/{id}/decisions → POST /requests/{id}/apply
+ * POST /requests → POST /requests/{id}/decisions (or /cancel) → POST /requests/{id}/apply
  * → POST /requests/{id}/activate
  *
  * <p>Uses Testcontainers (Postgres) + MockBeans for Keycloak and Party clients,
@@ -425,6 +425,71 @@ class UserProvisioningEndpointIntegrationTests {
                 """, String.class, requestId)).isEqualTo("PENDING_APPROVAL");
     }
 
+    @Test
+    void makerCanCancelOnlyTheirPendingRequestAndRetryIdempotently() {
+        ResponseEntity<String> created = post(
+                "/internal/v1/user-provisioning/requests", "teller-token",
+                linkPartyRequest("cancel.pending", "cancel.pending@example.test"),
+                "up-cancel-create-1001");
+        String requestId = field(created, "requestId");
+        String cancelPath = "/internal/v1/user-provisioning/requests/" + requestId + "/cancel";
+
+        ResponseEntity<String> cancelled = post(
+                cancelPath, "teller-token", null, "up-cancel-1001");
+        assertThat(cancelled.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(field(cancelled, "status")).isEqualTo("CANCELLED");
+
+        ResponseEntity<String> replayed = post(
+                cancelPath, "teller-token", null, "up-cancel-1001");
+        assertThat(replayed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(field(replayed, "status")).isEqualTo("CANCELLED");
+
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM identity_schema.user_provisioning_audit
+                WHERE request_id = ?::uuid AND action = 'REQUEST_CANCELLED'
+                """, Integer.class, requestId)).isEqualTo(1);
+    }
+
+    @Test
+    void onlyMakerCanCancelAndApprovedRequestCannotBeCancelled() {
+        ResponseEntity<String> created = post(
+                "/internal/v1/user-provisioning/requests", "teller-token",
+                linkPartyRequest("cancel.owner", "cancel.owner@example.test"),
+                "up-cancel-owner-create-1001");
+        String requestId = field(created, "requestId");
+        String cancelPath = "/internal/v1/user-provisioning/requests/" + requestId + "/cancel";
+
+        try (Connection conn = migratorConnection();
+                var insert = conn.prepareStatement("""
+                        INSERT INTO identity_schema.authorization_grant
+                            (user_id, permission, scope_type, scope_id)
+                        VALUES (?, 'user-provisioning:request', 'BRANCH', ?)
+                        ON CONFLICT DO NOTHING
+                        """)) {
+            insert.setObject(1, MANAGER_ID);
+            insert.setObject(2, BRANCH_ID);
+            insert.executeUpdate();
+        } catch (Exception ex) {
+            throw new RuntimeException(ex);
+        }
+        ResponseEntity<String> otherUserCancellation = post(
+                cancelPath, "manager-token", null, "up-cancel-other-1001");
+        assertThat(otherUserCancellation.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(otherUserCancellation.getBody()).contains("REQUEST_NOT_MAKER");
+
+        post("/internal/v1/user-provisioning/requests/" + requestId + "/decisions",
+                "manager-token",
+                "{\"decision\":\"APPROVE\",\"reason\":\"Đã kiểm tra\"}",
+                "up-cancel-approved-1001");
+        ResponseEntity<String> cancellationAfterApproval = post(
+                cancelPath, "teller-token", null, "up-cancel-after-approval-1001");
+        assertThat(cancellationAfterApproval.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(cancellationAfterApproval.getBody()).contains("REQUEST_NOT_PENDING");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT status FROM identity_schema.user_provisioning_request WHERE request_id = ?::uuid
+                """, String.class, requestId)).isEqualTo("APPROVED");
+    }
+
     // ================================================================
     // AC-006: REJECT — terminal, no user created
     // ================================================================
@@ -538,6 +603,68 @@ class UserProvisioningEndpointIntegrationTests {
                 "/internal/v1/user-provisioning/requests?branchId=" + BRANCH_ID, "teller-token");
         assertThat(list.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(list.getBody()).contains(requestId);
+    }
+
+    @Test
+    void usernameIsVisibleOnlyToRequestOwnerAcrossReadAndDecisionResponses() throws Exception {
+        String username = "privacy.user";
+        ResponseEntity<String> created = post(
+                "/internal/v1/user-provisioning/requests", "teller-token",
+                linkPartyRequest(username, "privacy.user@example.test"),
+                "up-privacy-create-1001");
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(field(created, "username")).isEqualTo(username);
+        String requestId = field(created, "requestId");
+
+        ResponseEntity<String> createdReplay = post(
+                "/internal/v1/user-provisioning/requests", "teller-token",
+                linkPartyRequest(username, "privacy.user@example.test"),
+                "up-privacy-create-1001");
+        assertThat(field(createdReplay, "username")).isEqualTo(username);
+
+        ResponseEntity<String> ownerView = get(
+                "/internal/v1/user-provisioning/requests/" + requestId, "teller-token");
+        assertThat(field(ownerView, "username")).isEqualTo(username);
+
+        ResponseEntity<String> managerView = get(
+                "/internal/v1/user-provisioning/requests/" + requestId, "manager-token");
+        assertThat(field(managerView, "username")).isEqualTo("***");
+        assertThat(field(managerView, "email")).isEqualTo("p***@example.test");
+
+        ResponseEntity<String> ownerList = get(
+                "/internal/v1/user-provisioning/requests?branchId=" + BRANCH_ID, "teller-token");
+        assertThat(ownerList.getBody()).contains(username);
+
+        ResponseEntity<String> managerList = get(
+                "/internal/v1/user-provisioning/requests?branchId=" + BRANCH_ID, "manager-token");
+        assertThat(managerList.getBody()).contains("\"username\":\"***\"").doesNotContain(username);
+
+        String decisionPath = "/internal/v1/user-provisioning/requests/" + requestId + "/decisions";
+        ResponseEntity<String> decision = post(
+                decisionPath, "manager-token",
+                "{\"decision\":\"APPROVE\",\"reason\":\"privacy check\"}",
+                "up-privacy-decision-1001");
+        assertThat(field(decision, "username")).isEqualTo("***");
+
+        try (Connection connection = migratorConnection();
+                var statement = connection.prepareStatement("""
+                        UPDATE identity_schema.user_provisioning_idempotency_record
+                        SET response_body = jsonb_set(response_body, '{username}', to_jsonb(?::text))
+                        WHERE actor = ?
+                          AND operation = 'USER_PROVISIONING_DECISION'
+                          AND idempotency_key = 'up-privacy-decision-1001'
+                        """)) {
+            statement.setString(1, username);
+            statement.setString(2, ISSUER + "\nmanager-up-subject");
+            assertThat(statement.executeUpdate()).isEqualTo(1);
+        }
+
+        ResponseEntity<String> replay = post(
+                decisionPath, "manager-token",
+                "{\"decision\":\"APPROVE\",\"reason\":\"privacy check\"}",
+                "up-privacy-decision-1001");
+        assertThat(field(replay, "username")).isEqualTo("***");
+        assertThat(replay.getBody()).doesNotContain(username);
     }
 
     // ================================================================

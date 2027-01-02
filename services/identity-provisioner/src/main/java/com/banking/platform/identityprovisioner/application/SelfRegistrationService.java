@@ -221,6 +221,10 @@ public class SelfRegistrationService {
         var existing = selfRegRepository.findIdempotency(
                 requestId.toString(), "SELF_REGISTRATION_VERIFY", normKey);
         if (existing.isPresent()) {
+            if (!existing.get().payloadHash().equals(payloadHash(body))) {
+                throw failure(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT",
+                        "Idempotency-Key was already used with a different OTP payload");
+            }
             return deserializeOtpResponse(existing.get().responseBody());
         }
 

@@ -800,6 +800,24 @@ class TransferRepositoryIntegrationTests {
                 new HttpEntity<>(Map.of("status", "PAUSED"), userHeaders), String.class);
         assertThat(schedPaused.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(mapper.readTree(schedPaused.getBody()).path("status").asText()).isEqualTo("PAUSED");
+
+        ResponseEntity<String> schedUpdated = restTemplate.exchange(
+                "/v1/scheduled-transfers/" + scheduleId, HttpMethod.PATCH,
+                new HttpEntity<>(Map.of(
+                        "destinationAccountId", destAccountId.toString(),
+                        "amount", 125000,
+                        "frequency", "WEEKLY",
+                        "nextRunDate", "2027-02-08",
+                        "note", "Tien nha cap nhat"), userHeaders),
+                String.class);
+        assertThat(schedUpdated.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(mapper.readTree(schedUpdated.getBody()).path("amount").asInt()).isEqualTo(125000);
+        assertThat(mapper.readTree(schedUpdated.getBody()).path("frequency").asText()).isEqualTo("WEEKLY");
+
+        ResponseEntity<Void> schedDeleted = restTemplate.exchange(
+                "/v1/scheduled-transfers/" + scheduleId, HttpMethod.DELETE,
+                new HttpEntity<>(userHeaders), Void.class);
+        assertThat(schedDeleted.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
     }
 
     @Test

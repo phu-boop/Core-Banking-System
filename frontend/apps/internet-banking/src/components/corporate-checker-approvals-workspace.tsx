@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { StatusBadge } from "@corebank/ui/status-badge";
 
 type Org = { organizationId: string; name?: string };
@@ -13,6 +13,16 @@ type ApprovalRequest = {
   policyVersion?: number;
   createdAt?: string;
 };
+type ApprovalHistory = {
+  historyId: string;
+  stepNumber: number;
+  actor: string;
+  decision: string;
+  reason?: string;
+  policyVersion: number;
+  occurredAt: string;
+  correlationId?: string;
+};
 
 export function CorporateCheckerApprovalsWorkspace() {
   const [orgs, setOrgs] = useState<Org[]>([]);
@@ -23,6 +33,8 @@ export function CorporateCheckerApprovalsWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [history, setHistory] = useState<Record<string, ApprovalHistory[]>>({});
+  const [historyOpen, setHistoryOpen] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -97,6 +109,25 @@ export function CorporateCheckerApprovalsWorkspace() {
     }
   }
 
+  async function loadHistory(approvalId: string) {
+    if (historyOpen === approvalId) {
+      setHistoryOpen(null);
+      return;
+    }
+    setHistoryOpen(approvalId);
+    if (history[approvalId]) return;
+    const res = await fetch(
+      `/api/corporate/organizations/${orgId}/approvals/${approvalId}/history`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) {
+      setError("Không thể tải lịch sử duyệt yêu cầu.");
+      return;
+    }
+    const data = await res.json() as { items?: ApprovalHistory[] };
+    setHistory((prev) => ({ ...prev, [approvalId]: Array.isArray(data.items) ? data.items : [] }));
+  }
+
   return (
     <div className="provisioning-stack">
       <section className="bank-panel">
@@ -136,7 +167,8 @@ export function CorporateCheckerApprovalsWorkspace() {
               </thead>
               <tbody>
                 {items.map((item) => (
-                  <tr key={item.approvalId}>
+                  <Fragment key={item.approvalId}>
+                  <tr>
                     <td><code>{item.approvalId.slice(0, 8)}…</code></td>
                     <td>{item.operationType} · <code>{item.operationReference}</code></td>
                     <td>{`Cấp ${item.currentLevel ?? 1} (v${item.policyVersion ?? "—"})`}</td>
@@ -152,9 +184,36 @@ export function CorporateCheckerApprovalsWorkspace() {
                       <div style={{ display: "flex", gap: 6 }}>
                         <button className="bank-button" disabled={busyId === item.approvalId} type="button" onClick={() => void decide(item.approvalId, "APPROVE")}>Duyệt</button>
                         <button className="bank-button secondary" disabled={busyId === item.approvalId} type="button" onClick={() => void decide(item.approvalId, "REJECT")}>Từ chối</button>
+                        <button className="link-button" type="button" onClick={() => void loadHistory(item.approvalId)}>
+                          {historyOpen === item.approvalId ? "Ẩn lịch sử" : "Xem lịch sử"}
+                        </button>
                       </div>
                     </td>
                   </tr>
+                  {historyOpen === item.approvalId ? (
+                    <tr key={`${item.approvalId}-history`}>
+                      <td colSpan={6}>
+                        {!history[item.approvalId] ? (
+                          <div className="muted-note">Đang tải lịch sử duyệt…</div>
+                        ) : history[item.approvalId].length === 0 ? (
+                          <div className="muted-note">Chưa có quyết định nào.</div>
+                        ) : (
+                          <div style={{ display: "grid", gap: 6 }}>
+                            {history[item.approvalId].map((entry) => (
+                              <div key={entry.historyId} className="state-box" style={{ margin: 0 }}>
+                                <strong>Cấp {entry.stepNumber} · {entry.decision}</strong>
+                                <div className="muted-note">
+                                  {entry.actor} · {entry.occurredAt ? new Date(entry.occurredAt).toLocaleString("vi-VN") : "—"}
+                                </div>
+                                {entry.reason ? <p style={{ marginBottom: 0 }}>{entry.reason}</p> : null}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ) : null}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

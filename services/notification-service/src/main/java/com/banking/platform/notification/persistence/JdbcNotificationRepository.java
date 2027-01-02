@@ -7,6 +7,7 @@ import com.banking.platform.notification.domain.NotificationInboxItem;
 import com.banking.platform.notification.domain.NotificationRecord;
 import com.banking.platform.notification.domain.NotificationRequest;
 import com.banking.platform.notification.domain.NotificationStatus;
+import com.banking.platform.notification.domain.NotificationOutboxItem;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -301,6 +302,128 @@ public class JdbcNotificationRepository implements NotificationRepository {
                 request.recipientRef(), request.templateCode(), request.correlationId(),
                 transferId, Timestamp.from(occurredAt), Timestamp.from(occurredAt));
         return true;
+    }
+
+    @Override
+    @Transactional
+    public boolean recordP2pReceived(com.banking.platform.notification.domain.P2pReceivedEvent event) {
+        int claimed = jdbc.update("""
+                INSERT INTO notification_schema.processed_events
+                    (event_id, consumer_name, event_type)
+                VALUES (?, 'p2p-received-inbox-v1', ?)
+                ON CONFLICT (event_id, consumer_name) DO NOTHING
+                """, event.eventId().toString(), event.eventType());
+        if (claimed == 0) {
+            return false;
+        }
+        jdbc.update("""
+                INSERT INTO notification_schema.notifications
+                    (notification_id, notification_key, recipient_ref, template_code,
+                     channel, correlation_id, status, resource_type, resource_id,
+                     failure_code, created_at, updated_at)
+                VALUES (?, ?, ?, 'P2P_RECEIVED', 'IN_APP', ?, 'DELIVERED',
+                        'TRANSFER', ?, 'NONE', ?, ?)
+                ON CONFLICT (notification_key) DO NOTHING
+                """, UUID.randomUUID(), "p2p-received:" + event.transferId(),
+                event.recipientUserId().toString(), event.correlationId(),
+                event.transferId(), Timestamp.from(event.occurredAt()),
+                Timestamp.from(event.occurredAt()));
+        return true;
+    }
+
+    @Override
+    public List<NotificationRecord> list(String status, String channel, String templateCode,
+                                         int offset, int limit) {
+        return jdbc.query("""
+                SELECT notification_id, notification_key, recipient_ref, template_code,
+                       channel, correlation_id, status, created_at, updated_at
+                FROM notification_schema.notifications
+                WHERE (? IS NULL OR status = ?)
+                  AND (? IS NULL OR channel = ?)
+                  AND (? IS NULL OR template_code ILIKE '%' || ? || '%')
+                ORDER BY created_at DESC, notification_id DESC
+                LIMIT ? OFFSET ?
+                """, notificationMapper,
+                status, status, channel, channel, templateCode, templateCode, limit, offset);
+    }
+
+    @Override
+    public long count(String status, String channel, String templateCode) {
+        Long total = jdbc.queryForObject("""
+                SELECT COUNT(*)
+                FROM notification_schema.notifications
+                WHERE (? IS NULL OR status = ?)
+                  AND (? IS NULL OR channel = ?)
+                  AND (? IS NULL OR template_code ILIKE '%' || ? || '%')
+                """, Long.class,
+                status, status, channel, channel, templateCode, templateCode);
+        return total == null ? 0 : total;
+    }
+
+    @Override
+    public List<NotificationOutboxItem> listOutbox(String status, int offset, int limit) {
+        return jdbc.query("""
+                SELECT n.notification_id, n.notification_key, n.recipient_ref,
+                       n.template_code, n.channel, o.status,
+                       n.created_at, n.updated_at, o.lease_expires_at,
+                       COALESCE(
+                           (SELECT a.error_code
+                            FROM notification_schema.notification_attempts a
+                            WHERE a.notification_id = n.notification_id
+                            ORDER BY a.attempt_number DESC
+                            LIMIT 1),
+                           NULL
+                       ) AS error_code
+                FROM notification_schema.notification_delivery_outbox o
+                JOIN notification_schema.notifications n
+                  ON n.notification_id = o.notification_id
+                WHERE (? IS NULL OR o.status = ?)
+                ORDER BY o.created_at DESC
+                LIMIT ? OFFSET ?
+                """,
+                (rs, row) -> new NotificationOutboxItem(
+                        rs.getObject("notification_id", UUID.class),
+                        rs.getString("notification_key"),
+                        rs.getString("recipient_ref"),
+                        rs.getString("template_code"),
+                        rs.getString("channel"),
+                        rs.getString("status"),
+                        rs.getTimestamp("created_at").toInstant(),
+                        rs.getTimestamp("updated_at").toInstant(),
+                        rs.getTimestamp("lease_expires_at") == null
+                                ? null : rs.getTimestamp("lease_expires_at").toInstant(),
+                        rs.getString("error_code")),
+                status, status, limit, offset);
+    }
+
+    @Override
+    public long countOutbox(String status) {
+        Long total = jdbc.queryForObject("""
+                SELECT COUNT(*)
+                FROM notification_schema.notification_delivery_outbox o
+                WHERE (? IS NULL OR o.status = ?)
+                """, Long.class, status, status);
+        return total == null ? 0 : total;
+    }
+
+    @Override
+    public int replayOutbox(UUID notificationId, Instant now) {
+        int updated = jdbc.update("""
+                UPDATE notification_schema.notification_delivery_outbox
+                SET status = 'PENDING',
+                    claim_token = NULL,
+                    lease_expires_at = NULL,
+                    updated_at = ?
+                WHERE notification_id = ? AND status IN ('RECONCILIATION_REQUIRED', 'IN_PROGRESS')
+                """, Timestamp.from(now), notificationId);
+        if (updated == 1) {
+            jdbc.update("""
+                    UPDATE notification_schema.notifications
+                    SET status = 'REQUESTED', updated_at = ?
+                    WHERE notification_id = ?
+                    """, Timestamp.from(now), notificationId);
+        }
+        return updated;
     }
 
     @Override

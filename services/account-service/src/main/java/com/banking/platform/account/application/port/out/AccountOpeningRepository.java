@@ -24,6 +24,8 @@ public interface AccountOpeningRepository {
 
     void markRejected(UUID requestId, UUID decidedByUserId, String decidedByActor, String reason);
 
+    void markCancelled(UUID requestId);
+
     int insertIdempotencyReservation(String actor, String operation, String key, String payloadHash);
 
     Optional<IdempotencyRecord> findIdempotency(String actor, String operation, String key);

@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -121,6 +122,70 @@ public class ScheduledTransferController {
                 .orElseThrow(() -> new TransferExceptions.NotFoundException(scheduleId));
     }
 
+    @PatchMapping("/{scheduleId}")
+    public ScheduledTransferResponse update(
+            @PathVariable UUID scheduleId,
+            @RequestBody UpdateScheduleRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        channelAuthorization.requireActivePrincipal(jwt);
+        ScheduledTransferItem existing = repository.findByIdAndOwner(scheduleId, jwt.getSubject())
+                .orElseThrow(() -> new TransferExceptions.NotFoundException(scheduleId));
+        UUID destinationAccountId = request == null || request.destinationAccountId() == null
+                ? existing.destinationAccountId()
+                : request.destinationAccountId();
+        if (destinationAccountId.equals(existing.sourceAccountId())) {
+            throw new TransferExceptions.ValidationException("source and destination accounts must differ");
+        }
+        BigDecimal amount = request == null || request.amount() == null
+                ? existing.amount()
+                : request.amount();
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new TransferExceptions.ValidationException("amount must be greater than 0");
+        }
+        String frequency = request == null || request.frequency() == null
+                ? existing.frequency()
+                : request.frequency().trim().toUpperCase();
+        if (!FREQUENCIES.contains(frequency)) {
+            throw new TransferExceptions.ValidationException("frequency must be ONCE, DAILY, WEEKLY or MONTHLY");
+        }
+        LocalDate nextRunDate = request == null || request.nextRunDate() == null
+                ? existing.nextRunDate()
+                : request.nextRunDate();
+        String note = request == null || request.note() == null
+                ? existing.note()
+                : request.note().trim();
+        note = note == null || note.isBlank()
+                ? null
+                : note.substring(0, Math.min(200, note.length()));
+        int updated = repository.updateSchedule(
+                scheduleId,
+                jwt.getSubject(),
+                destinationAccountId,
+                amount.setScale(2, RoundingMode.HALF_UP),
+                frequency,
+                nextRunDate,
+                note,
+                Instant.now());
+        if (updated == 0) {
+            throw new TransferExceptions.NotFoundException(scheduleId);
+        }
+        return repository.findByIdAndOwner(scheduleId, jwt.getSubject())
+                .map(ScheduledTransferController::toResponse)
+                .orElseThrow(() -> new TransferExceptions.NotFoundException(scheduleId));
+    }
+
+    @DeleteMapping("/{scheduleId}")
+    public ResponseEntity<Void> delete(
+            @PathVariable UUID scheduleId,
+            @AuthenticationPrincipal Jwt jwt) {
+        channelAuthorization.requireActivePrincipal(jwt);
+        int deleted = repository.deleteSchedule(scheduleId, jwt.getSubject());
+        if (deleted == 0) {
+            throw new TransferExceptions.NotFoundException(scheduleId);
+        }
+        return ResponseEntity.noContent().build();
+    }
+
     private static ScheduledTransferResponse toResponse(ScheduledTransferItem item) {
         return new ScheduledTransferResponse(
                 item.scheduleId(),
@@ -151,6 +216,14 @@ public class ScheduledTransferController {
     }
 
     public record UpdateStatusRequest(String status) {
+    }
+
+    public record UpdateScheduleRequest(
+            UUID destinationAccountId,
+            BigDecimal amount,
+            String frequency,
+            LocalDate nextRunDate,
+            String note) {
     }
 
     public record ScheduledTransferResponse(

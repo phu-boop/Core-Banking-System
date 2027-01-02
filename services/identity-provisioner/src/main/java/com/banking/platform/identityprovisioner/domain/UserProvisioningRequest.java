@@ -39,7 +39,7 @@ public record UserProvisioningRequest(
         Instant createdAt,
         Instant updatedAt) {
 
-    public UserProvisioningResponse toResponse() {
+    private UserProvisioningResponse toResponse() {
         return new UserProvisioningResponse(
                 requestId, requestType, status, branchId, partyId, targetUserId,
                 keycloakUserId, username, maskEmail(email),
@@ -53,6 +53,13 @@ public record UserProvisioningRequest(
                 activatedByUserId != null ? new UserProvisioningResponse.ActorRef(activatedByUserId, activatedByActor) : null,
                 activatedAt,
                 createdAt, updatedAt);
+    }
+
+    public UserProvisioningResponse toResponseForViewer(UUID viewerUserId) {
+        UserProvisioningResponse response = toResponse();
+        return initiatorUserId != null && initiatorUserId.equals(viewerUserId)
+                ? response
+                : response.withMaskedUsername();
     }
 
     private static String maskEmail(String email) {

@@ -24,6 +24,14 @@ import type {
 import { ProvisioningErrorNotice, type ProvisioningErrorState } from "./provisioning-error-notice";
 import { CustomerLookupInput } from "./customer-lookup-input";
 import { toastForError } from "@/lib/api-error";
+import {
+  buildCreatePayload,
+  getOrCreateProvisioningAttempt,
+} from "@/lib/user-provisioning-form.mjs";
+import type {
+  ProvisioningAttempt,
+  ProvisioningFormValues,
+} from "@/lib/user-provisioning-form.mjs";
 
 const STATUS_FILTERS = [
   "PENDING_APPROVAL",
@@ -35,23 +43,7 @@ const STATUS_FILTERS = [
   "CANCELLED",
 ] as const;
 
-type FormState = {
-  requestType: "NEW_CUSTOMER" | "LINK_EXISTING_PARTY";
-  username: string;
-  email: string;
-  kycReference: string;
-  customerRequestReference: string;
-  partyId: string;
-  displayName: string;
-  firstName: string;
-  lastName: string;
-  dateOfBirth: string;
-  nationalIdHash: string;
-  initialRoleVersionId: string;
-  note: string;
-};
-
-const EMPTY_FORM: FormState = {
+const EMPTY_FORM: ProvisioningFormValues = {
   requestType: "NEW_CUSTOMER",
   username: "",
   email: "",
@@ -82,35 +74,6 @@ function extractRequest(payload: unknown): ProvisioningRequest | null {
   return parseProvisioningResponse((payload as { request?: unknown }).request);
 }
 
-function buildCreatePayload(form: FormState): Record<string, unknown> {
-  const payload: Record<string, unknown> = {
-    requestType: form.requestType,
-    username: form.username,
-    email: form.email,
-    kycReference: form.kycReference,
-    customerRequestReference: form.customerRequestReference,
-  };
-  if (form.note.trim()) payload.note = form.note;
-  if (form.initialRoleVersionId.trim()) {
-    payload.initialRoleVersionId = form.initialRoleVersionId;
-  }
-  if (form.requestType === "LINK_EXISTING_PARTY") {
-    payload.partyId = form.partyId;
-    return payload;
-  }
-  payload.party = {
-    partyType: "INDIVIDUAL",
-    displayName: form.displayName,
-    individualProfile: {
-      firstName: form.firstName,
-      lastName: form.lastName,
-      dateOfBirth: form.dateOfBirth,
-      ...(form.nationalIdHash.trim() ? { nationalIdHash: form.nationalIdHash } : {}),
-    },
-  };
-  return payload;
-}
-
 function formatDate(value: string): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
@@ -130,12 +93,12 @@ function toErrorState(result: {
 }
 
 export function UserProvisioningWorkspace() {
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [form, setForm] = useState<ProvisioningFormValues>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<ProvisioningErrorState | null>(null);
   const [created, setCreated] = useState<ProvisioningRequest | null>(null);
   const [busy, setBusy] = useState(false);
-  const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const attempt = useRef<ProvisioningAttempt | null>(null);
 
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(0);
@@ -226,7 +189,10 @@ export function UserProvisioningWorkspace() {
     };
   }, [page, statusFilter, refreshKey]);
 
-  function updateField<K extends keyof FormState>(key: K, value: FormState[K]) {
+  function updateField<K extends keyof ProvisioningFormValues>(
+    key: K,
+    value: ProvisioningFormValues[K],
+  ) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
@@ -246,9 +212,11 @@ export function UserProvisioningWorkspace() {
       return;
     }
     const fingerprint = JSON.stringify(validated);
-    if (attempt.current?.fingerprint !== fingerprint) {
-      attempt.current = { fingerprint, key: crypto.randomUUID() };
-    }
+    attempt.current = getOrCreateProvisioningAttempt(
+      attempt.current,
+      fingerprint,
+      () => crypto.randomUUID(),
+    );
     setBusy(true);
     try {
       const result = await requestProvisioningBff("/api/user-provisioning/requests", {
@@ -322,187 +290,196 @@ export function UserProvisioningWorkspace() {
             </p>
           </div>
         ) : null}
-        <form className="bank-form" onSubmit={(event) => void submitCreate(event)} noValidate>
-          <div className="form-grid">
-            <label>
-              Loại yêu cầu
-              <select
-                value={form.requestType}
-                onChange={(event) =>
-                  updateField("requestType", event.target.value as FormState["requestType"])
-                }
-              >
-                <option value="NEW_CUSTOMER">Khách hàng mới (NEW_CUSTOMER)</option>
-                <option value="LINK_EXISTING_PARTY">Liên kết Party có sẵn (LINK_EXISTING_PARTY)</option>
-              </select>
-            </label>
-            <label>
-              Username <span aria-hidden="true">*</span>
-              <input
-                autoComplete="off"
-                maxLength={255}
-                required
-                value={form.username}
-                onChange={(event) => updateField("username", event.target.value)}
-              />
-            </label>
-            <label>
-              Email <span aria-hidden="true">*</span>
-              <input
-                autoComplete="off"
-                maxLength={320}
-                required
-                type="email"
-                value={form.email}
-                onChange={(event) => updateField("email", event.target.value)}
-              />
-            </label>
-            <label>
-              KYC reference <span aria-hidden="true">*</span>
-              <input
-                autoComplete="off"
-                maxLength={128}
-                required
-                value={form.kycReference}
-                onChange={(event) => updateField("kycReference", event.target.value)}
-              />
-            </label>
-            <label>
-              Customer request reference <span aria-hidden="true">*</span>
-              <input
-                autoComplete="off"
-                maxLength={128}
-                required
-                value={form.customerRequestReference}
-                onChange={(event) => updateField("customerRequestReference", event.target.value)}
-              />
-            </label>
-
-            {form.requestType === "LINK_EXISTING_PARTY" ? (
-              <div className="full-row">
-                <CustomerLookupInput
-                  label="Party ID (UUID)"
-                  onChange={(partyId) => updateField("partyId", partyId)}
-                  value={form.partyId}
-                />
-                <small>Party phải tồn tại và thuộc quyền xử lý của chi nhánh; backend sẽ kiểm tra lại.</small>
-              </div>
-            ) : (
-              <>
-                <label className="full-row">
-                  Tên hiển thị Party <span aria-hidden="true">*</span>
-                  <input
-                    autoComplete="off"
-                    maxLength={200}
-                    required
-                    value={form.displayName}
-                    onChange={(event) => updateField("displayName", event.target.value)}
-                  />
-                </label>
-                <label>
-                  Họ <span aria-hidden="true">*</span>
-                  <input
-                    autoComplete="off"
-                    maxLength={120}
-                    required
-                    value={form.firstName}
-                    onChange={(event) => updateField("firstName", event.target.value)}
-                  />
-                </label>
-                <label>
-                  Tên <span aria-hidden="true">*</span>
-                  <input
-                    autoComplete="off"
-                    maxLength={120}
-                    required
-                    value={form.lastName}
-                    onChange={(event) => updateField("lastName", event.target.value)}
-                  />
-                </label>
-                <label>
-                  Ngày sinh <span aria-hidden="true">*</span>
-                  <input
-                    required
-                    type="date"
-                    value={form.dateOfBirth}
-                    onChange={(event) => updateField("dateOfBirth", event.target.value)}
-                  />
-                </label>
-                <label>
-                  National ID hash (tùy chọn)
-                  <input
-                    autoComplete="off"
-                    maxLength={256}
-                    value={form.nationalIdHash}
-                    onChange={(event) => updateField("nationalIdHash", event.target.value)}
-                  />
-                  <small>Chỉ nhập hash đã băm (tối thiểu 32 ký tự), không nhập số giấy tờ gốc.</small>
-                </label>
-              </>
-            )}
-
-            <div className="full-row">
+        <form
+          aria-busy={busy}
+          className="bank-form"
+          onSubmit={(event) => void submitCreate(event)}
+          noValidate
+        >
+          <fieldset
+            disabled={busy}
+            style={{ border: 0, margin: 0, minWidth: 0, padding: 0 }}
+          >
+            <div className="form-grid">
               <label>
-                Role ban đầu (tùy chọn)
+                Loại yêu cầu
                 <select
-                  disabled={roleVersionState.status === "loading"}
-                  value={form.initialRoleVersionId}
-                  onChange={(event) => updateField("initialRoleVersionId", event.target.value)}
+                  value={form.requestType}
+                  onChange={(event) =>
+                    updateField("requestType", event.target.value as ProvisioningFormValues["requestType"])
+                  }
                 >
-                  <option value="">
-                    {roleVersionState.status === "loading"
-                      ? "Đang tải danh sách role đã publish…"
-                      : "Không gán role ban đầu (mặc định)"}
-                  </option>
-                  {roleVersionState.status === "ready"
-                    ? roleVersionState.items.map((item) => (
-                      <option key={item.roleVersionId} value={item.roleVersionId}>
-                        {item.roleCode} v{item.version} — {item.displayName} ({item.category})
-                      </option>
-                    ))
-                    : null}
+                  <option value="NEW_CUSTOMER">Khách hàng mới (NEW_CUSTOMER)</option>
+                  <option value="LINK_EXISTING_PARTY">Liên kết Party có sẵn (LINK_EXISTING_PARTY)</option>
                 </select>
               </label>
-              {roleVersionState.status === "loading" ? (
-                <small>Đang lấy danh sách role version PUBLISHED có đủ quyền ACTIVE…</small>
-              ) : null}
-              {roleVersionState.status === "ready" && roleVersionState.items.length === 0 ? (
-                <small>
-                  Hiện chưa có role version PUBLISHED nào có đủ quyền ACTIVE. Bạn vẫn có thể gửi yêu cầu
-                  không gán role ban đầu.
-                </small>
-              ) : null}
-              {roleVersionState.status === "ready" && selectedRoleVersion ? (
-                <small>
-                  Đã chọn: <strong>{selectedRoleVersion.roleCode} v{selectedRoleVersion.version}</strong>{" "}
-                  · Mã version: <code>{selectedRoleVersion.roleVersionId}</code>
-                </small>
-              ) : null}
-              {roleVersionState.status === "ready" &&
-              roleVersionState.items.length > 0 &&
-              !selectedRoleVersion ? (
-                <small>
-                  Chỉ hiển thị các role version đã PUBLISHED và có tất cả permission ACTIVE.
-                </small>
-              ) : null}
-              {roleVersionState.status === "error" ? (
-                <small className="field-error" role="status">
-                  Không tải được danh sách role ({describeProvisioningError(
-                    roleVersionState.error.error,
-                    roleVersionState.error.code,
-                  )}). Bạn vẫn có thể gửi yêu cầu không gán role ban đầu.{" "}
-                  <button
-                    className="link-button"
-                    onClick={() => {
-                      setRoleVersionState({ status: "loading" });
-                      setRoleRefreshKey((value) => value + 1);
-                    }}
-                    type="button"
+              <label>
+                Username <span aria-hidden="true">*</span>
+                <input
+                  autoComplete="off"
+                  maxLength={255}
+                  required
+                  value={form.username}
+                  onChange={(event) => updateField("username", event.target.value)}
+                />
+              </label>
+              <label>
+                Email <span aria-hidden="true">*</span>
+                <input
+                  autoComplete="off"
+                  maxLength={320}
+                  required
+                  type="email"
+                  value={form.email}
+                  onChange={(event) => updateField("email", event.target.value)}
+                />
+              </label>
+              <label>
+                KYC reference <span aria-hidden="true">*</span>
+                <input
+                  autoComplete="off"
+                  maxLength={128}
+                  required
+                  value={form.kycReference}
+                  onChange={(event) => updateField("kycReference", event.target.value)}
+                />
+              </label>
+              <label>
+                Customer request reference <span aria-hidden="true">*</span>
+                <input
+                  autoComplete="off"
+                  maxLength={128}
+                  required
+                  value={form.customerRequestReference}
+                  onChange={(event) => updateField("customerRequestReference", event.target.value)}
+                />
+              </label>
+
+              {form.requestType === "LINK_EXISTING_PARTY" ? (
+                <div className="full-row">
+                  <CustomerLookupInput
+                    label="Party ID (UUID)"
+                    onChange={(partyId) => updateField("partyId", partyId)}
+                    value={form.partyId}
+                  />
+                  <small>Party phải tồn tại và thuộc quyền xử lý của chi nhánh; backend sẽ kiểm tra lại.</small>
+                </div>
+              ) : (
+                <>
+                  <label className="full-row">
+                    Tên hiển thị Party <span aria-hidden="true">*</span>
+                    <input
+                      autoComplete="off"
+                      maxLength={200}
+                      required
+                      value={form.displayName}
+                      onChange={(event) => updateField("displayName", event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Họ <span aria-hidden="true">*</span>
+                    <input
+                      autoComplete="off"
+                      maxLength={120}
+                      required
+                      value={form.firstName}
+                      onChange={(event) => updateField("firstName", event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Tên <span aria-hidden="true">*</span>
+                    <input
+                      autoComplete="off"
+                      maxLength={120}
+                      required
+                      value={form.lastName}
+                      onChange={(event) => updateField("lastName", event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Ngày sinh <span aria-hidden="true">*</span>
+                    <input
+                      required
+                      type="date"
+                      value={form.dateOfBirth}
+                      onChange={(event) => updateField("dateOfBirth", event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    National ID hash (tùy chọn)
+                    <input
+                      autoComplete="off"
+                      maxLength={256}
+                      value={form.nationalIdHash}
+                      onChange={(event) => updateField("nationalIdHash", event.target.value)}
+                    />
+                    <small>Chỉ nhập hash đã băm (tối thiểu 32 ký tự), không nhập số giấy tờ gốc.</small>
+                  </label>
+                </>
+              )}
+
+              <div className="full-row">
+                <label>
+                  Role ban đầu (tùy chọn)
+                  <select
+                    disabled={roleVersionState.status === "loading"}
+                    value={form.initialRoleVersionId}
+                    onChange={(event) => updateField("initialRoleVersionId", event.target.value)}
                   >
-                    Tải lại danh sách role
-                  </button>
-                </small>
-              ) : null}
+                    <option value="">
+                      {roleVersionState.status === "loading"
+                        ? "Đang tải danh sách role đã publish…"
+                        : "Không gán role ban đầu (mặc định)"}
+                    </option>
+                    {roleVersionState.status === "ready"
+                      ? roleVersionState.items.map((item) => (
+                        <option key={item.roleVersionId} value={item.roleVersionId}>
+                          {item.roleCode} v{item.version} — {item.displayName} ({item.category})
+                        </option>
+                      ))
+                      : null}
+                  </select>
+                </label>
+                {roleVersionState.status === "loading" ? (
+                  <small>Đang lấy danh sách role version PUBLISHED có đủ quyền ACTIVE…</small>
+                ) : null}
+                {roleVersionState.status === "ready" && roleVersionState.items.length === 0 ? (
+                  <small>
+                    Hiện chưa có role version PUBLISHED nào có đủ quyền ACTIVE. Bạn vẫn có thể gửi yêu cầu
+                    không gán role ban đầu.
+                  </small>
+                ) : null}
+                {roleVersionState.status === "ready" && selectedRoleVersion ? (
+                  <small>
+                    Đã chọn: <strong>{selectedRoleVersion.roleCode} v{selectedRoleVersion.version}</strong>{" "}
+                    · Mã version: <code>{selectedRoleVersion.roleVersionId}</code>
+                  </small>
+                ) : null}
+                {roleVersionState.status === "ready" &&
+                roleVersionState.items.length > 0 &&
+                !selectedRoleVersion ? (
+                  <small>
+                    Chỉ hiển thị các role version đã PUBLISHED và có tất cả permission ACTIVE.
+                  </small>
+                ) : null}
+                {roleVersionState.status === "error" ? (
+                  <small className="field-error" role="status">
+                    Không tải được danh sách role ({describeProvisioningError(
+                      roleVersionState.error.error,
+                      roleVersionState.error.code,
+                    )}). Bạn vẫn có thể gửi yêu cầu không gán role ban đầu.{" "}
+                    <button
+                      className="link-button"
+                      onClick={() => {
+                        setRoleVersionState({ status: "loading" });
+                        setRoleRefreshKey((value) => value + 1);
+                      }}
+                      type="button"
+                    >
+                      Tải lại danh sách role
+                    </button>
+                  </small>
+                ) : null}
             </div>
             <label className="full-row">
               Ghi chú (tùy chọn)
@@ -513,26 +490,27 @@ export function UserProvisioningWorkspace() {
                 onChange={(event) => updateField("note", event.target.value)}
               />
             </label>
-          </div>
-          {formError ? <p className="field-error" role="alert">{formError}</p> : null}
-          <div className="form-actions">
-            <button className="bank-button" disabled={busy} type="submit">
-              {busy ? "Đang gửi yêu cầu…" : "Gửi yêu cầu tạo user"}
-            </button>
-            <button
-              className="bank-button secondary"
-              disabled={busy}
-              onClick={() => {
-                setForm(EMPTY_FORM);
-                setFormError(null);
-                setSubmitError(null);
-                attempt.current = null;
-              }}
-              type="button"
-            >
-              Xóa biểu mẫu
-            </button>
-          </div>
+            </div>
+            {formError ? <p className="field-error" role="alert">{formError}</p> : null}
+            <div className="form-actions">
+              <button className="bank-button" disabled={busy} type="submit">
+                {busy ? "Đang gửi yêu cầu…" : "Gửi yêu cầu tạo user"}
+              </button>
+              <button
+                className="bank-button secondary"
+                disabled={busy}
+                onClick={() => {
+                  setForm(EMPTY_FORM);
+                  setFormError(null);
+                  setSubmitError(null);
+                  attempt.current = null;
+                }}
+                type="button"
+              >
+                Xóa biểu mẫu
+              </button>
+            </div>
+          </fieldset>
         </form>
       </section>
 

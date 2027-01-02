@@ -132,6 +132,19 @@ public class JdbcAccountOpeningRepository implements AccountOpeningRepository {
     }
 
     @Override
+    public void markCancelled(UUID requestId) {
+        int updated = jdbcTemplate.update("""
+                UPDATE account_schema.account_opening_request
+                SET status = 'CANCELLED',
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE request_id = ? AND status = 'PENDING_APPROVAL'
+                """, requestId);
+        if (updated != 1) {
+            throw new IllegalStateException("Account opening request could not be cancelled");
+        }
+    }
+
+    @Override
     public int insertIdempotencyReservation(String actor, String operation, String key, String payloadHash) {
         return jdbcTemplate.update("""
                 INSERT INTO account_schema.account_opening_idempotency_record

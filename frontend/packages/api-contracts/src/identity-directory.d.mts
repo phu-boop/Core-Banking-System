@@ -1,4 +1,4 @@
-export type IdentityUserStatus = "ACTIVE" | "DISABLED";
+export type IdentityUserStatus = "ACTIVE" | "DISABLED" | "LOCKED";
 
 export type AdminUserQuery = {
   userId?: string;

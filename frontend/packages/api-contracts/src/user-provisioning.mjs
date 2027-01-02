@@ -481,8 +481,15 @@ export async function requestProvisioningApi(
   try {
     payload = await response.json();
   } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-    payloadIsJson = false;
+    if (error instanceof SyntaxError) {
+      payloadIsJson = false;
+    } else if (error instanceof TypeError) {
+      return { ok: false, status: 502, error: "invalid_response" };
+    } else if (isTimeoutError(error)) {
+      return { ok: false, status: 503, error: "unavailable" };
+    } else {
+      throw error;
+    }
   }
 
   if (!response.ok) {
@@ -526,8 +533,15 @@ export async function requestProvisioningBff(
   try {
     payload = await response.json();
   } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-    payloadIsJson = false;
+    if (error instanceof SyntaxError) {
+      payloadIsJson = false;
+    } else if (error instanceof TypeError) {
+      return { ok: false, status: 502, error: "invalid_response" };
+    } else if (isTimeoutError(error)) {
+      return { ok: false, status: 503, error: "unavailable" };
+    } else {
+      throw error;
+    }
   }
 
   if (!response.ok) {
@@ -556,6 +570,8 @@ export function describeProvisioningError(error, code) {
         return "Idempotency-Key đã được dùng cho nội dung khác. Kiểm tra lại dữ liệu trước khi gửi lại.";
       case "REQUEST_NOT_PENDING":
         return "Yêu cầu không còn ở trạng thái chờ duyệt.";
+      case "REQUEST_NOT_MAKER":
+        return "Chỉ người tạo yêu cầu mới được hủy yêu cầu này.";
       case "REQUEST_NOT_APPROVED":
         return "Yêu cầu phải được duyệt trước khi apply.";
       case "REQUEST_NOT_READY":

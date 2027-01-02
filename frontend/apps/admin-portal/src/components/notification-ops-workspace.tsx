@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { StatusBadge } from "@corebank/ui/status-badge";
 import { isUuid } from "@corebank/api-contracts/account-opening";
@@ -44,6 +44,40 @@ export function NotificationOpsWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [listItems, setListItems] = useState<NotificationDetail[]>([]);
+  const [listPage, setListPage] = useState(0);
+  const [listSize] = useState(50);
+  const [listTotal, setListTotal] = useState(0);
+  const [filterStatus, setFilterStatus] = useState("");
+  const [filterChannel, setFilterChannel] = useState("");
+  const [filterTemplate, setFilterTemplate] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const qs = new URLSearchParams({
+      page: String(listPage),
+      size: String(listSize),
+      ...(filterStatus ? { status: filterStatus } : {}),
+      ...(filterChannel ? { channel: filterChannel } : {}),
+      ...(filterTemplate ? { templateCode: filterTemplate } : {}),
+    });
+    void fetch(`/api/notifications?${qs}`, { cache: "no-store", credentials: "same-origin" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("list_failed");
+        const payload = await res.json() as { items?: NotificationDetail[]; total?: number };
+        if (active) {
+          setListItems(Array.isArray(payload.items) ? payload.items : []);
+          setListTotal(typeof payload.total === "number" ? payload.total : 0);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setListItems([]);
+          setListTotal(0);
+        }
+      });
+    return () => { active = false; };
+  }, [filterStatus, filterChannel, filterTemplate, listPage, listSize]);
 
   async function loadNotification(id: string) {
     const [detailRes, attemptsRes] = await Promise.all([
@@ -230,6 +264,74 @@ export function NotificationOpsWorkspace() {
           <div className="state-box"><strong>{notice}</strong></div>
         </section>
       ) : null}
+
+      <section className="bank-panel" aria-labelledby="notif-list-title">
+        <div className="panel-heading">
+          <h2 id="notif-list-title">Danh sách Notification</h2>
+          <StatusBadge tone="neutral">{`${listTotal} RECORDS`}</StatusBadge>
+        </div>
+        <div className="form-grid" style={{ padding: "0 22px 18px" }}>
+          <label>
+            Trạng thái
+            <select value={filterStatus} onChange={(event) => { setListPage(0); setFilterStatus(event.target.value); }}>
+              <option value="">Tất cả</option>
+              <option value="REQUESTED">REQUESTED</option>
+              <option value="DELIVERED">DELIVERED</option>
+              <option value="SENT">SENT</option>
+              <option value="FAILED">FAILED</option>
+              <option value="UNRESOLVED">UNRESOLVED</option>
+            </select>
+          </label>
+          <label>
+            Kênh
+            <select value={filterChannel} onChange={(event) => { setListPage(0); setFilterChannel(event.target.value); }}>
+              <option value="">Tất cả</option>
+              <option value="IN_APP">IN_APP</option>
+              <option value="EMAIL">EMAIL</option>
+              <option value="SMS">SMS</option>
+            </select>
+          </label>
+          <label>
+            Template
+            <input value={filterTemplate} onChange={(event) => { setListPage(0); setFilterTemplate(event.target.value); }} placeholder="vd: P2P_RECEIVED" />
+          </label>
+        </div>
+        {listItems.length === 0 ? (
+          <div className="state-box">Không có notification phù hợp.</div>
+        ) : (
+          <div className="data-table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Notification ID</th>
+                  <th>Template</th>
+                  <th>Kênh</th>
+                  <th>Trạng thái</th>
+                  <th>Recipient</th>
+                  <th>Tạo lúc</th>
+                </tr>
+              </thead>
+              <tbody>
+                {listItems.map((item) => (
+                  <tr key={item.notificationId}>
+                    <td><button className="link-button" type="button" onClick={() => { setLookupId(item.notificationId); void loadNotification(item.notificationId); }}>{item.notificationId.slice(0, 8)}…</button></td>
+                    <td>{item.templateCode}</td>
+                    <td>{item.channel}</td>
+                    <td><StatusBadge tone={item.status === "DELIVERED" || item.status === "SENT" ? "success" : "neutral"}>{item.status}</StatusBadge></td>
+                    <td><code>{item.recipientRef}</code></td>
+                    <td>{formatDate(item.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="form-actions" style={{ padding: "12px 22px" }}>
+          <button className="bank-button secondary" type="button" disabled={listPage === 0} onClick={() => setListPage((value) => Math.max(0, value - 1))}>Trước</button>
+          <span className="muted-note">Trang {listPage + 1}</span>
+          <button className="bank-button secondary" type="button" disabled={(listPage + 1) * listSize >= listTotal} onClick={() => setListPage((value) => value + 1)}>Sau</button>
+        </div>
+      </section>
 
       {notification ? (
         <>

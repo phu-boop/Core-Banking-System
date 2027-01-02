@@ -12,6 +12,12 @@ on:
 permissions:
   contents: read
 
+# Nguồn duy nhất của commit đã CI pass cho mọi job/matrix.
+# Với workflow_run: lấy head_sha của CI run; với workflow_dispatch: lấy github.sha của ref dispatch.
+# KHÔNG dùng GITHUB_SHA cho tag/OCI metadata/digest artifact vì workflow_run có GITHUB_SHA = default branch HEAD.
+env:
+  CI_SHA: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
+
 concurrency:
   group: publish-ghcr
   cancel-in-progress: false
@@ -43,10 +49,34 @@ jobs:
           - service-template
           - transfer-service
     steps:
+      - name: Assert publish run head matches CI-verified commit
+        env:
+          RUN_HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CI_SHA:-}" || ! "$CI_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid CI_SHA: ${CI_SHA:-<empty>}" >&2
+            exit 1
+          fi
+          if [[ "$CI_SHA" != "$RUN_HEAD_SHA" ]]; then
+            echo "::error::CI-verified commit ($CI_SHA) differs from publish run head ($RUN_HEAD_SHA)." >&2
+            echo "::error::Default branch advanced after CI; wait for CI to pass on current main and retry." >&2
+            exit 1
+          fi
+
       - name: Check out CI-verified commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
+          ref: ${{ env.CI_SHA }}
+
+      - name: Verify checked-out commit is CI_SHA
+        run: |
+          set -euo pipefail
+          head_sha="$(git rev-parse HEAD)"
+          if [[ "$head_sha" != "$CI_SHA" ]]; then
+            echo "::error::Checked out ${head_sha}, expected CI_SHA ${CI_SHA}" >&2
+            exit 1
+          fi
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -65,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
-          short_sha="${GITHUB_SHA::12}"
+          short_sha="${CI_SHA::12}"
           created="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "IMAGE=ghcr.io/${owner}/${{ matrix.service }}" >> "$GITHUB_ENV"
           echo "TAG=sha-${short_sha}" >> "$GITHUB_ENV"
@@ -84,7 +114,7 @@ jobs:
           tags: ${{ env.IMAGE }}:${{ env.TAG }}
           build-args: |
             OCI_SOURCE=${{ github.server_url }}/${{ github.repository }}
-            OCI_REVISION=${{ github.sha }}
+            OCI_REVISION=${CI_SHA}
             OCI_CREATED=${{ env.OCI_CREATED }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -119,7 +149,7 @@ jobs:
             exit 1
           fi
           mkdir -p digests
-          python3 - "$SERVICE" "$IMAGE" "$TAG" "$digest" "$GITHUB_SHA" <<'PY'
+          python3 - "$SERVICE" "$IMAGE" "$TAG" "$digest" "$CI_SHA" <<'PY'
           import json, sys
           service, image, tag, digest, sha = sys.argv[1:6]
           record = {
@@ -159,16 +189,40 @@ jobs:
           - admin-portal
           - teller-portal
     steps:
+      - name: Assert publish run head matches CI-verified commit
+        env:
+          RUN_HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CI_SHA:-}" || ! "$CI_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid CI_SHA: ${CI_SHA:-<empty>}" >&2
+            exit 1
+          fi
+          if [[ "$CI_SHA" != "$RUN_HEAD_SHA" ]]; then
+            echo "::error::CI-verified commit ($CI_SHA) differs from publish run head ($RUN_HEAD_SHA)." >&2
+            echo "::error::Default branch advanced after CI; wait for CI to pass on current main and retry." >&2
+            exit 1
+          fi
+
       - name: Check out CI-verified commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
+          ref: ${{ env.CI_SHA }}
+
+      - name: Verify checked-out commit is CI_SHA
+        run: |
+          set -euo pipefail
+          head_sha="$(git rev-parse HEAD)"
+          if [[ "$head_sha" != "$CI_SHA" ]]; then
+            echo "::error::Checked out ${head_sha}, expected CI_SHA ${CI_SHA}" >&2
+            exit 1
+          fi
 
       - name: Compute image coordinates and OCI metadata
         run: |
           set -euo pipefail
           owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
-          short_sha="${GITHUB_SHA::12}"
+          short_sha="${CI_SHA::12}"
           echo "IMAGE=ghcr.io/${owner}/${{ matrix.app }}" >> "$GITHUB_ENV"
           echo "TAG=sha-${short_sha}" >> "$GITHUB_ENV"
           echo "OCI_CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
@@ -187,7 +241,7 @@ jobs:
           build-args: |
             APP=${{ matrix.app }}
             OCI_SOURCE=${{ github.server_url }}/${{ github.repository }}
-            OCI_REVISION=${{ github.sha }}
+            OCI_REVISION=${CI_SHA}
             OCI_CREATED=${{ env.OCI_CREATED }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -222,7 +276,7 @@ jobs:
             exit 1
           fi
           mkdir -p digests
-          python3 - "$APP" "$IMAGE" "$TAG" "$digest" "$GITHUB_SHA" <<'PY'
+          python3 - "$APP" "$IMAGE" "$TAG" "$digest" "$CI_SHA" <<'PY'
           import json, sys
           app, image, tag, digest, sha = sys.argv[1:6]
           record = {
@@ -254,6 +308,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     steps:
       - name: Download all digests
         uses: actions/download-artifact@v4
@@ -262,17 +317,79 @@ jobs:
           path: digests
           merge-multiple: true
 
+      - name: Resolve verified CI run for CI_SHA
+        id: ci_run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          TRIGGERING_CI_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_run" && -n "${TRIGGERING_CI_RUN_ID:-}" ]]; then
+            ci_run_id="$TRIGGERING_CI_RUN_ID"
+          else
+            ci_run_id="$(gh run list --workflow ci.yml --commit "$CI_SHA" --branch main --status success \
+              --limit 20 --json databaseId,headSha,headBranch,conclusion,status,workflowName \
+              | python3 -c '
+          import json, os, sys
+          sha = os.environ["CI_SHA"]
+          for run in json.load(sys.stdin):
+              if (run.get("headSha") == sha and run.get("headBranch") == "main"
+                      and run.get("conclusion") == "success" and run.get("status") == "completed"
+                      and run.get("workflowName") == "CI"):
+                  print(run["databaseId"])
+                  break
+          ')"
+          fi
+          if [[ ! "$ci_run_id" =~ ^[0-9]+$ ]]; then
+            echo "::error::No successful CI run on main for commit $CI_SHA" >&2
+            exit 1
+          fi
+          gh run view "$ci_run_id" --repo "${{ github.repository }}" \
+            --json databaseId,headSha,headBranch,conclusion,status,workflowName,event,createdAt \
+            | python3 -c '
+          import json, os, sys
+          run = json.load(sys.stdin)
+          checks = {
+              "conclusion": run.get("conclusion") == "success",
+              "status": run.get("status") == "completed",
+              "headSha": run.get("headSha") == os.environ["CI_SHA"],
+              "headBranch": run.get("headBranch") == "main",
+              "workflowName": run.get("workflowName") == "CI",
+              "event": run.get("event") == "push",
+          }
+          failed = [k for k, ok in checks.items() if not ok]
+          if failed:
+              raise SystemExit("CI run validation failed: " + ", ".join(failed))
+          '
+          echo "ci_run_id=${ci_run_id}" >> "$GITHUB_OUTPUT"
+          echo "Verified CI run ${ci_run_id} for ${CI_SHA}" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Merge into image-digests.json
+        env:
+          CI_RUN_ID: ${{ steps.ci_run.outputs.ci_run_id }}
         run: |
           python3 - <<'PY'
-          import glob, json
+          import glob, json, os, re
+          sha = os.environ["CI_SHA"]
+          ci_run_id = os.environ["CI_RUN_ID"]
+          digest_re = re.compile(r"^sha256:[0-9a-f]{64}$")
           merged = {}
           for path in sorted(glob.glob("digests/*.json")):
               merged.update(json.load(open(path, encoding="utf-8")))
+          if len(merged) != 17:
+              raise SystemExit(f"Expected 17 published images, found {len(merged)}")
+          for svc, meta in sorted(merged.items()):
+              if meta.get("git_sha") != sha:
+                  raise SystemExit(f"{svc}: git_sha {meta.get('git_sha')!r} != CI_SHA {sha}")
+              if not digest_re.match(str(meta.get("digest", ""))):
+                  raise SystemExit(f"{svc}: invalid digest {meta.get('digest')!r}")
+              if meta.get("immutable_ref") != f"{meta.get('image')}@{meta.get('digest')}":
+                  raise SystemExit(f"{svc}: immutable_ref does not match image@digest")
           with open("image-digests.json", "w", encoding="utf-8") as f:
-              json.dump({"git_sha": __import__("os").environ["GITHUB_SHA"], "images": merged}, f, indent=2, sort_keys=True)
+              json.dump({"git_sha": sha, "ci_run_id": ci_run_id, "images": merged}, f, indent=2, sort_keys=True)
               f.write("\n")
-          print(f"Merged {len(merged)} image digests")
+          print(f"Merged {len(merged)} image digests for CI_SHA {sha} (CI run {ci_run_id})")
           PY
 
       - name: Upload image-digests.json

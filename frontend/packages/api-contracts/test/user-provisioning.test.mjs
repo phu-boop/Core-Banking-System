@@ -275,6 +275,7 @@ test("describes 403/409/422/503 and workflow-specific errors clearly", () => {
   assert.match(describeProvisioningError("unprocessable"), /422/);
   assert.match(describeProvisioningError("unavailable"), /503/);
   assert.match(describeProvisioningError("forbidden", "SEPARATION_OF_DUTIES"), /maker-checker/);
+  assert.match(describeProvisioningError("forbidden", "REQUEST_NOT_MAKER"), /người tạo/);
   assert.match(describeProvisioningError("conflict", "REQUEST_NOT_READY"), /kích hoạt/);
   assert.equal(provisioningStatusTone("COMPLETED"), "success");
   assert.equal(provisioningStatusTone("PARTIAL"), "danger");
@@ -341,6 +342,52 @@ test("server provisioning request sends bearer token, correlation id and idempot
   assert.deepEqual(invalid, { ok: false, status: 502, error: "invalid_response" });
 });
 
+test("server provisioning request reports unreadable and timed-out response bodies without hiding unexpected errors", async () => {
+  const unreadable = await requestProvisioningApi(
+    "http://identity-provisioner:8084/internal/v1/user-provisioning/requests",
+    "token",
+    {},
+    async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new TypeError("response body is unreadable");
+      },
+    }),
+  );
+  assert.deepEqual(unreadable, { ok: false, status: 502, error: "invalid_response" });
+
+  const timedOut = await requestProvisioningApi(
+    "http://identity-provisioner:8084/internal/v1/user-provisioning/requests",
+    "token",
+    {},
+    async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new DOMException("response body timed out", "TimeoutError");
+      },
+    }),
+  );
+  assert.deepEqual(timedOut, { ok: false, status: 503, error: "unavailable" });
+
+  await assert.rejects(
+    requestProvisioningApi(
+      "http://identity-provisioner:8084/internal/v1/user-provisioning/requests",
+      "token",
+      {},
+      async () => ({
+        ok: true,
+        status: 200,
+        json: async () => {
+          throw new Error("unexpected response failure");
+        },
+      }),
+    ),
+    /unexpected response failure/,
+  );
+});
+
 test("browser BFF request never receives backend token and maps BFF errors", async () => {
   const calls = [];
   const result = await requestProvisioningBff(
@@ -374,6 +421,49 @@ test("browser BFF request never receives backend token and maps BFF errors", asy
     error: "conflict",
     code: "REQUEST_NOT_PENDING",
   });
+});
+
+test("browser BFF request reports unreadable and timed-out response bodies without hiding unexpected errors", async () => {
+  const unreadable = await requestProvisioningBff(
+    "/api/user-provisioning/requests",
+    {},
+    async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new TypeError("response body is unreadable");
+      },
+    }),
+  );
+  assert.deepEqual(unreadable, { ok: false, status: 502, error: "invalid_response" });
+
+  const timedOut = await requestProvisioningBff(
+    "/api/user-provisioning/requests",
+    {},
+    async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new DOMException("response body timed out", "TimeoutError");
+      },
+    }),
+  );
+  assert.deepEqual(timedOut, { ok: false, status: 503, error: "unavailable" });
+
+  await assert.rejects(
+    requestProvisioningBff(
+      "/api/user-provisioning/requests",
+      {},
+      async () => ({
+        ok: true,
+        status: 200,
+        json: async () => {
+          throw new Error("unexpected response failure");
+        },
+      }),
+    ),
+    /unexpected response failure/,
+  );
 });
 
 test("parses assignable published role version options strictly", () => {

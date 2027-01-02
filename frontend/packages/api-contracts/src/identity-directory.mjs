@@ -1,5 +1,5 @@
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-export const IDENTITY_STATUSES = ["ACTIVE", "DISABLED"];
+export const IDENTITY_STATUSES = ["ACTIVE", "DISABLED", "LOCKED"];
 const statusSet = new Set(IDENTITY_STATUSES);
 
 function isRecord(value) {

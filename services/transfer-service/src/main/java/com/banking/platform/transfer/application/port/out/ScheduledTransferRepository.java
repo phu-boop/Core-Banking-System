@@ -16,6 +16,18 @@ public interface ScheduledTransferRepository {
 
     int updateStatus(UUID scheduleId, String ownerSubject, String status, Instant updatedAt);
 
+    int updateSchedule(
+            UUID scheduleId,
+            String ownerSubject,
+            UUID destinationAccountId,
+            BigDecimal amount,
+            String frequency,
+            LocalDate nextRunDate,
+            String note,
+            Instant updatedAt);
+
+    int deleteSchedule(UUID scheduleId, String ownerSubject);
+
     Optional<ScheduledTransferItem> claimNextDue(LocalDate today, Instant now, Instant leaseUntil);
 
     void markExecutionSucceeded(

@@ -71,6 +71,11 @@ public interface RetailTransferRepository {
                                             UUID recipientUserId, String correlationId,
                                             java.time.Instant occurredAt) {}
 
+    default void insertP2pReceivedEvent(UUID eventId, UUID transferId, UUID transactionId,
+                                        UUID recipientUserId, UUID sourceAccountId,
+                                        UUID destinationAccountId, java.math.BigDecimal amount,
+                                        String correlationId, java.time.Instant occurredAt) {}
+
     void audit(UUID transferId, String actor, String action, String result,
                String correlationId);
 

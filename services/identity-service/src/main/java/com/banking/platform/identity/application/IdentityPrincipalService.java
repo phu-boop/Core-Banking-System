@@ -73,4 +73,36 @@ public class IdentityPrincipalService {
                 mapping.get().userId(),
                 "ACTIVE");
     }
+
+    @Transactional(readOnly = true)
+    public PrivateIdentityPrincipalResponse resolvePartyReference(UUID partyId) {
+        var mapping = identityMappingRepository.findByPartyId(partyId);
+        if (mapping.isEmpty() || mapping.get().status() != IdentityStatus.ACTIVE) {
+            throw new IdentityNotProvisionedException("Identity mapping is not active");
+        }
+        return new PrivateIdentityPrincipalResponse(
+                mapping.get().userId(),
+                "ACTIVE");
+    }
+
+    @Transactional
+    public IdentityMapping changeStatus(
+            UUID userId,
+            IdentityStatus status,
+            String actor,
+            String correlationId) {
+        if (userId == null || status == null) {
+            throw new IllegalArgumentException("userId and status are required");
+        }
+        IdentityMapping mapping = identityMappingRepository.updateStatus(userId, status)
+                .orElseThrow(() -> new IdentityNotProvisionedException("Identity mapping was not found"));
+        identityMappingRepository.recordResolutionAudit(
+                actor == null || actor.isBlank() ? "UNKNOWN" : actor,
+                "IDENTITY_USER_STATUS_" + status.name(),
+                userId.toString(),
+                "SUCCESS",
+                correlationId == null || correlationId.isBlank()
+                        ? UUID.randomUUID().toString() : correlationId);
+        return mapping;
+    }
 }

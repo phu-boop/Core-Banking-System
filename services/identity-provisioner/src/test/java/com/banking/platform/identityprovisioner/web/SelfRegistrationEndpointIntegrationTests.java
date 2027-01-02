@@ -248,6 +248,14 @@ class SelfRegistrationEndpointIntegrationTests {
         assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(field(replay, "status")).isEqualTo("COMPLETED");
         verify(keycloakClient, times(1)).createDisabledUser(any(CreateKeycloakUserRequest.class));
+
+        // Same idempotency key with a different OTP payload must not replay success.
+        ResponseEntity<String> mismatch = post(
+                "/v1/user-provisioning/self-registration/" + requestId + "/verify-otp",
+                "{\"otpCode\":\"000000\"}",
+                "self-reg-verify-1001");
+        assertThat(mismatch.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(mismatch.getBody()).contains("IDEMPOTENCY_CONFLICT");
     }
 
     @Test

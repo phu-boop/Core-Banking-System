@@ -14,6 +14,8 @@ import com.banking.platform.account.domain.AccountResponse;
 import com.banking.platform.account.integration.BranchReference;
 import com.banking.platform.account.integration.BranchReferenceClient;
 import com.banking.platform.account.integration.IdentityPrincipal;
+import com.banking.platform.account.integration.LedgerBalance;
+import com.banking.platform.account.integration.LedgerBalanceClient;
 import com.banking.platform.account.web.AccountOpeningDecisionRequest;
 import com.banking.platform.account.web.CreateAccountLifecycleRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -25,6 +27,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -44,6 +47,8 @@ public class AccountLifecycleService {
     private final BranchReferenceClient branchReferenceClient;
     private final TransactionTemplate transactionTemplate;
     private final ObjectMapper objectMapper;
+    private final LedgerBalanceClient ledgerBalanceClient;
+    private final boolean closeBalanceCheckEnabled;
 
     public AccountLifecycleService(
             AccountLifecycleRepository lifecycleRepository,
@@ -51,13 +56,17 @@ public class AccountLifecycleService {
             AccountLifecycleAuthorizationService authorization,
             BranchReferenceClient branchReferenceClient,
             TransactionTemplate transactionTemplate,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            LedgerBalanceClient ledgerBalanceClient,
+            @Value("${account.lifecycle.close-balance-check-enabled:true}") boolean closeBalanceCheckEnabled) {
         this.lifecycleRepository = lifecycleRepository;
         this.accountRepository = accountRepository;
         this.authorization = authorization;
         this.branchReferenceClient = branchReferenceClient;
         this.transactionTemplate = transactionTemplate;
         this.objectMapper = objectMapper;
+        this.ledgerBalanceClient = ledgerBalanceClient;
+        this.closeBalanceCheckEnabled = closeBalanceCheckEnabled;
     }
 
     public AccountLifecycleResponse createRequest(
@@ -216,6 +225,21 @@ public class AccountLifecycleService {
                         actor, principal.userId(), "REQUEST_REJECTED", "SUCCESS", corr);
                 updated = lifecycleRepository.findById(requestId).orElseThrow();
             } else {
+                if (locked.action() == AccountLifecycleAction.CLOSE && closeBalanceCheckEnabled) {
+                    LedgerBalance balance = ledgerBalanceClient.getBalance(
+                            locked.accountId(), corr);
+                    if (balance == null
+                            || balance.balance() == null
+                            || !locked.accountId().equals(balance.accountId())
+                            || balance.balance().compareTo(java.math.BigDecimal.ZERO) != 0) {
+                        if (balance == null
+                                || !locked.accountId().equals(balance.accountId())
+                                || balance.balance() == null) {
+                            throw new LedgerBalanceClient.LedgerBalanceUnavailableException(null);
+                        }
+                        throw new AccountNonZeroBalanceException();
+                    }
+                }
                 boolean transitioned = accountRepository.transition(
                         locked.accountId(), locked.fromStatus(), locked.targetStatus(),
                         locked.reason(), actor, corr);
@@ -387,6 +411,12 @@ public class AccountLifecycleService {
     public static class PendingLifecycleRequestExistsException extends RuntimeException {
         public PendingLifecycleRequestExistsException() {
             super("A pending lifecycle request already exists for this account");
+        }
+    }
+
+    public static class AccountNonZeroBalanceException extends RuntimeException {
+        public AccountNonZeroBalanceException() {
+            super("Account balance must be zero before close");
         }
     }
 }

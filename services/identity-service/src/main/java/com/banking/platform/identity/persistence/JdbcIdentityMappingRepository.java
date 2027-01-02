@@ -29,6 +29,12 @@ public class JdbcIdentityMappingRepository implements IdentityMappingRepository 
             WHERE user_id = ?
             """;
 
+    private static final String FIND_MAPPING_BY_PARTY_ID_SQL = """
+            SELECT user_id, party_id, status
+            FROM identity_schema.user_identity
+            WHERE party_id = ?
+            """;
+
     private static final String FIND_GRANTS_SQL = """
             SELECT permission, scope_type, scope_id
             FROM (
@@ -104,6 +110,13 @@ public class JdbcIdentityMappingRepository implements IdentityMappingRepository 
     }
 
     @Override
+    public Optional<IdentityMapping> findByPartyId(UUID partyId) {
+        return jdbcTemplate.query(FIND_MAPPING_BY_PARTY_ID_SQL, IDENTITY_MAPPING_ROW_MAPPER, partyId)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
     public List<ScopedGrant> findGrantsByUserId(UUID userId) {
         return jdbcTemplate.query(FIND_GRANTS_SQL, SCOPED_GRANT_ROW_MAPPER, userId, userId);
     }
@@ -122,6 +135,17 @@ public class JdbcIdentityMappingRepository implements IdentityMappingRepository 
                 VALUES (?, ?, ?, 'IDENTITY_PRINCIPAL', ?, ?, CURRENT_TIMESTAMP, ?)
                 """,
                 UUID.randomUUID(), actor, action, resourceId, result, correlationId);
+    }
+
+    @Override
+    public Optional<IdentityMapping> updateStatus(UUID userId, IdentityStatus status) {
+        int updated = jdbcTemplate.update("""
+                UPDATE identity_schema.user_identity
+                SET status = ?
+                WHERE user_id = ?
+                """, status.name(), userId);
+        if (updated != 1) return Optional.empty();
+        return findByUserId(userId);
     }
 
 }

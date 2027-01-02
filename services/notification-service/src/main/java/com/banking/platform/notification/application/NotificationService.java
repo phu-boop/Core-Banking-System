@@ -72,6 +72,31 @@ public class NotificationService {
                 event.eventType(), request, event.transferId(), event.occurredAt());
     }
 
+    @Transactional
+    public boolean recordP2pReceived(com.banking.platform.notification.domain.P2pReceivedEvent event) {
+        if (event == null || event.eventId() == null
+                || !"P2PReceived".equals(event.eventType())
+                || event.schemaVersion() != 1
+                || event.occurredAt() == null
+                || event.transferId() == null
+                || event.transactionId() == null
+                || event.recipientUserId() == null
+                || event.sourceAccountId() == null
+                || event.destinationAccountId() == null
+                || event.amount() == null
+                || event.amount().compareTo(java.math.BigDecimal.ZERO) <= 0
+                || event.correlationId() == null || event.correlationId().isBlank()) {
+            throw new IllegalArgumentException("Invalid P2PReceived event");
+        }
+        NotificationRequest request = new NotificationRequest(
+                "p2p-received:" + event.transferId(),
+                event.recipientUserId().toString(),
+                "P2P_RECEIVED",
+                "IN_APP",
+                event.correlationId());
+        return repository.recordP2pReceived(event);
+    }
+
     @Transactional(readOnly = true)
     public List<NotificationInboxItem> inbox(String recipientRef, int limit) {
         if (recipientRef == null || recipientRef.isBlank()) {
@@ -89,6 +114,55 @@ public class NotificationService {
             throw new IllegalArgumentException("Notification recipient is required");
         }
         return repository.markRead(notificationId, recipientRef, Instant.now());
+    }
+
+    @Transactional(readOnly = true)
+    public com.banking.platform.notification.domain.NotificationListResponse list(
+            String status, String channel, String templateCode, int page, int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new IllegalArgumentException("page and size are invalid");
+        }
+        String normalizedStatus = normalizeFilter(status);
+        String normalizedChannel = normalizeFilter(channel);
+        String normalizedTemplate = normalizeFilter(templateCode);
+        int offset = page * size;
+        return new com.banking.platform.notification.domain.NotificationListResponse(
+                repository.list(normalizedStatus, normalizedChannel, normalizedTemplate, offset, size),
+                page,
+                size,
+                repository.count(normalizedStatus, normalizedChannel, normalizedTemplate));
+    }
+
+    @Transactional(readOnly = true)
+    public NotificationOutboxPage listOutbox(String status, int page, int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new IllegalArgumentException("page and size are invalid");
+        }
+        String normalizedStatus = normalizeFilter(status);
+        int offset = page * size;
+        return new NotificationOutboxPage(
+                repository.listOutbox(normalizedStatus, offset, size),
+                page,
+                size,
+                repository.countOutbox(normalizedStatus));
+    }
+
+    @Transactional
+    public boolean replayOutbox(UUID notificationId) {
+        if (notificationId == null) {
+            throw new IllegalArgumentException("notificationId is required");
+        }
+        return repository.replayOutbox(notificationId, Instant.now()) == 1;
+    }
+
+    public record NotificationOutboxPage(
+            List<com.banking.platform.notification.domain.NotificationOutboxItem> items,
+            int page,
+            int size,
+            long total) {}
+
+    private String normalizeFilter(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private void validate(TransferFailedEvent event) {

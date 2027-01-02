@@ -10,6 +10,11 @@ on:
         description: "Run ID của workflow 'Publish images to GHCR' (để trống = lấy run success gần nhất)"
         required: false
         type: string
+      auto_rollback_on_failure:
+        description: "Tự rollback image ứng dụng về digest trước nếu rollout thất bại (KHÔNG đụng DB/migration)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -27,7 +32,127 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Resolve verified publish run
+      - name: Restore deployment state
+        id: state
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          namespace="${NAMESPACE:-core-banking}"
+          state_file="${CD_STATE_FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/core-banking-cd/deployments-state.json}"
+          mkdir -p "$(dirname "$state_file")" && chmod 700 "$(dirname "$state_file")"
+          RESTORE_NS="$namespace" RESTORE_STATE_FILE="$state_file" \
+          CURRENT_RUN_ID="$GITHUB_RUN_ID" REPO="$GITHUB_REPOSITORY" \
+          RUNNER_TEMP_OVERRIDE="$RUNNER_TEMP" python3 - <<'PY'
+          import datetime
+          import json
+          import os
+          import shutil
+          import subprocess
+          import sys
+
+          ns = os.environ["RESTORE_NS"]
+          state_file = os.environ["RESTORE_STATE_FILE"]
+          current_run = os.environ["CURRENT_RUN_ID"]
+          repo = os.environ["REPO"]
+          runner_temp = os.environ["RUNNER_TEMP_OVERRIDE"]
+          min_ts = datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+
+          def error(message):
+              print("::error::" + message, file=sys.stderr)
+
+          def parse_ts(value):
+              try:
+                  return datetime.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+              except (ValueError, TypeError):
+                  return min_ts
+
+          def read_state(path):
+              try:
+                  with open(path, encoding="utf-8") as f:
+                      data = json.load(f)
+              except (OSError, ValueError) as exc:
+                  return None, str(exc)
+              if not isinstance(data, dict) or data.get("schema_version") != 2:
+                  return None, "unsupported schema_version"
+              if data.get("namespace") != ns:
+                  return None, f"namespace {data.get('namespace')!r} != {ns!r}"
+              if not isinstance(data.get("history"), list) or "active_tx" not in data:
+                  return None, "malformed state"
+              return data, None
+
+          def write_atomic(path, data):
+              tmp = path + ".tmp." + str(os.getpid())
+              with open(tmp, "w", encoding="utf-8") as f:
+                  json.dump(data, f, indent=2, sort_keys=True)
+                  f.write("\n")
+                  f.flush()
+                  os.fsync(f.fileno())
+              os.chmod(tmp, 0o600)
+              os.replace(tmp, path)
+
+          local = None
+          if os.path.exists(state_file):
+              local, err = read_state(state_file)
+              if local is None:
+                  error(f"Local deployment state {state_file} is invalid ({err}); resolve manually before CD.")
+                  raise SystemExit(1)
+          local_ts = parse_ts(local.get("updated_at")) if local else min_ts
+
+          # Chỉ đọc artifact 'deployment-state' từ các lần CD trước (bỏ qua run hiện tại).
+          runs = json.loads(subprocess.check_output(
+              ["gh", "run", "list", "--workflow", "cd-deploy.yml", "--repo", repo,
+               "--limit", "20", "--json", "databaseId,createdAt,status,conclusion"], text=True))
+          runs = [r for r in runs if str(r.get("databaseId")) != current_run]
+          runs.sort(key=lambda r: parse_ts(r.get("createdAt")), reverse=True)
+
+          artifact_state, artifact_ts, artifact_src = None, min_ts, None
+          for run in runs:
+              rid = run["databaseId"]
+              d = os.path.join(runner_temp, "state-verify", str(rid))
+              shutil.rmtree(d, ignore_errors=True)
+              os.makedirs(d, exist_ok=True)
+              cp = subprocess.run(
+                  ["gh", "run", "download", str(rid), "--repo", repo,
+                   "--name", "deployment-state", "--dir", d],
+                  capture_output=True, text=True)
+              if cp.returncode != 0:
+                  continue
+              # `gh run download --name <single> --dir <d>` có thể giải nén thẳng vào <d>
+              # hoặc vào <d>/<artifact-name> tuỳ phiên bản gh; chấp nhận cả hai.
+              candidates = (
+                  os.path.join(d, "deployments-state.json"),
+                  os.path.join(d, "deployment-state", "deployments-state.json"),
+              )
+              state_path = next((p for p in candidates if os.path.isfile(p)), candidates[0])
+              data, err = read_state(state_path)
+              if data is None:
+                  print(f"Skipping invalid deployment-state artifact from run {rid}: {err}")
+                  continue
+              artifact_state, artifact_ts, artifact_src = data, parse_ts(data.get("updated_at")), f"artifact run {rid}"
+              break
+
+          if local is not None and local_ts >= artifact_ts:
+              source = "local durable state"
+          elif artifact_state is not None:
+              write_atomic(state_file, artifact_state)
+              source = artifact_src
+          else:
+              write_atomic(state_file, {
+                  "schema_version": 2, "namespace": ns,
+                  "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                  "active_tx": None, "history": [],
+              })
+              source = "new empty state"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"file={state_file}\n")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+              f.write(f"CD_STATE_FILE={state_file}\n")
+          print(f"Deployment state source: {source} ({state_file})")
+          PY
+
+      - name: Resolve and validate verified publish run
         id: publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -35,28 +160,146 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "$INPUT_RUN_ID" ]]; then
-            run_id="$INPUT_RUN_ID"
+            if [[ ! "$INPUT_RUN_ID" =~ ^[0-9]+$ ]]; then
+              echo "::error::Invalid publish_run_id: $INPUT_RUN_ID" >&2
+              exit 1
+            fi
+            candidates_json="[$INPUT_RUN_ID]"
           else
-            run_id="$(gh run list --workflow publish.yml --status success --limit 1 \
-              --json databaseId --jq '.[0].databaseId // empty')"
+            candidates_json="$(gh run list --workflow publish.yml --status success --branch main \
+              --repo "${{ github.repository }}" --limit 20 --json databaseId \
+              | python3 -c 'import json,sys; print(json.dumps([r["databaseId"] for r in json.load(sys.stdin)]))')"
           fi
-          if [[ -z "$run_id" ]]; then
-            echo "::error::No successful publish run found. Run publish.yml first." >&2
-            exit 1
-          fi
-          echo "run_id=${run_id}" >> "$GITHUB_OUTPUT"
-          echo "Using publish run ${run_id}"
+          CANDIDATE_RUNS="$candidates_json" python3 - "$GITHUB_REPOSITORY" "$GITHUB_OUTPUT" "$RUNNER_TEMP" <<'PY'
+          import datetime
+          import json
+          import os
+          import re
+          import shutil
+          import subprocess
+          import sys
 
-      - name: Download image-digests.json from publish run
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/digests"
-          gh run download "${{ steps.publish.outputs.run_id }}" \
-            --repo "${{ github.repository }}" \
-            --name image-digests \
-            --dir "$RUNNER_TEMP/digests"
+          repo, output_path, runner_temp = sys.argv[1:4]
+          candidates = json.loads(os.environ["CANDIDATE_RUNS"])
+          expected_workloads = {
+              "identity-service", "identity-provisioner", "party-service", "branch-service",
+              "corporate-service", "account-service", "ledger-service", "transfer-service",
+              "payment-service", "audit-service", "notification-service", "reporting-service",
+              "api-docs-service", "internet-banking", "admin-portal", "teller-portal",
+          }
+          sha_re = re.compile(r"^[0-9a-f]{40}$")
+          digest_re = re.compile(r"^sha256:[0-9a-f]{64}$")
+          ref_re = re.compile(r"^ghcr\.io/[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*@sha256:[0-9a-f]{64}$")
+
+          def gh_json(*args):
+              return json.loads(subprocess.check_output(
+                  ["gh", *args, "--repo", repo], text=True))
+
+          def validate_candidate(run_id):
+              errors = []
+              run = gh_json("run", "view", str(run_id), "--json",
+                            "databaseId,headSha,headBranch,conclusion,status,event,workflowName,createdAt")
+              if run.get("status") != "completed" or run.get("conclusion") != "success":
+                  errors.append("publish run is not successful")
+              if run.get("headBranch") != "main":
+                  errors.append("publish run branch is not main")
+              if run.get("event") not in ("workflow_run", "workflow_dispatch"):
+                  errors.append("unexpected publish run event")
+              if run.get("workflowName") != "Publish images to GHCR":
+                  errors.append("unexpected publish workflow")
+              git_sha = run.get("headSha") or ""
+              if not sha_re.match(git_sha):
+                  errors.append("invalid publish run headSha")
+              if errors:
+                  return errors, None
+
+              artifact_dir = os.path.join(runner_temp, "digests-verify", str(run_id))
+              shutil.rmtree(artifact_dir, ignore_errors=True)
+              os.makedirs(artifact_dir, exist_ok=True)
+              subprocess.run(
+                  ["gh", "run", "download", str(run_id), "--repo", repo,
+                   "--name", "image-digests", "--dir", artifact_dir],
+                  check=True, stdout=subprocess.DEVNULL)
+              artifact_path = os.path.join(artifact_dir, "image-digests.json")
+              if not os.path.isfile(artifact_path):
+                  return ["image-digests artifact missing"], None
+              try:
+                  with open(artifact_path, encoding="utf-8") as f:
+                      data = json.load(f)
+              except (OSError, ValueError) as exc:
+                  return [f"image-digests JSON parse failed: {exc}"], None
+
+              artifact_sha = data.get("git_sha")
+              if not isinstance(artifact_sha, str) or not sha_re.match(artifact_sha):
+                  errors.append("missing or invalid git_sha in artifact")
+              elif artifact_sha != git_sha:
+                  errors.append("artifact git_sha does not match publish run headSha")
+
+              ci_run_id = data.get("ci_run_id")
+              if not re.match(r"^[0-9]+$", str(ci_run_id or "")):
+                  errors.append("missing or invalid ci_run_id in artifact")
+              else:
+                  ci = gh_json("run", "view", str(ci_run_id), "--json",
+                               "databaseId,headSha,headBranch,conclusion,status,workflowName,event,createdAt")
+                  if ci.get("status") != "completed" or ci.get("conclusion") != "success":
+                      errors.append("linked CI run is not successful")
+                  if ci.get("workflowName") != "CI" or ci.get("event") != "push":
+                      errors.append("linked run is not a CI push run")
+                  if ci.get("headBranch") != "main":
+                      errors.append("linked CI run branch is not main")
+                  if ci.get("headSha") != artifact_sha:
+                      errors.append("linked CI run headSha != artifact git_sha")
+                  try:
+                      t_ci = datetime.datetime.fromisoformat(ci["createdAt"].replace("Z", "+00:00"))
+                      t_pub = datetime.datetime.fromisoformat(run["createdAt"].replace("Z", "+00:00"))
+                      if t_ci > t_pub:
+                          errors.append("linked CI run created after publish run")
+                  except (KeyError, ValueError, TypeError):
+                      errors.append("invalid CI/publish timestamps")
+
+              images = data.get("images")
+              if not isinstance(images, dict):
+                  errors.append("missing images map")
+              else:
+                  missing = sorted(expected_workloads - set(images))
+                  if missing:
+                      errors.append("missing workloads: " + ", ".join(missing))
+                  for svc, meta in sorted(images.items()):
+                      if not isinstance(meta, dict):
+                          errors.append(f"{svc}: invalid metadata")
+                          continue
+                      ref = str(meta.get("immutable_ref", ""))
+                      digest = str(meta.get("digest", ""))
+                      if not ref_re.match(ref):
+                          errors.append(f"{svc}: invalid immutable_ref {ref!r}")
+                      if not digest_re.match(digest):
+                          errors.append(f"{svc}: invalid digest {digest!r}")
+                      if ref != f"{meta.get('image')}@{digest}":
+                          errors.append(f"{svc}: immutable_ref != image@digest")
+                      if meta.get("git_sha") != artifact_sha:
+                          errors.append(f"{svc}: per-service git_sha mismatch")
+              return errors, artifact_path
+
+          reasons = []
+          for run_id in candidates:
+              errors, artifact_path = validate_candidate(run_id)
+              if not errors:
+                  dest_dir = os.path.join(runner_temp, "digests")
+                  os.makedirs(dest_dir, exist_ok=True)
+                  shutil.copyfile(artifact_path, os.path.join(dest_dir, "image-digests.json"))
+                  with open(output_path, "a", encoding="utf-8") as f:
+                      f.write(f"run_id={run_id}\n")
+                  with open(artifact_path, encoding="utf-8") as f:
+                      verified = json.load(f)
+                  print(f"Validated publish run {run_id}: git_sha={verified['git_sha']} ci_run_id={verified['ci_run_id']} workloads={len(verified['images'])}")
+                  break
+              reasons.append(f"publish run {run_id}: " + "; ".join(errors))
+          else:
+              print("::error::No verified publish run passed validation:", file=sys.stderr)
+              for reason in reasons:
+                  print(f"::error::  {reason}", file=sys.stderr)
+              raise SystemExit(1)
+          PY
 
       - name: Verify ghcr-pull Secret exists in cluster
         run: |
@@ -65,16 +308,36 @@ jobs:
           kubectl get secret ghcr-pull -n "$namespace" >/dev/null
           echo "ghcr-pull Secret present in ${namespace}."
 
-      - name: Deploy immutable digests (no automatic rollback)
+      - name: Deploy immutable digests (gated auto-rollback)
+        env:
+          CD_STATE_FILE: ${{ steps.state.outputs.file }}
+          AUTO_ROLLBACK: ${{ inputs.auto_rollback_on_failure }}
         run: |
-          bash deploy/local/deploy-digests.sh "$RUNNER_TEMP/digests/image-digests.json"
+          set -euo pipefail
+          flags=()
+          if [[ "${AUTO_ROLLBACK:-false}" == "true" ]]; then
+            flags+=(--rollback-on-failure)
+          fi
+          bash deploy/local/deploy-digests.sh "$RUNNER_TEMP/digests/image-digests.json" \
+            --state-file "$CD_STATE_FILE" ${flags[@]+"${flags[@]}"}
 
       - name: Cluster smoke test (require immutable refs)
         run: |
           bash deploy/local/k8s-smoke.sh --require-immutable
 
+      - name: Upload deployment state
+        if: ${{ always() && steps.state.outputs.file != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-state
+          path: ${{ steps.state.outputs.file }}
+          if-no-files-found: warn
+          retention-days: 90
+
       - name: Write audit summary
         if: always()
+        env:
+          CD_STATE_FILE: ${{ steps.state.outputs.file }}
         run: |
           {
             echo "### Local Kubernetes CD"
@@ -90,6 +353,24 @@ jobs:
           d = json.load(open(sys.argv[1], encoding="utf-8"))
           for svc, v in sorted(d.get("images", {}).items()):
               print(f"  - `{svc}`: `{v['immutable_ref']}`")
+          PY
+            fi
+            if [[ -n "${CD_STATE_FILE:-}" && -f "$CD_STATE_FILE" ]]; then
+              echo ""
+              echo "- Deployment state: \`$CD_STATE_FILE\`"
+              python3 - "$CD_STATE_FILE" <<'PY'
+          import json, sys
+          state = json.load(open(sys.argv[1], encoding="utf-8"))
+          tx = state.get("active_tx")
+          if tx:
+              print(f"- Active transaction: `{tx.get('tx_id')}` ({tx.get('status')})")
+              rb = tx.get("rollback") or {}
+              for err in rb.get("errors") or []:
+                  print(f"- Rollback error: `{err}`")
+          hist = state.get("history") or []
+          if hist:
+              last = hist[-1]
+              print(f"- Last recorded transaction: `{last.get('tx_id')}` ({last.get('status')})")
           PY
             fi
           } >> "$GITHUB_STEP_SUMMARY"

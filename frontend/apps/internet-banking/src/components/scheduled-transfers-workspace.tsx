@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { formatVnd, parseAccounts, type AccountSummary } from "@corebank/api-contracts";
 import { StatusBadge } from "@corebank/ui/status-badge";
@@ -40,6 +40,12 @@ export function ScheduledTransfersWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editDestinationId, setEditDestinationId] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editFrequency, setEditFrequency] = useState<ScheduledItem["frequency"]>("MONTHLY");
+  const [editNextRunDate, setEditNextRunDate] = useState("");
+  const [editNote, setEditNote] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -127,6 +133,70 @@ export function ScheduledTransfersWorkspace() {
         return;
       }
       setNotice(`Đã chuyển trạng thái lịch sang ${status}.`);
+      setTick((v) => v + 1);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startEdit(item: ScheduledItem) {
+    setEditId(item.scheduleId);
+    setEditDestinationId(item.destinationAccountId);
+    setEditAmount(String(item.amount));
+    setEditFrequency(item.frequency);
+    setEditNextRunDate(item.nextRunDate);
+    setEditNote(item.note ?? "");
+  }
+
+  async function saveEdit(scheduleId: string) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/transfers/scheduled/${scheduleId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({
+          destinationAccountId: editDestinationId,
+          amount: Number(editAmount),
+          frequency: editFrequency,
+          nextRunDate: editNextRunDate,
+          note: editNote,
+        }),
+      });
+      if (!res.ok) {
+        setError("Không thể cập nhật lịch chuyển tiền.");
+        return;
+      }
+      setEditId(null);
+      setNotice("Đã cập nhật lịch chuyển tiền.");
+      setTick((v) => v + 1);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteSchedule(scheduleId: string) {
+    if (busy) return;
+    if (!window.confirm("Xóa lịch chuyển tiền này?")) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/transfers/scheduled/${scheduleId}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        setError("Không thể xóa lịch chuyển tiền.");
+        return;
+      }
+      setEditId(null);
+      setNotice("Đã xóa lịch chuyển tiền.");
       setTick((v) => v + 1);
     } finally {
       setBusy(false);
@@ -223,7 +293,8 @@ export function ScheduledTransfersWorkspace() {
               </thead>
               <tbody>
                 {items.map((item) => (
-                  <tr key={item.scheduleId}>
+                  <Fragment key={item.scheduleId}>
+                  <tr>
                     <td>{item.nextRunDate}</td>
                     <td>{item.frequency}</td>
                     <td>
@@ -255,6 +326,7 @@ export function ScheduledTransfersWorkspace() {
                     </td>
                     <td>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button className="link-button" disabled={busy} type="button" onClick={() => startEdit(item)}>Sửa</button>
                         {item.status === "ACTIVE" ? (
                           <button className="link-button" disabled={busy} type="button" onClick={() => void setStatus(item.scheduleId, "PAUSED")}>Tạm dừng</button>
                         ) : item.status === "PAUSED" ? (
@@ -263,9 +335,50 @@ export function ScheduledTransfersWorkspace() {
                         {item.status !== "CANCELLED" && item.status !== "COMPLETED" ? (
                           <button className="link-button" disabled={busy} type="button" onClick={() => void setStatus(item.scheduleId, "CANCELLED")}>Hủy</button>
                         ) : null}
+                        <button className="link-button" disabled={busy} type="button" onClick={() => void deleteSchedule(item.scheduleId)}>Xóa</button>
                       </div>
                     </td>
                   </tr>
+                  {editId === item.scheduleId ? (
+                    <tr>
+                      <td colSpan={7}>
+                        <div className="bank-form" style={{ display: "grid", gap: 12 }}>
+                          <div className="form-grid">
+                            <label>
+                              Account UUID đích
+                              <input value={editDestinationId} onChange={(e) => setEditDestinationId(e.target.value)} required />
+                            </label>
+                            <label>
+                              Số tiền (VND)
+                              <input type="number" min="1" step="0.01" value={editAmount} onChange={(e) => setEditAmount(e.target.value)} required />
+                            </label>
+                            <label>
+                              Tần suất
+                              <select value={editFrequency} onChange={(e) => setEditFrequency(e.target.value as ScheduledItem["frequency"])}>
+                                <option value="ONCE">Một lần</option>
+                                <option value="DAILY">Hằng ngày</option>
+                                <option value="WEEKLY">Hằng tuần</option>
+                                <option value="MONTHLY">Hằng tháng</option>
+                              </select>
+                            </label>
+                            <label>
+                              Ngày chạy kế tiếp
+                              <input type="date" value={editNextRunDate} onChange={(e) => setEditNextRunDate(e.target.value)} required />
+                            </label>
+                            <label>
+                              Ghi chú
+                              <input maxLength={200} value={editNote} onChange={(e) => setEditNote(e.target.value)} />
+                            </label>
+                          </div>
+                          <div className="form-actions">
+                            <button className="bank-button" disabled={busy} type="button" onClick={() => void saveEdit(item.scheduleId)}>Lưu thay đổi</button>
+                            <button className="bank-button secondary" disabled={busy} type="button" onClick={() => setEditId(null)}>Hủy</button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

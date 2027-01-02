@@ -121,6 +121,18 @@ public class UserProvisioningController {
     }
 
     /**
+     * Cancel a pending request. Only its original maker may cancel it.
+     */
+    @PostMapping("/requests/{requestId}/cancel")
+    public UserProvisioningResponse cancelRequest(
+            @PathVariable UUID requestId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @AuthenticationPrincipal Jwt jwt,
+            HttpServletRequest request) {
+        return service.cancelRequest(requestId, jwt, idempotencyKey, correlationId(request));
+    }
+
+    /**
      * Apply an approved request: creates Party (if NEW_CUSTOMER), Keycloak user (disabled),
      * identity mapping, and optional role assignment.
      * Requires Keycloak client role {@code operator} and active Identity mapping.
@@ -156,13 +168,8 @@ public class UserProvisioningController {
     }
 
     private String correlationId(HttpServletRequest request) {
-        // Note: spec says unify X-Correlation-Id vs X-Correlation-ID.
-        // We read both for compatibility and prefer the lowercase-d variant
-        // (matching the existing ProvisioningController convention).
-        String value = request.getHeader("X-Correlation-ID");
-        if (value == null || value.isBlank()) {
-            value = request.getHeader("X-Correlation-Id");
-        }
+        String value = request.getHeader("X-Correlation-Id");
+        if (value == null || value.isBlank()) value = request.getHeader("X-Correlation-ID");
         return value == null || value.isBlank() || value.length() > 128
                 ? java.util.UUID.randomUUID().toString()
                 : value.trim();

@@ -111,6 +111,7 @@ class AccountOpeningEndpointIntegrationTests {
                 new IdentityGrant("account-opening:request", "BRANCH", BRANCH_A.toString()),
                 new IdentityGrant("account-opening:read", "BRANCH", BRANCH_A.toString()));
         mockToken("approver-tok", "approver-sub", APPROVER_ID,
+                new IdentityGrant("account-opening:request", "BRANCH", BRANCH_A.toString()),
                 new IdentityGrant("account-opening:approve", "BRANCH", BRANCH_A.toString()),
                 new IdentityGrant("account-opening:read", "BRANCH", BRANCH_A.toString()));
         mockToken("approver2-tok", "approver2-sub", APPROVER_2_ID,
@@ -392,6 +393,53 @@ class AccountOpeningEndpointIntegrationTests {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(response.getBody()).contains("BRANCH.SERVICE_UNAVAILABLE");
         assertThat(count("account_schema.account_opening_request")).isZero();
+    }
+
+    @Test
+    void makerCanCancelPendingRequestAndRetryIdempotently() throws Exception {
+        String requestId = createRequest("0123456797", "req-cancel-1");
+
+        ResponseEntity<String> cancelled = post(
+                "/v1/account-opening-requests/" + requestId + "/cancel",
+                "", "teller-tok", "cancel-key-1");
+        assertThat(cancelled.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(cancelled.getBody()).contains("\"status\":\"CANCELLED\"");
+
+        ResponseEntity<String> replay = post(
+                "/v1/account-opening-requests/" + requestId + "/cancel",
+                "", "teller-tok", "cancel-key-1");
+        assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(objectMapper.readTree(replay.getBody()).get("requestId").asText()).isEqualTo(requestId);
+
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM account_schema.account_opening_request WHERE request_id = ?::uuid",
+                String.class, requestId)).isEqualTo("CANCELLED");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM account_schema.account_opening_audit WHERE request_id = ?::uuid AND action = 'REQUEST_CANCELLED'",
+                Integer.class, requestId)).isEqualTo(1);
+    }
+
+    @Test
+    void onlyMakerCanCancelAndApprovedRequestCannotBeCancelled() throws Exception {
+        String requestId = createRequest("0123456798", "req-cancel-2");
+
+        ResponseEntity<String> notMaker = post(
+                "/v1/account-opening-requests/" + requestId + "/cancel",
+                "", "approver-tok", "cancel-key-2");
+        assertThat(notMaker.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(notMaker.getBody()).contains("ACCOUNT_OPENING.REQUEST_NOT_MAKER");
+
+        ResponseEntity<String> approved = post(
+                "/v1/account-opening-requests/" + requestId + "/decisions",
+                "{\"decision\":\"APPROVE\",\"reason\":\"KYC approved\"}",
+                "approver-tok", "approve-cancel-2");
+        assertThat(approved.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        ResponseEntity<String> terminal = post(
+                "/v1/account-opening-requests/" + requestId + "/cancel",
+                "", "teller-tok", "cancel-key-3");
+        assertThat(terminal.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(terminal.getBody()).contains("ACCOUNT_OPENING.INVALID_STATE");
     }
 
     private String createRequest(String accountNumber, String idempotencyKey) throws Exception {

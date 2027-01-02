@@ -41,6 +41,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class AccountOpeningService {
     private static final String OP_REQUEST = "ACCOUNT_OPENING_REQUEST";
     private static final String OP_DECISION = "ACCOUNT_OPENING_DECISION";
+    private static final String OP_CANCEL = "ACCOUNT_OPENING_CANCEL";
     private static final Pattern ACCOUNT_NUMBER_PATTERN = Pattern.compile("[A-Za-z0-9-]{6,34}");
 
     private final AccountOpeningRepository openingRepository;
@@ -254,6 +255,68 @@ public class AccountOpeningService {
         });
     }
 
+    public AccountOpeningResponse cancel(
+            UUID requestId,
+            Jwt jwt,
+            String idempotencyKey,
+            String correlationId) {
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+        String corr = normalizeCorrelationId(correlationId);
+        String actor = actor(jwt);
+        String payloadHash = payloadHash(new CancelIdempotencyPayload(requestId));
+
+        IdentityPrincipal principal = authorization.resolvePrincipal(jwt);
+        var existing = openingRepository.findIdempotency(actor, OP_CANCEL, normalizedKey);
+        if (existing.isPresent()) {
+            return handleExistingIdempotency(existing.get(), payloadHash);
+        }
+
+        AccountOpeningRequestRecord snapshot = openingRepository.findById(requestId)
+                .orElseThrow(() -> new AccountOpeningRequestNotFoundException(requestId));
+        authorization.requireRequest(principal, snapshot.branchId());
+        if (!principal.userId().equals(snapshot.initiatorUserId())
+                || (snapshot.initiatorActor() != null && !snapshot.initiatorActor().equals(actor))) {
+            throw new RequestNotMakerException();
+        }
+        if (snapshot.status() != AccountOpeningStatus.PENDING_APPROVAL) {
+            throw new InvalidAccountOpeningStateException(snapshot.status());
+        }
+
+        return transactionTemplate.execute(txStatus -> {
+            int inserted = openingRepository.insertIdempotencyReservation(
+                    actor, OP_CANCEL, normalizedKey, payloadHash);
+            var reservation = openingRepository.findIdempotency(actor, OP_CANCEL, normalizedKey)
+                    .orElseThrow(() -> new IllegalStateException("Idempotency reservation missing"));
+            if (inserted == 0) {
+                return handleExistingIdempotency(reservation, payloadHash);
+            }
+            if (!reservation.payloadHash().equals(payloadHash)) {
+                throw new AccountService.IdempotencyConflictException();
+            }
+
+            AccountOpeningRequestRecord locked = openingRepository.lockForDecision(requestId)
+                    .orElseThrow(() -> new AccountOpeningRequestNotFoundException(requestId));
+            authorization.requireRequest(principal, locked.branchId());
+            if (!principal.userId().equals(locked.initiatorUserId())
+                    || (locked.initiatorActor() != null && !locked.initiatorActor().equals(actor))) {
+                throw new RequestNotMakerException();
+            }
+            if (locked.status() != AccountOpeningStatus.PENDING_APPROVAL) {
+                throw new InvalidAccountOpeningStateException(locked.status());
+            }
+
+            openingRepository.markCancelled(requestId);
+            openingRepository.recordAudit(
+                    requestId, locked.partyId(), locked.branchId(),
+                    actor, principal.userId(), "REQUEST_CANCELLED", "SUCCESS", corr);
+
+            AccountOpeningRequestRecord updated = openingRepository.findById(requestId).orElseThrow();
+            AccountOpeningResponse response = toResponse(updated);
+            openingRepository.completeIdempotency(actor, OP_CANCEL, normalizedKey, writeResponse(response));
+            return response;
+        });
+    }
+
     private CreateAccountOpeningRequest validateCreateRequest(CreateAccountOpeningRequest request) {
         if (request == null || request.partyId() == null || request.branchId() == null) {
             throw new AccountService.InvalidAccountException("partyId and branchId are required");
@@ -403,6 +466,8 @@ public class AccountOpeningService {
     private record DecisionIdempotencyPayload(
             UUID requestId, AccountOpeningDecisionType decision, String reason) {}
 
+    private record CancelIdempotencyPayload(UUID requestId) {}
+
     public static class AccountOpeningRequestNotFoundException extends RuntimeException {
         public AccountOpeningRequestNotFoundException(UUID requestId) {
             super("Account opening request not found: " + requestId);
@@ -418,6 +483,12 @@ public class AccountOpeningService {
     public static class PendingAccountNumberExistsException extends RuntimeException {
         public PendingAccountNumberExistsException() {
             super("A pending account opening request already exists for this account number");
+        }
+    }
+
+    public static class RequestNotMakerException extends RuntimeException {
+        public RequestNotMakerException() {
+            super("Only the original maker can cancel a pending account opening request");
         }
     }
 

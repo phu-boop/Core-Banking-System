@@ -119,6 +119,17 @@ public class AccountExceptionHandler {
                 "Service Unavailable", "Ledger Service is unavailable.", request, true);
     }
 
+    @ExceptionHandler(AccountLifecycleService.AccountNonZeroBalanceException.class)
+    public ResponseEntity<ProblemDetail> nonZeroBalance(
+            AccountLifecycleService.AccountNonZeroBalanceException exception,
+            HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.UNPROCESSABLE_ENTITY,
+                "ACCOUNT.NON_ZERO_BALANCE",
+                "Account cannot be closed",
+                "Account balance must be zero before close approval.",
+                request);
+    }
+
     @ExceptionHandler(BranchReferenceClient.BranchServiceUnavailableException.class)
     public ResponseEntity<ProblemDetail> branchUnavailable(
             BranchReferenceClient.BranchServiceUnavailableException exception,
@@ -156,6 +167,14 @@ public class AccountExceptionHandler {
         return BankingProblems.response(HttpStatus.CONFLICT, "ACCOUNT_OPENING.PENDING_NUMBER_EXISTS",
                 "Pending request exists",
                 "A pending account opening request already exists for this account number.", request);
+    }
+
+    @ExceptionHandler(AccountOpeningService.RequestNotMakerException.class)
+    public ResponseEntity<ProblemDetail> openingRequestNotMaker(
+            AccountOpeningService.RequestNotMakerException exception,
+            HttpServletRequest request) {
+        return BankingProblems.response(HttpStatus.FORBIDDEN, "ACCOUNT_OPENING.REQUEST_NOT_MAKER",
+                "Forbidden", "Only the original maker can cancel a pending account opening request.", request);
     }
 
     @ExceptionHandler(AccountOpeningService.BranchNotEligibleException.class)

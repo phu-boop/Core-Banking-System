@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StatusBadge } from "@corebank/ui/status-badge";
 import {
   parseProvisioningResponse,
@@ -29,6 +29,10 @@ function formatDate(value: string | null): string {
 export function ProvisioningRequestDetail({ requestId }: { requestId: string }) {
   const [state, setState] = useState<DetailState>({ status: "loading" });
   const [refreshKey, setRefreshKey] = useState(0);
+  const [cancelling, setCancelling] = useState(false);
+  const [actionError, setActionError] = useState<ProvisioningErrorState | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const cancellationKey = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -67,6 +71,45 @@ export function ProvisioningRequestDetail({ requestId }: { requestId: string }) 
       active = false;
     };
   }, [requestId, refreshKey]);
+
+  async function cancelRequest() {
+    if (cancelling || !window.confirm("Bạn có chắc muốn hủy yêu cầu đang chờ duyệt này?")) return;
+    setCancelling(true);
+    setActionError(null);
+    setSuccessMessage(null);
+    cancellationKey.current ??= crypto.randomUUID();
+    try {
+      const result = await requestProvisioningBff(
+        `/api/user-provisioning/requests/${requestId}/cancel`,
+        { method: "POST", idempotencyKey: cancellationKey.current },
+      );
+      if (!result.ok) {
+        setActionError({
+          status: result.status,
+          error: result.error,
+          ...(result.code ? { code: result.code } : {}),
+        });
+        toastForError(result.error, undefined, {
+          "forbidden": "Chỉ người tạo request mới được hủy yêu cầu này",
+          "conflict": "Yêu cầu đã được xử lý hoặc không còn chờ duyệt",
+          "unavailable": "Dịch vụ tạm thời không khả dụng; có thể thử lại an toàn",
+        });
+        return;
+      }
+      const raw = (result.payload as { request?: unknown } | null)?.request;
+      const updated = parseProvisioningResponse(raw);
+      if (!updated) {
+        setActionError({ status: 502, error: "invalid_response" });
+        toastForError("invalid_response", undefined, {});
+        return;
+      }
+      setState({ status: "ready", request: updated });
+      setSuccessMessage("Đã hủy yêu cầu. Thao tác đã được ghi audit.");
+      cancellationKey.current = null;
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   if (state.status === "loading") {
     return <section className="bank-panel state-box" role="status">Đang tải yêu cầu…</section>;
@@ -126,6 +169,12 @@ export function ProvisioningRequestDetail({ requestId }: { requestId: string }) 
           Về danh sách
         </Link>
       </div>
+      {successMessage ? (
+        <div className="state-box alert-success" role="status">
+          <strong>{successMessage}</strong>
+        </div>
+      ) : null}
+      {actionError ? <ProvisioningErrorNotice error={actionError} /> : null}
       <dl className="detail-list">
         <div>
           <dt>Loại yêu cầu</dt>
@@ -190,6 +239,23 @@ export function ProvisioningRequestDetail({ requestId }: { requestId: string }) 
         <p className="muted-note" style={{ padding: "0 22px 18px" }}>
           Apply đã tạo một phần tài nguyên nhưng còn lỗi; IAM operator cần xử lý lại trước khi kích hoạt.
         </p>
+      ) : null}
+      {request.status === "PENDING_APPROVAL" ? (
+        <div className="action-panel">
+          <p className="muted-note">
+            Người tạo chỉ có thể hủy yêu cầu trước khi có quyết định duyệt/từ chối.
+          </p>
+          <div className="form-actions">
+            <button
+              className="bank-button danger"
+              disabled={cancelling}
+              onClick={() => void cancelRequest()}
+              type="button"
+            >
+              {cancelling ? "Đang hủy…" : "Hủy yêu cầu"}
+            </button>
+          </div>
+        </div>
       ) : null}
       {request.status === "COMPLETED" ? (
         <p className="muted-note" style={{ padding: "0 22px 18px" }}>

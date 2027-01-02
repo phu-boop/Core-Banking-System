@@ -159,3 +159,14 @@ test("preserves RFC 9457 problem details and never forwards token from browser h
   assert.equal(bffRes.ok, false);
   assert.equal(bffRes.problem?.code, "ACCOUNT_OPENING.MAKER_CHECKER_VIOLATION");
 });
+
+test("account opening cancellation returns a maker-only error message", () => {
+  assert.match(
+    accountOpeningErrorMessage("ACCOUNT_OPENING.REQUEST_NOT_MAKER", "forbidden"),
+    /người tạo/,
+  );
+  assert.match(
+    accountOpeningErrorMessage("ACCOUNT_OPENING.INVALID_STATE", "conflict"),
+    /không còn.*chờ phê duyệt/,
+  );
+});

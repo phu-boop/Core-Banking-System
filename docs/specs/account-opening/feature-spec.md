@@ -2,18 +2,20 @@
 
 **Feature Branch**: `account-opening-authorization`  
 **Created**: 2026-12-23  
-**Status**: IMPLEMENTED (Phase 1–4 — Teller-assisted Maker–Checker workflow, BFF/UI, token auto-refresh, reproducible realm/seed, integration tests & runbook)
+**Status**: IMPLEMENTED (Phase 1–4 — Teller-assisted Maker–Checker workflow, maker-only cancellation, BFF/UI, token auto-refresh, reproducible realm/seed, integration tests & runbook)
 **Input**: Yêu cầu làm rõ “ai có quyền tạo tài khoản cho khách hàng” dựa trên hiện trạng repo, quy định pháp lý Việt Nam và thực tiễn vận hành ngân hàng.
 
-> **Ghi chú trạng thái:** Các mục Phase 1–4 cho luồng mở tài khoản thanh toán cá nhân VND (Maker–Checker) đã được triển khai trong mã nguồn (xem checklist cập nhật ở Mục 11 và hướng dẫn vận hành ở Mục 16). Các mục Ngoài phạm vi (tài khoản tổ chức, joint account, eKYC thật) vẫn chưa triển khai.
+> **Ghi chú trạng thái (2027-01-02):** Luồng mở tài khoản thanh toán cá nhân VND (Maker–Checker), BFF/UI Teller/Admin và tests đã có trong source. Các mục tài khoản tổ chức, joint account và eKYC thật vẫn ngoài phạm vi. Checklist đề xuất ban đầu ở Mục 11 được lưu làm lịch sử thiết kế; không dùng các checkbox tại đó làm trạng thái thực thi hiện tại. Live Keycloak/runtime verification vẫn phụ thuộc cấu hình môi trường.
 
 ---
 
 ## 1. Mục tiêu & bối cảnh
 
-### 1.1 Vấn đề hiện tại
+### 1.1 Bối cảnh trước triển khai (historical baseline, 2026-12-23)
 
-Trong `Core-Banking-System` hiện nay:
+Các gạch đầu dòng dưới đây ghi lại trạng thái trước khi triển khai Phase 1–4; chúng không mô tả trạng thái hiện tại.
+
+Tại baseline ngày 2026-12-23, `Core-Banking-System`:
 
 - Chỉ có **khách hàng tự tạo tài khoản cho chính mình** qua `POST /v1/accounts` nếu có grant `account:create` scope `SELF` khớp `partyId`.
 - **Không có giao dịch viên (teller) / nhân viên quan hệ khách hàng (RM) tạo tài khoản thay khách**.
@@ -52,11 +54,13 @@ Nguồn tham khảo:
 
 ---
 
-## 2. Hiện trạng đã kiểm chứng trong source (AS-IS)
+## 2. Baseline source trước triển khai (historical, 2026-12-23)
 
-### 2.1 Quyền tạo tài khoản hiện tại
+Bảng và khoảng trống dưới đây được giữ lại để giải thích quyết định thiết kế ban đầu. Trạng thái hiện tại được tóm tắt ở đầu tài liệu và trong [`plan-jan.md`](../plan-jan.md).
 
-| Thành phần | Hiện trạng | Bằng chứng |
+### 2.1 Quyền tạo tài khoản tại thời điểm baseline
+
+| Thành phần | Baseline ngày 2026-12-23 | Bằng chứng |
 |---|---|---|
 | API khách hàng tự tạo | `POST /v1/accounts` yêu cầu JWT + `Idempotency-Key` | `services/account-service/src/main/java/com/banking/platform/account/web/AccountController.java` |
 | Authorization tạo | Phải có grant `account:create` scope `SELF`, `scopeId == partyId`; đồng thời `principal.partyId == requestedPartyId` | `AccountAuthorizationService.requireCreate` |
@@ -66,9 +70,11 @@ Nguồn tham khảo:
 | Audit | `account_audit` append-only bằng trigger; chỉ action `ACCOUNT_CREATE` | `V2__account_create_idempotency_and_audit.sql` |
 | Retail seed | `POST /internal/v1/accounts/retail-seeds` cần client role `account-service:account-retail-seed-create`; chỉ local, tài khoản cố định | `RetailSeedAccountController`, `AccountAuthorizationService.requireRetailSeedCreate` |
 | Phân quyền tài liệu | `BANK_TELLER` (`branch:read`, `account:create`, `transfer:submit`) là **DRAFT; not assignable**; không bật teller-for-customer | `docs/database/AUTHORIZATION-DATA-DICTIONARY.md` |
-| Teller portal | `/accounts` bị **BLOCKED** do chưa có backend contract, staff authorization, maker-checker | `docs/reports/THREE-FRONTENDS-IMPLEMENTATION-REPORT.md` |
+| Teller portal | Chưa có luồng mở tài khoản; trang `/accounts` bị chặn do chưa có backend contract | Ghi nhận trong baseline ban đầu |
 
-### 2.2 Khoảng trống so với thực tế ngân hàng
+### 2.2 Khoảng trống tại baseline ban đầu (historical; không phải backlog hiện tại)
+
+Các mục 1–5 đã được xử lý trong Phase 1–4; customer lookup có trang riêng ở Teller `/customers`. Xác minh KYC/eKYC thực, chính sách consent/retention và live Keycloak configuration vẫn là phụ thuộc vận hành hoặc ngoài phạm vi.
 
 1. Không có vai trò/nguồn quyền cho teller/RM tạo yêu cầu mở tài khoản cho khách.
 2. Không có luồng phê duyệt maker-checker, không có trạng thái request.
@@ -83,7 +89,7 @@ Nguồn tham khảo:
 
 ## 3. Phạm vi (Scope)
 
-### 3.1 In scope — Phase 1 (đề xuất)
+### 3.1 In scope — Phase 1–4 (implemented)
 
 - **Khách hàng cá nhân (retail)** tự mở tài khoản cho chính mình: giữ nguyên `POST /v1/accounts` và quyền `account:create SELF`.
 - **Teller/RM** có grant scope `BRANCH` được **khởi tạo yêu cầu mở tài khoản** cho khách hàng cá nhân thuộc phạm vi chi nhánh.
@@ -93,7 +99,8 @@ Nguồn tham khảo:
 - Audit append-only cho mọi hành động.
 - Không tạo tài khoản trước khi được phê duyệt.
 - Vẫn hỗ trợ **nhiều tài khoản/Party**, tiền tệ **VND**, loại **PAYMENT**.
-- API + backend tests; frontend teller/admin ở mức contract sẵn sàng (có thể triển khai ở phase sau nếu muốn tách).
+- Backend API, Teller BFF/UI (`/accounts/open`), Admin BFF/UI (`/accounts/approvals`), customer lookup branch-scoped (`/customers`), integration tests và runbook.
+- Maker được hủy request `PENDING_APPROVAL` của chính mình bằng API cancel; backend kiểm tra grant, khóa request, ghi audit và hỗ trợ idempotent retry.
 
 ### 3.2 Out of scope — Phase 1
 
@@ -107,7 +114,7 @@ Nguồn tham khảo:
 
 ---
 
-## 4. Vai trò & ma trận phân quyền (TO-BE, PROPOSED)
+## 4. Vai trò & ma trận phân quyền (TO-BE, IMPLEMENTED)
 
 ### 4.1 Danh sách actor
 
@@ -123,9 +130,9 @@ Nguồn tham khảo:
 | **Service client nội bộ** | `identity-provisioner` seed | Chỉ seed local cố định qua endpoint riêng; **không** dùng cho nghiệp vụ thật |
 | **Người chưa xác thực / token sai audience** | Không có JWT hợp lệ | **Không** (401/403) |
 
-### 4.2 Ma trận quyền đề xuất
+### 4.2 Ma trận quyền đã triển khai
 
-| Hành động | Permission đề xuất | Scope bắt buộc | Ghi chú |
+| Hành động | Permission | Scope bắt buộc | Ghi chú |
 |---|---|---|---|
 | Khách tự tạo tài khoản | `account:create` (đã có) | `SELF`, `scopeId = partyId` | Giữ nguyên hành vi hiện tại; `principal.partyId` phải khớp |
 | Tạo yêu cầu mở tài khoản (teller) | `account-opening:request` (**mới**) | `BRANCH`, `scopeId = branchId` | Request body phải có `branchId`; phải khớp grant |
@@ -173,9 +180,9 @@ Nguồn tham khảo:
 
 ---
 
-## 6. Thiết kế API (PROPOSED)
+## 6. Thiết kế API (IMPLEMENTED)
 
-> Tất cả endpoint dưới đây là **đề xuất**, chưa tồn tại trong source. Base path thống nhất với service hiện tại: `account-service` (mặc định port 8085, `SERVER_PORT` trong deploy).
+> Contract dưới đây được triển khai tại `account-service` với base path `/v1/account-opening-requests`, bao gồm endpoint maker-only hủy request đang chờ duyệt.
 
 ### 6.1 Giữ nguyên endpoint hiện có
 
@@ -324,9 +331,12 @@ Nguồn tham khảo:
 ```
 - Lỗi: `400` invalid decision/reason, `403` self-approval/branch mismatch/missing grant, `404` not found/out of scope, `409` idempotency conflict/request không còn `PENDING_APPROVAL`/duplicate account number, `422` Party invalid, `503` dependency unavailable.
 
-#### (Tùy chọn phase sau) `POST /v1/account-opening-requests/{requestId}/cancel`
+#### `POST /v1/account-opening-requests/{requestId}/cancel` — IMPLEMENTED
 
-- Chỉ người tạo request, khi `PENDING_APPROVAL`, có grant `account-opening:request`; chuyển `CANCELLED`, audit. Không bắt buộc Phase 1.
+- Chỉ người tạo request, khi `PENDING_APPROVAL`, có grant `account-opening:request`; chuyển `CANCELLED`, ghi audit append-only.
+- Idempotency operation `ACCOUNT_OPENING_CANCEL`; retry cùng payload trả response cũ.
+- BFF Teller same-origin: `POST /api/account-opening/requests/{requestId}`.
+- Nút hủy inline chỉ hiển thị cho request `PENDING_APPROVAL`.
 
 ### 6.3 Enum trạng thái request
 
@@ -336,30 +346,23 @@ Nguồn tham khảo:
 | `APPROVED` | (Nội bộ khi đang xử lý; có thể không expose nếu tạo account cùng transaction) | Không |
 | `REJECTED` | Bị từ chối, có reason | Có |
 | `COMPLETED` | Đã tạo tài khoản thành công, có `accountId` | Có |
-| `CANCELLED` | Người tạo hủy (phase sau) | Có |
+| `CANCELLED` | Maker hủy request còn chờ duyệt | Có |
 | `FAILED_RETRYABLE` | (Tùy chọn) lỗi hạ tầng sau khi approve; ưu tiên giữ `PENDING_APPROVAL` + rollback | Không |
 
 ### 6.4 Idempotency & error model
 
-- Header `Idempotency-Key` bắt buộc cho `POST` tạo request và `POST` decision.
-- Lưu `(actor, operation, key, payload_hash, response_body, created_at)`; operation là `ACCOUNT_OPENING_REQUEST` hoặc `ACCOUNT_OPENING_DECISION`.
-- Response lỗi chuẩn (đề xuất theo `AccountExceptionHandler` hiện có):
-```json
-{
-  "error": "Account opening request is not pending approval",
-  "code": "INVALID_STATE",
-  "correlationId": "uuid"
-}
-```
+- Header `Idempotency-Key` bắt buộc cho `POST` tạo request, `POST` decision và `POST` cancel.
+- Lưu `(actor, operation, key, payload_hash, response_body, created_at)`; operation lần lượt là `ACCOUNT_OPENING_REQUEST`, `ACCOUNT_OPENING_DECISION` và `ACCOUNT_OPENING_CANCEL`.
+- Lỗi trả theo ProblemDetail; `AccountExceptionHandler` ánh xạ trạng thái/mã lỗi, ví dụ `ACCOUNT_OPENING.INVALID_STATE` (409), `ACCOUNT_OPENING.REQUEST_NOT_MAKER` (403) và `ACCOUNT_OPENING.REQUEST_NOT_FOUND` (404).
 - Không trả stack trace/chi tiết nội bộ/secret.
 
 ---
 
-## 7. Thiết kế dữ liệu (PROPOSED)
+## 7. Thiết kế dữ liệu (IMPLEMENTED)
 
 ### 7.1 Migration mới `services/account-service/src/main/resources/db/migration/V3__create_account_opening_workflow.sql`
 
-> Đây là DDL phác thảo; cần review trước khi đưa vào code. Không dùng FK xuyên schema; `branch_id`, `party_id` là logical reference.
+> Mô tả schema thiết kế ban đầu; workflow hiện được quản lý bằng các migration account-service V3 và V5. Không dùng FK xuyên schema; `branch_id`, `party_id` là logical reference.
 
 ```sql
 CREATE TABLE account_schema.account_opening_request (
@@ -466,9 +469,11 @@ GRANT SELECT, INSERT ON account_schema.account_opening_audit TO account_service_
 
 ---
 
-## 8. Thiết kế Authorization chi tiết (PROPOSED)
+## 8. Thiết kế Authorization chi tiết (IMPLEMENTED)
 
-### 8.1 Permission & Role Version
+### 8.1 Permission & Role Version (historical proposal)
+
+Các role/version bên dưới là phương án thiết kế ban đầu, không phải nguồn xác thực trạng thái assignment hiện tại. Role/grant thực tế cần được kiểm tra trên Identity DB và realm của môi trường chạy.
 
 Đề xuất thêm vào `identity_schema.permission_catalog` (migration identity V13+):
 
@@ -484,7 +489,7 @@ Role Version đề xuất (không sửa version đã publish — published immut
   - **Không** đưa `account:create` vào role này vì `account:create` hiện yêu cầu scope `SELF`; branch scope sẽ không hoạt động và gây hiểu nhầm.
 - `BRANCH_MANAGER` version mới gồm: `branch:read`, `account-opening:approve`, `account-opening:read`, `account-opening:request` (nếu manager cũng tạo request) và `account:manage` nếu cần quản lý trạng thái tài khoản.
   - Nếu manager tạo request thì vẫn không được tự approve request của mình (BR-007).
-- Không seed Role Assignment tự động; việc gán role/grant cho nhân viên thực hiện qua quy trình provisioning được kiểm soát (hiện provisioning API chỉ cho Identity provisioning, chưa có UI).
+- Không seed Role Assignment tự động; hiện Admin Portal có workflow Roles & Permissions maker-checker. Việc gán grant cho Teller vẫn phải được cấp theo branch scope và xác minh tại backend.
 
 ### 8.2 Employee ↔ Branch
 
@@ -681,6 +686,8 @@ flowchart TD
 - Hai approve đồng thời → một thành công, một 409; chỉ 1 account.
 - Duplicate `account_number` → rollback toàn bộ, request vẫn `PENDING_APPROVAL`, không có account mới.
 - Reject → không có account; request `REJECTED`; không thể approve lại (409).
+- Maker hủy request pending → `CANCELLED`; cùng idempotency key replay kết quả cũ và chỉ có một audit event `REQUEST_CANCELLED`.
+- Người không phải maker không hủy được request; request terminal không thể bị hủy (403/409).
 - Maker-checker violation → không đổi trạng thái request.
 - Branch mismatch → 403, không lộ request của branch khác (404/403).
 - Audit append-only: UPDATE/DELETE `account_opening_audit` bị trigger chặn.
@@ -696,16 +703,19 @@ flowchart TD
 - List/get trả masked account number; không trả dữ liệu branch khác.
 - `BANK_TELLER` draft role cũ không tự động có hiệu lực; chỉ role version PUBLISHED + assignment ACTIVE mới resolve grant.
 
-### 10.4 E2E / contract (đề xuất)
+### 10.4 E2E / contract
 
 - Internet banking self-open: customer tạo tài khoản, list thấy tài khoản mới.
 - Teller tạo request → manager approve → account xuất hiện trong list của khách; khách thấy đúng masked number/status.
 - Teller tạo request → manager reject → không có tài khoản; teller/manager xem được trạng thái REJECTED.
-- CI: thêm job frontend (lint/typecheck/test/build) nếu triển khai UI.
+- Teller maker hủy request pending → trạng thái `CANCELLED` hiển thị trong workspace.
+- Các luồng frontend/API contract có kiểm thử riêng; live E2E vẫn cần runtime và cấu hình môi trường, theo dõi tại [`plan-jan.md`](../plan-jan.md).
 
 ---
 
 ## 11. Kế hoạch triển khai theo bước (Implementation Checklist)
+
+> **Trạng thái hiện tại:** Phase 1–4 đã được triển khai trong source: account-opening API, Identity/branch authorization, Teller request UI, Admin approval UI, BFF, integration tests và runbook. Các checkbox phía dưới là kế hoạch ban đầu được lưu lại, không phải danh sách việc còn thiếu. Việc rollout/live verification và các policy ngoài MVP được theo dõi tại [`plan-jan.md`](../plan-jan.md).
 
 ### Phase 0 — Chốt quyết định & điều kiện tiên quyết
 
@@ -714,7 +724,7 @@ flowchart TD
 - [ ] Chốt cơ chế employee ↔ branch (Identity `BRANCH` grant; có cần employee profile riêng không).
 - [ ] Chốt nguồn KYC reference (`kycReference`) và customer request reference (`customerRequestReference`); ai xác minh.
 - [ ] Chốt scope Phase 1 chỉ cá nhân (INDIVIDUAL) hay mở rộng tổ chức; nếu tổ chức cần thiết kế riêng.
-- [ ] Chốt có cần endpoint customer lookup theo branch cho teller portal (hiện đang blocked) hay nhập `partyId` sau khi xác minh ngoài hệ thống.
+- [x] Customer lookup theo branch có trên Teller `/customers`; mở tài khoản liên kết Party qua lookup thay vì nhập UUID thủ công.
 - [ ] Provision Keycloak clients `core-banking-teller`, `core-banking-admin` (nếu dùng UI) + audience mapper cho account/identity; xác minh trên realm.
 - [ ] Chốt policy KYC/consent và thời hạn lưu request/audit.
 
@@ -784,41 +794,39 @@ flowchart TD
 - **AC-007**: Hai approve đồng thời chỉ tạo đúng 1 tài khoản; request còn lại nhận 409.
 - **AC-008**: Nếu tạo tài khoản lỗi (trùng số tài khoản/Party invalid/DB lỗi), toàn bộ transaction rollback; không có account mồ côi; request giữ `PENDING_APPROVAL` để retry.
 - **AC-009**: Idempotency replay trả đúng response cũ; cùng key khác payload trả 409.
-- **AC-010**: Mọi hành động tạo/duyệt/từ chối/audit đều có `correlationId`, actor, branchId; audit append-only, không sửa/xóa được.
+- **AC-010**: Mọi hành động tạo/duyệt/từ chối/hủy đều có `correlationId`, actor, branchId; audit append-only, không sửa/xóa được.
 - **AC-011**: Không có đường vòng cho IT/System Admin/Platform Admin tạo hoặc duyệt tài khoản nếu không có grant nghiệp vụ.
 - **AC-012**: Tất cả test hiện có của account-service/identity-service vẫn pass; test mới bao phủ toàn bộ ma trận quyền và edge cases.
+- **AC-013**: Maker có thể hủy request `PENDING_APPROVAL` của chính mình; người khác và mọi request terminal đều bị từ chối; retry cùng idempotency key không tạo audit lặp.
 
 ---
 
-## 13. Rủi ro & lưu ý
+## 13. Rủi ro còn lại & lưu ý
 
 | Rủi ro | Mức độ | Giảm thiểu |
 |---|---|---|
 | Dùng nhầm `account:create` scope `BRANCH` → không hoạt động hoặc phá vỡ semantics | HIGH | Tạo permission mới `account-opening:*`; giữ `account:create` cho `SELF` |
-| Không có employee-branch binding → teller thao tác sai chi nhánh | HIGH | Bắt buộc grant `BRANCH` active + validate branch-service; test negative branch |
+| Cấp hoặc thu hồi branch grant sai phạm vi → teller thao tác sai chi nhánh | HIGH | Bắt buộc grant `BRANCH` active + validate branch-service; test negative branch |
 | Gọi HTTP Party/Identity trong transaction ghi → giữ lock/rollback phức tạp | HIGH | Validate trước transaction; transaction ghi chỉ DB nội bộ |
 | Self-approval/maker-checker bị bỏ qua | HIGH | Kiểm tra `decided_by != initiator` ở service + repository; test bắt buộc |
 | Race condition hai approve cùng lúc | MEDIUM | `SELECT ... FOR UPDATE` + unique `account_number`; test concurrency |
 | Tạo tài khoản xong nhưng request update fail | HIGH | Cùng transaction; rollback toàn bộ |
 | Lộ số tài khoản/PII trong list/audit | MEDIUM | Mask list; audit không lưu full number; phân quyền branch |
-| Tài liệu/role hiện tại nói `BANK_TELLER` DRAFT | MEDIUM | Tạo role version mới, publish có kiểm soát; không sửa version cũ |
-| Token log ở frontend (`auth.ts:69`) | HIGH | Xóa log token trước khi triển khai UI; không log PII/token |
-| Không có frontend CI | MEDIUM | Thêm job lint/typecheck/test/build cho frontend |
+| KYC/eKYC, consent và retention chưa được nối với hệ thống nghiệp vụ thật | HIGH | Chốt owner/chính sách và tích hợp trước production; không coi `kycReference` là bằng chứng xác minh |
+| Keycloak, secrets và runtime live chưa được xác minh trong môi trường triển khai | HIGH | Hoàn tất preflight và cross-portal E2E trước rollout; không gửi secrets qua chat |
+| Rollout production chưa được phê duyệt | HIGH | Pilot branch, backup và migration review trước khi bật role/permission |
 
 ---
 
-## 14. Câu hỏi cần chốt trước khi code
+## 14. Quyết định ban đầu và việc còn cần chốt
 
-1. Có đồng ý tạo permission mới `account-opening:request` / `account-opening:approve` / `account-opening:read` thay vì tái sử dụng `account:create` scope `BRANCH` không?
-2. Role nào được tạo request và role nào được duyệt? (`BANK_TELLER` request; `BRANCH_MANAGER` approve? Có cho `BRANCH_MANAGER` tự tạo request không?)
-3. Nhân viên được gán chi nhánh bằng Identity `BRANCH` grant hay cần bảng employee profile riêng?
-4. Nguồn `kycReference` và `customerRequestReference` lấy từ hệ thống nào? Có cần lưu file/evidence không?
-5. Phase 1 chỉ hỗ trợ khách hàng cá nhân (INDIVIDUAL) đúng không? Tổ chức/người giám hộ để phase sau?
-6. Teller portal lấy `partyId` bằng cách nào khi customer lookup còn blocked: nhập tay sau xác minh hay cần xây thêm API customer lookup theo branch?
-7. Có cần endpoint cancel request hoặc trạng thái `FAILED_RETRYABLE` không?
-8. Có cần Admin Portal/Teller Portal UI trong cùng đợt hay chỉ backend API + tests trước?
-9. Chính sách mask account number với nhân viên: luôn mask hay cho phép xem đầy đủ theo quyền?
-10. Thời hạn lưu request/audit/idempotency và yêu cầu retention/compliance?
+Các quyết định dưới đây đã được chốt trong MVP: dùng permission riêng `account-opening:*`; Teller tạo request và approver khác người maker quyết định; employee branch scope lấy từ Identity grant; chỉ hỗ trợ khách hàng cá nhân; đã có Teller/Admin UI và customer lookup branch-scoped. Endpoint maker-only cancel cũng đã được triển khai. Không dùng danh sách này làm blocker cho implementation hiện tại.
+
+Các quyết định còn mở trước khi mở rộng/production:
+1. Nguồn `kycReference` và `customerRequestReference`, bằng chứng cần lưu và owner xác minh.
+2. Khi nào tích hợp KYC/eKYC thật, consent và chính sách retention/compliance.
+3. Chính sách hiển thị đầy đủ hay luôn mask account number theo từng vai trò.
+4. Thời hạn lưu request/audit/idempotency và phê duyệt rollout production.
 
 ---
 
@@ -849,12 +857,13 @@ flowchart TD
 
 ### 16.1 Migration & dữ liệu nền
 1. **Identity DB (`identity_schema`)**: chạy Flyway `V22__seed_account_opening_permissions.sql` bằng migrator (thêm `account-opening:{request,approve,read}`, publish `BANK_TELLER` v2 `20000000-0000-4000-8000-000000000003` và `BRANCH_MANAGER` v2 `20000000-0000-4000-8000-000000000004`).
-2. **Account DB (`account_schema`)**: `account-service` tự migrate `V3__create_account_opening_workflow.sql` khi khởi động (tạo bảng request, idempotency, append-only audit).
+2. **Account DB (`account_schema`)**: `account-service` tự migrate workflow V3 và constraint idempotency cancel ở V5 khi khởi động.
 3. **Keycloak**: realm import từ `deploy/local/keycloak/realm-core-banking.json` đã gồm `core-banking-teller` (`:3002`), `core-banking-admin` (`:3001`) với 3 audience mapper (`account-service`, `identity-service`, `identity-provisioner`), và service account `account-service-branch-reader` (audience `branch-service`, role `branch-reference-reader`).
 4. **Seed staff local**: chạy `deploy/local/seed-user-provisioning-staff.sh` với `LOCAL_BRANCH_ID=<branch-uuid>` để gán `BANK_TELLER` v2 cho `teller-01` và `BRANCH_MANAGER` v2 cho `manager-01`.
 
 ### 16.2 Quy trình nghiệp vụ
 - **Teller (Maker)** đăng nhập `http://localhost:3002/accounts/open`, nhập `partyId` (UUID `INDIVIDUAL`/`ACTIVE`), `accountNumber`, `kycReference`, `customerRequestReference`, bấm gửi → tạo `PENDING_APPROVAL` (chưa tạo tài khoản).
+- Maker có thể hủy request đang `PENDING_APPROVAL` của chính mình từ workspace Teller; thao tác yêu cầu grant `account-opening:request` và `Idempotency-Key`, chuyển request sang `CANCELLED` và ghi audit.
 - **Branch Manager (Checker)** đăng nhập `http://localhost:3001/accounts/approvals`, chọn dòng `PENDING_APPROVAL`, đối chiếu KYC rồi chọn **APPROVE** (tạo tài khoản nguyên tử + audit trong 1 TX) hoặc **REJECT** (bắt buộc nhập lý do).
 
 ### 16.3 Xử lý mã lỗi thường gặp
@@ -862,7 +871,10 @@ flowchart TD
 |---|---|---|
 | `401` | Access token hết hạn hoặc thiếu audience | Auth.js tự refresh bằng `refresh_token`; nếu refresh thất bại thì redirect `/login`. Kiểm tra audience mappers trên Keycloak. |
 | `403 ACCOUNT_OPENING.MAKER_CHECKER_VIOLATION` | Người duyệt trùng người khởi tạo | Dùng tài khoản Branch Manager khác để duyệt. |
+| `403 ACCOUNT_OPENING.REQUEST_NOT_MAKER` | Người gọi không phải maker của request | Đăng nhập đúng tài khoản tạo request; chỉ maker mới được hủy. |
 | `403` (branch grant) | User thiếu grant `account-opening:*` trên `branchId` | Kiểm tra `role_assignment` v2 và `scope_id == branchId`. |
+| `404 ACCOUNT_OPENING.REQUEST_NOT_FOUND` | Request không tồn tại hoặc không thuộc phạm vi truy cập | Kiểm tra request ID và quyền branch-scoped. |
+| `409 ACCOUNT_OPENING.INVALID_STATE` | Request đã được duyệt, từ chối hoặc hủy | Chỉ request `PENDING_APPROVAL` mới có thể bị hủy. |
 | `409 ACCOUNT_OPENING.PENDING_NUMBER_EXISTS` / `ACCOUNT.NUMBER_EXISTS` | Trùng số tài khoản đang chờ duyệt hoặc đã tồn tại | Kiểm tra danh sách hiện có, đổi số tài khoản nếu là yêu cầu mới. |
 | `409` (idempotency conflict) | Cùng `Idempotency-Key` nhưng payload khác | Tải lại trạng thái yêu cầu cũ trước khi gửi lại với key mới. |
 | `422 ACCOUNT_OPENING.BRANCH_NOT_ELIGIBLE` | Chi nhánh không tồn tại hoặc không `ACTIVE` | Kiểm tra `ACCOUNT_OPENING_BRANCH_ID` và `branch_schema.branch`. |

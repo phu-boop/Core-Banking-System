@@ -31,4 +31,15 @@ public record UserProvisioningResponse(
             ActorRef decidedBy,
             String reason,
             Instant decidedAt) {}
+
+    public UserProvisioningResponse withMaskedUsername() {
+        if (username == null || username.isBlank() || username.equals("***")) {
+            return this;
+        }
+        return new UserProvisioningResponse(
+                requestId, requestType, status, branchId, partyId, targetUserId,
+                keycloakUserId, "***", email, kycReference, customerRequestReference,
+                initiator, decision, appliedBy, appliedAt, activatedBy, activatedAt,
+                createdAt, updatedAt);
+    }
 }

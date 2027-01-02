@@ -45,6 +45,13 @@ async function readProblem(response) {
   }
 }
 
+/**
+ * @param {{env: Record<string, string | undefined>, fetchImpl: typeof fetch}} config
+ * @param {string} service
+ * @param {string} path
+ * @param {string} accessToken
+ * @param {{method?: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown, idempotencyKey?: string}} [options]
+ */
 export async function callBackendCore({ env, fetchImpl }, service, path, accessToken, options = {}) {
   const configured = env[service];
   if (!configured) return { ok: false, status: 503, error: "configuration_missing" };

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { RegistrationStatus } from "@/components/registration-status";
 
 export const metadata: Metadata = {
   title: "Đăng ký thành công — Internet Banking",
@@ -8,9 +9,9 @@ export const metadata: Metadata = {
 export default async function RegisterCompletePage({
   searchParams,
 }: {
-  searchParams: Promise<{ passwordEmail?: string }>;
+  searchParams: Promise<{ passwordEmail?: string; requestId?: string }>;
 }) {
-  const { passwordEmail } = await searchParams;
+  const { passwordEmail, requestId } = await searchParams;
   const emailSent = passwordEmail === "sent";
 
   return (
@@ -75,6 +76,7 @@ export default async function RegisterCompletePage({
             <Link className="bank-button secondary" href="/register">Đăng ký tài khoản khác</Link>
           </div>
         </section>
+        {requestId ? <RegistrationStatus requestId={requestId} /> : null}
       </div>
     </div>
   );

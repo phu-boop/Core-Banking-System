@@ -77,6 +77,8 @@ jobs:
       KEYCLOAK_ISSUER_URI: https://issuer.test/realms/banking
       KEYCLOAK_JWK_SET_URI: https://issuer.test/realms/banking/protocol/openid-connect/certs
       KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+      TRANSFER_TOKEN_AUDIENCE: transfer-service
+      PAYMENT_TOKEN_AUDIENCE: payment-service
     strategy:
       fail-fast: true
       max-parallel: 4
@@ -130,6 +132,8 @@ jobs:
       KEYCLOAK_ISSUER_URI: https://issuer.test/realms/banking
       KEYCLOAK_JWK_SET_URI: https://issuer.test/realms/banking/protocol/openid-connect/certs
       KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+      TRANSFER_TOKEN_AUDIENCE: transfer-service
+      PAYMENT_TOKEN_AUDIENCE: payment-service
     strategy:
       fail-fast: true
       max-parallel: 3
@@ -183,6 +187,8 @@ jobs:
       KEYCLOAK_ISSUER_URI: https://issuer.test/realms/banking
       KEYCLOAK_JWK_SET_URI: https://issuer.test/realms/banking/protocol/openid-connect/certs
       KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+      TRANSFER_TOKEN_AUDIENCE: transfer-service
+      PAYMENT_TOKEN_AUDIENCE: payment-service
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

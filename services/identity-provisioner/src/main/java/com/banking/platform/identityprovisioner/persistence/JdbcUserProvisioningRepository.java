@@ -250,6 +250,31 @@ public class JdbcUserProvisioningRepository implements UserProvisioningRepositor
                 record.payloadHash(), record.responseBody());
     }
 
+    @Override
+    public boolean reserveIdempotency(IdempotencyRecord record) {
+        int inserted = jdbcTemplate.update("""
+                INSERT INTO identity_schema.user_provisioning_idempotency_record
+                    (actor, operation, idempotency_key, payload_hash, response_body)
+                VALUES (?, ?, ?, ?, '{}'::jsonb)
+                ON CONFLICT (actor, operation, idempotency_key) DO NOTHING
+                """,
+                record.actor(), record.operation(), record.idempotencyKey(),
+                record.payloadHash());
+        return inserted == 1;
+    }
+
+    @Override
+    public void completeIdempotency(IdempotencyRecord record) {
+        jdbcTemplate.update("""
+                UPDATE identity_schema.user_provisioning_idempotency_record
+                SET response_body = ?::jsonb
+                WHERE actor = ? AND operation = ? AND idempotency_key = ?
+                  AND payload_hash = ?
+                """,
+                record.responseBody(), record.actor(), record.operation(),
+                record.idempotencyKey(), record.payloadHash());
+    }
+
     // ---- Steps ----
 
     @Override

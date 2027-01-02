@@ -27,6 +27,26 @@ type HealthSnapshot = {
   services: ServiceHealthItem[];
 };
 
+type OutboxItem = {
+  notificationId?: string;
+  eventId?: string;
+  notificationKey?: string;
+  eventType?: string;
+  status: string;
+  attemptCount?: number;
+  lastError?: string | null;
+  errorCode?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+type OutboxGroup = {
+  service: "notification" | "transfer";
+  items: OutboxItem[];
+  total: number;
+  error?: string;
+};
+
 function statusTone(status: ServiceStatus): "success" | "danger" | "warning" | "neutral" {
   switch (status) {
     case "UP":
@@ -65,6 +85,9 @@ export function OperationsMonitorWorkspace() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [autoSeconds, setAutoSeconds] = useState<0 | 15 | 30>(0);
+  const [outboxGroups, setOutboxGroups] = useState<OutboxGroup[]>([]);
+  const [outboxError, setOutboxError] = useState<string | null>(null);
+  const [outboxBusy, setOutboxBusy] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -105,6 +128,48 @@ export function OperationsMonitorWorkspace() {
     return () => window.clearInterval(id);
   }, [autoSeconds]);
 
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/operations/outbox?size=50", { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("outbox_unavailable");
+        const payload = await response.json() as { groups?: OutboxGroup[] };
+        if (active) {
+          setOutboxGroups(Array.isArray(payload.groups) ? payload.groups : []);
+          setOutboxError(null);
+        }
+      })
+      .catch(() => {
+        if (active) setOutboxError("Không thể tải backlog outbox.");
+      });
+    return () => { active = false; };
+  }, [refreshKey]);
+
+  async function replayOutbox(service: "notification" | "transfer", eventId: string) {
+    if (outboxBusy) return;
+    setOutboxBusy(eventId);
+    setOutboxError(null);
+    try {
+      const response = await fetch("/api/operations/outbox", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ service, eventId }),
+      });
+      if (!response.ok) {
+        setOutboxError(
+          response.status === 409
+            ? "Outbox event đã hoàn tất hoặc đang ở trạng thái không thể replay."
+            : "Không thể replay outbox event.",
+        );
+        return;
+      }
+      setRefreshKey((value) => value + 1);
+    } finally {
+      setOutboxBusy(null);
+    }
+  }
+
   return (
     <div className="provisioning-stack">
       <section className="bank-panel" aria-labelledby="ops-summary-title">
@@ -142,8 +207,8 @@ export function OperationsMonitorWorkspace() {
         </div>
 
         <p className="panel-note">
-          Kiểm tra health được thực hiện <strong>server-side</strong> qua BFF (không lộ URL nội bộ hay actuator details
-          ra trình duyệt). Chỉ số outbox backlog và replay dead-letter sẽ được nối khi hoàn thiện Phase 8.
+          Kiểm tra health và outbox được thực hiện <strong>server-side</strong> qua BFF (không lộ URL nội bộ hay actuator details
+          ra trình duyệt). Replay chỉ cho phép chuyển dòng đang pending/in-flight sang retry có kiểm soát.
         </p>
 
         {error ? (
@@ -176,6 +241,75 @@ export function OperationsMonitorWorkspace() {
         ) : loading ? (
           <div className="state-box" role="status">Đang kiểm tra trạng thái các microservices…</div>
         ) : null}
+      </section>
+
+      <section className="bank-panel" aria-labelledby="outbox-title">
+        <div className="panel-heading">
+          <h2 id="outbox-title">Outbox backlog & retry</h2>
+          <StatusBadge tone="warning">PHASE 8</StatusBadge>
+        </div>
+        {outboxError ? (
+          <div className="state-box" role="alert">
+            <p className="field-error" style={{ margin: 0 }}>{outboxError}</p>
+          </div>
+        ) : null}
+        {outboxGroups.length === 0 ? (
+          <div className="state-box">Đang tải backlog outbox…</div>
+        ) : (
+          outboxGroups.map((group) => (
+            <div key={group.service} style={{ padding: "0 22px 18px" }}>
+              <div className="panel-heading" style={{ paddingInline: 0 }}>
+                <h3>{group.service === "notification" ? "Notification Outbox" : "Transfer Event Outbox"}</h3>
+                <StatusBadge tone="neutral">{`${group.total} RECORDS`}</StatusBadge>
+              </div>
+              {group.error ? (
+                <div className="state-box"><p className="muted-note" style={{ margin: 0 }}>{group.error}</p></div>
+              ) : group.items.length === 0 ? (
+                <div className="state-box">Không có outbox event đang chờ.</div>
+              ) : (
+                <div className="data-table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Event ID</th>
+                        <th>Loại</th>
+                        <th>Trạng thái</th>
+                        <th>Lần thử</th>
+                        <th>Lỗi</th>
+                        <th>Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.items.map((item) => {
+                        const eventId = item.eventId ?? item.notificationId ?? "";
+                        const type = item.eventType ?? item.notificationKey ?? "—";
+                        return (
+                          <tr key={eventId}>
+                            <td><code>{eventId.slice(0, 8)}…</code></td>
+                            <td>{type}</td>
+                            <td><StatusBadge tone={item.status === "PUBLISHED" || item.status === "COMPLETED" ? "success" : item.status === "IN_FLIGHT" || item.status === "IN_PROGRESS" ? "warning" : "neutral"}>{item.status}</StatusBadge></td>
+                            <td>{item.attemptCount ?? "—"}</td>
+                            <td><code>{item.lastError ?? item.errorCode ?? "—"}</code></td>
+                            <td>
+                              <button
+                                className="link-button"
+                                type="button"
+                                disabled={!eventId || outboxBusy === eventId}
+                                onClick={() => void replayOutbox(group.service, eventId)}
+                              >
+                                Replay
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ))
+        )}
       </section>
 
       {snapshot ? (

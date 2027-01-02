@@ -16,6 +16,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withForbiddenRequest;
 
 class IdentityPrincipalClientTests {
@@ -27,7 +29,9 @@ class IdentityPrincipalClientTests {
         RestTemplate restTemplate = new RestTemplate();
         server = MockRestServiceServer.bindTo(restTemplate).build();
         client = new IdentityPrincipalClient(
-                restTemplate, new TransferIdentityClientProperties("https://identity.test", false));
+                restTemplate,
+                new TransferIdentityClientProperties("https://identity.test", false),
+                mock(OAuth2AuthorizedClientManager.class));
     }
 
     @Test

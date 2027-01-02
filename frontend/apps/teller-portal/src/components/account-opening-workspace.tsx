@@ -64,6 +64,8 @@ export function AccountOpeningWorkspace() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [listState, setListState] = useState<ListState>({ status: "loading" });
   const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
+  const [cancellingRequestId, setCancellingRequestId] = useState<string | null>(null);
+  const cancellationKeys = useRef<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -168,6 +170,41 @@ export function AccountOpeningWorkspace() {
       setRefreshKey((k) => k + 1);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleCancel(requestId: string) {
+    if (cancellingRequestId) return;
+    if (!window.confirm("Bạn có chắc muốn hủy yêu cầu mở tài khoản đang chờ duyệt này?")) return;
+
+    setCancellingRequestId(requestId);
+    cancellationKeys.current[requestId] ??= crypto.randomUUID();
+    try {
+      const result = await requestAccountOpeningBff(
+        `/api/account-opening/requests/${requestId}`,
+        { method: "POST", idempotencyKey: cancellationKeys.current[requestId] },
+      );
+      if (!result.ok) {
+        const message = accountOpeningErrorMessage(result.problem?.code, result.error);
+        setFormError(message);
+        toast.error(message, {
+          description: result.problem?.correlationId
+            ? `Mã tra cứu: ${result.problem.correlationId}`
+            : undefined,
+        });
+        return;
+      }
+      const rawRequest = (result.payload as { request?: unknown } | null)?.request;
+      const updated = parseAccountOpeningResponse(rawRequest);
+      if (!updated) {
+        setFormError("Phản hồi hủy yêu cầu không hợp lệ.");
+        return;
+      }
+      delete cancellationKeys.current[requestId];
+      toast.success("Đã hủy yêu cầu mở tài khoản.");
+      setRefreshKey((k) => k + 1);
+    } finally {
+      setCancellingRequestId(null);
     }
   }
 
@@ -299,6 +336,7 @@ export function AccountOpeningWorkspace() {
                   <th>Trạng thái</th>
                   <th>Account ID</th>
                   <th>Ngày tạo</th>
+                  <th>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -315,6 +353,20 @@ export function AccountOpeningWorkspace() {
                     </td>
                     <td>{item.accountId ? <code>{item.accountId.slice(0, 8)}…</code> : "—"}</td>
                     <td>{formatDate(item.createdAt)}</td>
+                    <td>
+                      {item.status === "PENDING_APPROVAL" ? (
+                        <button
+                          className="bank-button secondary"
+                          disabled={cancellingRequestId !== null}
+                          onClick={() => void handleCancel(item.requestId)}
+                          type="button"
+                        >
+                          {cancellingRequestId === item.requestId ? "Đang hủy…" : "Hủy"}
+                        </button>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
