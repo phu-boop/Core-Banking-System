@@ -45,6 +45,15 @@ public class TransferPolicyController {
         return policies.quote(operationType, amount);
     }
 
+    @GetMapping("/audit")
+    public List<TransferPolicyService.TransferPolicyAuditEntry> audit(
+            @RequestParam(required = false) String operationType,
+            @RequestParam(defaultValue = "25") int limit,
+            @AuthenticationPrincipal Jwt jwt) {
+        channelAuthorization.requirePolicyAdmin(jwt);
+        return policies.listAudit(operationType, limit);
+    }
+
     @PutMapping("/{operationType}")
     public TransferLimitPolicy update(
             @PathVariable String operationType,

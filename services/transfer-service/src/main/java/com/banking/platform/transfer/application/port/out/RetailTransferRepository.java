@@ -35,6 +35,26 @@ public interface RetailTransferRepository {
             Instant from,
             Instant to);
 
+    default List<RetailTransferRecord> findByActorIncludingDestinationAccount(
+            String actorSubject,
+            UUID ownedAccountId,
+            TransferStatus status,
+            Instant from,
+            Instant to,
+            int offset,
+            int limit) {
+        return findByActor(actorSubject, ownedAccountId, status, from, to, offset, limit);
+    }
+
+    default long countByActorIncludingDestinationAccount(
+            String actorSubject,
+            UUID ownedAccountId,
+            TransferStatus status,
+            Instant from,
+            Instant to) {
+        return countByActor(actorSubject, ownedAccountId, status, from, to);
+    }
+
     boolean isSubmittedBy(UUID transferId, String actorSubject);
 
     void updateStatus(UUID transferId, TransferStatus status, UUID ledgerJournalId);

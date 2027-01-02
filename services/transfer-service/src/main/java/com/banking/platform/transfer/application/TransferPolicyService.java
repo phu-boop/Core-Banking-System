@@ -91,6 +91,7 @@ public class TransferPolicyService {
                     "maxFeeAmount must be greater than or equal to minFeeAmount");
         }
 
+        TransferLimitPolicy before = findRequired(normalized);
         int updated = repository.updatePolicy(
                 normalized,
                 maxPerTxn.setScale(2, RoundingMode.HALF_UP),
@@ -105,7 +106,14 @@ public class TransferPolicyService {
             throw new TransferExceptions.ValidationException(
                     "Unknown operationType: " + normalized);
         }
-        return findRequired(normalized);
+        TransferLimitPolicy after = findRequired(normalized);
+        repository.recordAudit(before, after, updatedBy);
+        return after;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TransferPolicyAuditEntry> listAudit(String operationType, int limit) {
+        return repository.listAudit(operationType, limit);
     }
 
     @Transactional(readOnly = true)
@@ -214,5 +222,20 @@ public class TransferPolicyService {
             BigDecimal feeValue,
             BigDecimal minFeeAmount,
             BigDecimal maxFeeAmount) {
+    }
+
+    public record TransferPolicyAuditEntry(
+            UUID auditId,
+            String operationType,
+            BigDecimal beforeMaxPerTxnAmount,
+            BigDecimal beforeMaxDailyAmount,
+            String beforeFeeMode,
+            BigDecimal beforeFeeValue,
+            BigDecimal afterMaxPerTxnAmount,
+            BigDecimal afterMaxDailyAmount,
+            String afterFeeMode,
+            BigDecimal afterFeeValue,
+            String actorSubject,
+            Instant createdAt) {
     }
 }

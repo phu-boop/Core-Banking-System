@@ -7,9 +7,11 @@ const navigation: ChannelNavigationItem[] = [
   { href: "/accounts", label: "Tài khoản", description: "Số dư đã ghi sổ", group: "Ngân hàng số" },
   { href: "/transfers/internal", label: "Chuyển tiền", description: "Chuyển khoản nội bộ", group: "Ngân hàng số" },
   { href: "/transfers/p2p", label: "Chuyển P2P", description: "Sang khách hàng khác", group: "Ngân hàng số" },
+  { href: "/transfers/scheduled", label: "Chuyển định kỳ", description: "Lịch hẹn tự động", group: "Ngân hàng số" },
   { href: "/beneficiaries", label: "Thụ hưởng", description: "Danh bạ đã lưu", group: "Ngân hàng số" },
   { href: "/corporate", label: "Corporate", description: "Dịch vụ doanh nghiệp", group: "Ngân hàng số" },
   { href: "/corporate/organization", label: "Tổ chức DN", description: "Vai trò & mandates", group: "Ngân hàng số" },
+  { href: "/corporate/approvals", label: "Duyệt lệnh DN", description: "Checker phê duyệt", group: "Ngân hàng số" },
   {
     href: "/notifications",
     label: "Thông báo",

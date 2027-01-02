@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { signOutAction } from "@/app/actions";
 import { ChannelShell } from "@corebank/ui/channel-shell";
 import { StatusBadge } from "@corebank/ui/status-badge";
+import { AdminPendingKpis } from "@/components/admin-pending-kpis";
 import { adminCapabilities } from "@/lib/capabilities.mjs";
 import { adminNavigation } from "@/lib/navigation.mjs";
 import { redirect } from "next/navigation";
@@ -22,6 +23,7 @@ export default async function AdminHome() {
       <header className="page-heading">
         <div><p className="eyebrow">QUẢN TRỊ NGÂN HÀNG</p><h1>Năng lực quản trị</h1><p>Chỉ những công việc có API, quyền và quy trình vận hành đã xác minh mới được bật.</p></div>
       </header>
+      <AdminPendingKpis />
       <div className="capability-list">
         <Link className="capability-card" href="/user-provisioning">
           <StatusBadge tone="success">WORKFLOW</StatusBadge>

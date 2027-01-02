@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { signOutAction } from "@/app/actions";
 import { ChannelShell } from "@corebank/ui/channel-shell";
 import { StatusBadge } from "@corebank/ui/status-badge";
+import { TellerPendingKpis } from "@/components/teller-pending-kpis";
 import { tellerCapabilities } from "@/lib/capabilities.mjs";
 import { tellerNavigation } from "@/lib/navigation.mjs";
 import { redirect } from "next/navigation";
@@ -29,6 +30,7 @@ export default async function TellerHome() {
         </div>
         <StatusBadge tone="success">SCOPED BY BFF</StatusBadge>
       </section>
+      <TellerPendingKpis />
       <div className="workflow-list">
         <Link className="workflow-card" href="/user-provisioning">
           <StatusBadge tone="success">WORKFLOW</StatusBadge>

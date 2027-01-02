@@ -310,6 +310,19 @@ public class RetailTransferService {
             Instant to,
             int page,
             int size) {
+        return listByActor(actorSubject, accountId, rawStatus, from, to, page, size, null);
+    }
+
+    @Transactional(readOnly = true)
+    public RetailTransferPageResponse listByActor(
+            String actorSubject,
+            UUID accountId,
+            String rawStatus,
+            Instant from,
+            Instant to,
+            int page,
+            int size,
+            String accessToken) {
         if (page < 0 || page > 10_000) {
             throw new TransferExceptions.ValidationException("page must be between 0 and 10000");
         }
@@ -332,9 +345,22 @@ public class RetailTransferService {
             throw new TransferExceptions.ValidationException("from must not be after to");
         }
         int offset = page * size;
-        List<RetailTransferRecord> items = repository.findByActor(
-                actorSubject, accountId, status, from, to, offset, size);
-        long total = repository.countByActor(actorSubject, accountId, status, from, to);
+        boolean ownsFilteredAccount = false;
+        if (accountId != null && accessToken != null && accounts != null && identity != null) {
+            var principal = identity.get(accessToken);
+            var account = accounts.get(accountId, accessToken);
+            ownsFilteredAccount = principal != null && principal.partyId() != null
+                    && account != null && principal.partyId().equals(account.partyId());
+        }
+        List<RetailTransferRecord> items = ownsFilteredAccount
+                ? repository.findByActorIncludingDestinationAccount(
+                        actorSubject, accountId, status, from, to, offset, size)
+                : repository.findByActor(
+                        actorSubject, accountId, status, from, to, offset, size);
+        long total = ownsFilteredAccount
+                ? repository.countByActorIncludingDestinationAccount(
+                        actorSubject, accountId, status, from, to)
+                : repository.countByActor(actorSubject, accountId, status, from, to);
         return new RetailTransferPageResponse(items, page, size, total);
     }
 

@@ -1,6 +1,7 @@
 package com.banking.platform.transfer.application.port.out;
 
 import com.banking.platform.transfer.application.TransferPolicyService.TransferLimitPolicy;
+import com.banking.platform.transfer.application.TransferPolicyService.TransferPolicyAuditEntry;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -26,4 +27,10 @@ public interface TransferPolicyRepository {
     BigDecimal sumRetailUsageSince(UUID sourceAccountId, Instant since);
 
     BigDecimal sumCorporateUsageSince(UUID organizationId, String operationType, Instant since);
+
+    default void recordAudit(TransferLimitPolicy before, TransferLimitPolicy after, String actorSubject) {}
+
+    default List<TransferPolicyAuditEntry> listAudit(String operationType, int limit) {
+        return List.of();
+    }
 }

@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 export default async function ProfilePage() {
   const session = await auth();
   if (!session) redirect("/login");
+  const issuer = process.env.AUTH_KEYCLOAK_ISSUER?.replace(/\/+$/, "");
+  const accountConsoleUrl = issuer ? `${issuer}/account` : null;
   return (
     <InternetBankingShell
       activeHref="/profile"
@@ -21,7 +23,11 @@ export default async function ProfilePage() {
           </p>
         </div>
       </header>
-      <CustomerProfilePanel name={session.user?.name} email={session.user?.email} />
+      <CustomerProfilePanel
+        name={session.user?.name}
+        email={session.user?.email}
+        accountConsoleUrl={accountConsoleUrl}
+      />
     </InternetBankingShell>
   );
 }

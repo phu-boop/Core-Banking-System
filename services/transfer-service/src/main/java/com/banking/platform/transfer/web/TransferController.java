@@ -85,7 +85,8 @@ public class TransferController {
                 parseOptionalInstant(from, "from"),
                 parseOptionalInstant(to, "to"),
                 page,
-                size);
+                size,
+                jwt.getTokenValue());
     }
 
     @GetMapping("/internal/{transferId}")

@@ -698,6 +698,104 @@ class TransferRepositoryIntegrationTests {
     }
 
     @Test
+    void beneficiariesPolicyAuditAndScheduledTransfersWorkEndToEnd() throws Exception {
+        String userToken = "user-nhom-c-token";
+        String adminToken = "admin-nhom-c-token";
+        UUID userId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        UUID destAccountId = UUID.randomUUID();
+        UUID srcAccountId = UUID.randomUUID();
+        ObjectMapper mapper = new ObjectMapper();
+
+        when(jwtDecoder.decode(userToken)).thenReturn(Jwt.withTokenValue(userToken)
+                .header("alg", "none").subject("sub-user-c").claim("aud", List.of("transfer-service")).build());
+        when(identityPrincipalClient.get(userToken)).thenReturn(
+                new IdentityPrincipalClient.IdentityPrincipal(userId, UUID.randomUUID(), List.of()));
+
+        when(jwtDecoder.decode(adminToken)).thenReturn(Jwt.withTokenValue(adminToken)
+                .header("alg", "none").subject("sub-admin-c").claim("aud", List.of("transfer-service")).build());
+        when(identityPrincipalClient.get(adminToken)).thenReturn(
+                new IdentityPrincipalClient.IdentityPrincipal(adminId, null, List.of(
+                        new IdentityPrincipalClient.IdentityPrincipal.Grant("transfer-policy:manage", "SYSTEM", "ALL"))));
+
+        // 1. Beneficiaries CRUD (V7)
+        HttpHeaders userHeaders = new HttpHeaders();
+        userHeaders.setBearerAuth(userToken);
+        userHeaders.set("Content-Type", "application/json");
+        ResponseEntity<String> benCreated = restTemplate.exchange(
+                "/v1/beneficiaries", HttpMethod.POST,
+                new HttpEntity<>(Map.of(
+                        "nickname", "Ban A",
+                        "beneficiaryType", "INTERNAL",
+                        "destinationReference", destAccountId.toString()), userHeaders),
+                String.class);
+        assertThat(benCreated.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String beneficiaryId = mapper.readTree(benCreated.getBody()).path("beneficiaryId").asText();
+
+        ResponseEntity<String> benPatched = restTemplate.exchange(
+                "/v1/beneficiaries/" + beneficiaryId, HttpMethod.PATCH,
+                new HttpEntity<>(Map.of(
+                        "nickname", "Ban A Updated",
+                        "beneficiaryType", "INTERNAL",
+                        "destinationReference", destAccountId.toString()), userHeaders),
+                String.class);
+        assertThat(benPatched.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(mapper.readTree(benPatched.getBody()).path("nickname").asText()).isEqualTo("Ban A Updated");
+
+        ResponseEntity<Void> benDeleted = restTemplate.exchange(
+                "/v1/beneficiaries/" + beneficiaryId, HttpMethod.DELETE,
+                new HttpEntity<>(userHeaders), Void.class);
+        assertThat(benDeleted.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        // 2. TransferPolicy update denied for regular user, allowed for admin + audit recorded (V8 + V9)
+        HttpHeaders adminHeaders = new HttpHeaders();
+        adminHeaders.setBearerAuth(adminToken);
+        adminHeaders.set("Content-Type", "application/json");
+        Map<String, Object> updatePolicy = Map.of(
+                "maxPerTxnAmount", 120000000,
+                "maxDailyAmount", 600000000,
+                "feeMode", "FIXED",
+                "feeValue", 0,
+                "minFeeAmount", 0,
+                "maxFeeAmount", 0);
+        ResponseEntity<String> policyDenied = restTemplate.exchange(
+                "/v1/transfer-policies/INTERNAL", HttpMethod.PUT,
+                new HttpEntity<>(updatePolicy, userHeaders), String.class);
+        assertThat(policyDenied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<String> policyOk = restTemplate.exchange(
+                "/v1/transfer-policies/INTERNAL", HttpMethod.PUT,
+                new HttpEntity<>(updatePolicy, adminHeaders), String.class);
+        assertThat(policyOk.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        ResponseEntity<String> policyAudit = restTemplate.exchange(
+                "/v1/transfer-policies/audit?operationType=INTERNAL", HttpMethod.GET,
+                new HttpEntity<>(adminHeaders), String.class);
+        assertThat(policyAudit.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(mapper.readTree(policyAudit.getBody()).size()).isGreaterThanOrEqualTo(1);
+
+        // 3. Scheduled Transfer CRUD (V10)
+        ResponseEntity<String> schedCreated = restTemplate.exchange(
+                "/v1/scheduled-transfers", HttpMethod.POST,
+                new HttpEntity<>(Map.of(
+                        "sourceAccountId", srcAccountId.toString(),
+                        "destinationAccountId", destAccountId.toString(),
+                        "amount", 100000,
+                        "frequency", "MONTHLY",
+                        "nextRunDate", "2027-02-01",
+                        "note", "Tien nha"), userHeaders),
+                String.class);
+        assertThat(schedCreated.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String scheduleId = mapper.readTree(schedCreated.getBody()).path("scheduleId").asText();
+
+        ResponseEntity<String> schedPaused = restTemplate.exchange(
+                "/v1/scheduled-transfers/" + scheduleId + "/status", HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("status", "PAUSED"), userHeaders), String.class);
+        assertThat(schedPaused.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(mapper.readTree(schedPaused.getBody()).path("status").asText()).isEqualTo("PAUSED");
+    }
+
+    @Test
     void applicationRoleCannotCreateDatabaseObjectsOrReadFlywayHistory() throws SQLException {
         assertPermissionDenied("CREATE SCHEMA transfer_app_probe");
         assertPermissionDenied(

@@ -16,7 +16,15 @@ type IdentityProfile = {
   grants?: Grant[];
 };
 
-export function CustomerProfilePanel({ name, email }: { name?: string | null; email?: string | null }) {
+export function CustomerProfilePanel({
+  name,
+  email,
+  accountConsoleUrl,
+}: {
+  name?: string | null;
+  email?: string | null;
+  accountConsoleUrl?: string | null;
+}) {
   const [profile, setProfile] = useState<IdentityProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,6 +63,18 @@ export function CustomerProfilePanel({ name, email }: { name?: string | null; em
           <div><p className="muted-note">Tên hiển thị</p><strong>{name ?? "—"}</strong></div>
           <div><p className="muted-note">Email</p><strong>{email ?? "—"}</strong></div>
         </div>
+        {accountConsoleUrl ? (
+          <div className="form-actions" style={{ padding: "0 22px 18px" }}>
+            <a
+              className="bank-button secondary"
+              href={accountConsoleUrl}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              Đổi mật khẩu & Quản lý bảo mật (Keycloak)
+            </a>
+          </div>
+        ) : null}
       </section>
 
       <section className="bank-panel" aria-labelledby="profile-identity-title">

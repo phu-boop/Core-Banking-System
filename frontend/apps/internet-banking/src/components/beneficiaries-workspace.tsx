@@ -28,6 +28,7 @@ export function BeneficiariesWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -55,14 +56,25 @@ export function BeneficiariesWorkspace() {
     };
   }, [refreshKey]);
 
+  function startEdit(item: Beneficiary) {
+    setEditingId(item.beneficiaryId);
+    setNickname(item.nickname);
+    setBeneficiaryType(item.beneficiaryType);
+    setDestinationReference(item.destinationReference);
+    setBankCode(item.bankCode ?? "");
+    setError(null);
+    setNotice(null);
+  }
+
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setNotice(null);
     setBusy(true);
     try {
-      const response = await fetch("/api/beneficiaries", {
-        method: "POST",
+      const target = editingId ? `/api/beneficiaries/${editingId}` : "/api/beneficiaries";
+      const response = await fetch(target, {
+        method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         cache: "no-store",
@@ -81,10 +93,11 @@ export function BeneficiariesWorkspace() {
         );
         return;
       }
+      setEditingId(null);
       setNickname("");
       setDestinationReference("");
       setBankCode("");
-      setNotice("Đã lưu người thụ hưởng vào danh bạ.");
+      setNotice(editingId ? "Đã cập nhật người thụ hưởng." : "Đã lưu người thụ hưởng vào danh bạ.");
       setLoading(true);
       setRefreshKey((value) => value + 1);
     } finally {
@@ -182,8 +195,22 @@ export function BeneficiariesWorkspace() {
           </div>
           <div className="form-actions">
             <button className="bank-button" disabled={busy} type="submit">
-              Lưu người thụ hưởng
+              {editingId ? "Cập nhật người thụ hưởng" : "Lưu người thụ hưởng"}
             </button>
+            {editingId ? (
+              <button
+                className="bank-button secondary"
+                type="button"
+                onClick={() => {
+                  setEditingId(null);
+                  setNickname("");
+                  setDestinationReference("");
+                  setBankCode("");
+                }}
+              >
+                Hủy sửa
+              </button>
+            ) : null}
           </div>
         </form>
       </section>
@@ -233,6 +260,14 @@ export function BeneficiariesWorkspace() {
                       </button>
                     </td>
                     <td>
+                      <button
+                        className="link-button"
+                        disabled={busy}
+                        onClick={() => startEdit(item)}
+                        type="button"
+                      >
+                        Sửa
+                      </button>{" · "}
                       <button
                         className="link-button"
                         disabled={busy}

@@ -114,6 +114,86 @@ public class JdbcRetailTransferRepository implements RetailTransferRepository {
         return count == null ? 0L : count;
     }
 
+    @Override
+    public List<RetailTransferRecord> findByActorIncludingDestinationAccount(
+            String actorSubject,
+            UUID ownedAccountId,
+            TransferStatus status,
+            Instant from,
+            Instant to,
+            int offset,
+            int limit) {
+        List<Object> params = new ArrayList<>();
+        String where = buildIncomingOrActorWhere(actorSubject, ownedAccountId, status, from, to, params);
+        params.add(limit);
+        params.add(offset);
+        String sql = """
+                SELECT rt.transfer_id, rt.transaction_id, rt.operation_type,
+                       rt.source_account_id, rt.destination_account_id,
+                       rt.processing_branch_id, rt.amount, rt.currency,
+                       rt.status, rt.ledger_journal_id, rt.failure_code,
+                       rt.correlation_id, rt.created_at, rt.updated_at
+                FROM transfer_schema.retail_transfer rt
+                """ + where + " ORDER BY rt.created_at DESC, rt.transfer_id DESC LIMIT ? OFFSET ?";
+        return jdbc.query(sql, (rs, rowNum) -> map(rs), params.toArray());
+    }
+
+    @Override
+    public long countByActorIncludingDestinationAccount(
+            String actorSubject,
+            UUID ownedAccountId,
+            TransferStatus status,
+            Instant from,
+            Instant to) {
+        List<Object> params = new ArrayList<>();
+        String where = buildIncomingOrActorWhere(actorSubject, ownedAccountId, status, from, to, params);
+        String sql = "SELECT count(*) FROM transfer_schema.retail_transfer rt " + where;
+        Long count = jdbc.queryForObject(sql, Long.class, params.toArray());
+        return count == null ? 0L : count;
+    }
+
+    private String buildIncomingOrActorWhere(
+            String actorSubject,
+            UUID ownedAccountId,
+            TransferStatus status,
+            Instant from,
+            Instant to,
+            List<Object> params) {
+        StringBuilder where = new StringBuilder("""
+                WHERE (
+                    rt.source_account_id = ?
+                    OR rt.destination_account_id = ?
+                    OR (
+                        EXISTS (
+                            SELECT 1
+                            FROM transfer_schema.retail_transfer_idempotency i
+                            WHERE i.transfer_id = rt.transfer_id
+                              AND i.actor_subject = ?
+                        )
+                        AND (rt.source_account_id = ? OR rt.destination_account_id = ?)
+                    )
+                )
+                """);
+        params.add(ownedAccountId);
+        params.add(ownedAccountId);
+        params.add(actorSubject);
+        params.add(ownedAccountId);
+        params.add(ownedAccountId);
+        if (status != null) {
+            where.append(" AND rt.status = ?");
+            params.add(status.name());
+        }
+        if (from != null) {
+            where.append(" AND rt.created_at >= ?");
+            params.add(Timestamp.from(from));
+        }
+        if (to != null) {
+            where.append(" AND rt.created_at <= ?");
+            params.add(Timestamp.from(to));
+        }
+        return where.toString();
+    }
+
     private String buildActorWhere(
             String actorSubject,
             UUID accountId,

@@ -117,6 +117,22 @@ class ReportingRepositoryIntegrationTests {
     }
 
     @Test
+    void listExportsReturnsNewestFirstScopedByReportType() {
+        repository.insertExport("ACCOUNT", new ExportRequest(
+                "exp-acc-1", "org-1", null, null, null, from, to, "CSV"));
+        repository.insertExport("TRANSACTION", new ExportRequest(
+                "exp-txn-1", "org-1", null, null, null, from, to, "JSON"));
+        repository.insertExport("ACCOUNT", new ExportRequest(
+                "exp-acc-2", "org-1", null, null, null, from, to, "CSV"));
+
+        var accountJobs = repository.listExports("ACCOUNT", 10);
+        assertThat(accountJobs).hasSize(2);
+        assertThat(accountJobs.get(0).exportKey()).isEqualTo("exp-acc-2");
+        assertThat(accountJobs.get(1).exportKey()).isEqualTo("exp-acc-1");
+        assertThat(repository.listExports("TRANSACTION", 10)).hasSize(1);
+    }
+
+    @Test
     void processedEventsTableEnforcesConsumerScopedIdempotency() {
         String eventId = UUID.randomUUID().toString();
         jdbc.update("""

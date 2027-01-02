@@ -196,5 +196,26 @@
 - [x] **#12 Tạo/gửi thử thông báo thủ công (`admin-portal` `/notifications` `POST /internal/notifications`)** — thêm BFF `POST /api/notifications` và form tạo thông báo thủ công *(chờ commit)*
 
 ### Wave 3 — Chất lượng & Live E2E
-- [x] **#13 Integration tests (Testcontainers)** — đã chạy tuần tự `mvn verify` PASS cả 5 service: `transfer-service`, `account-service`, `branch-service`, `reporting-service`, `party-service` (xác minh toàn bộ migration `V2`, `V7`, `V8`) *(chờ commit)*
+- [x] **#13 Integration tests (Testcontainers)** — đã chạy tuần tự `mvn verify` PASS cả 5 service: `transfer-service`, `account-service`, `branch-service`, `reporting-service`, `party-service` (xác minh toàn bộ migration `V2`, `V7`, `V8`) *(đã commit `7db0da4`)*
 - [ ] **#14 Live E2E smoke test xuyên 3 portal** (điền 3 secret `cash-service/.env`, đồng bộ Keycloak `:8180`, cấp `transfer-policy:manage`)
+
+---
+
+## Đợt cải tiến tiếp theo (sau commit `7db0da4`)
+
+### Nhóm A — Vá trải nghiệm thật cho các luồng đã có
+- [x] **#1 Hiển thị giao dịch P2P *nhận tiền* (Incoming)** — mở rộng query lịch sử theo `accountId` sở hữu (check ownership qua `account-service`) và hiển thị chiều Tiền vào (+)/Tiền ra (-) *(chờ commit)*
+- [x] **#2 Duyệt lệnh DN trên `internet-banking` (`/corporate/approvals`)** — nối `approval-requests` (`GET`, `/decisions`) cho checker DN *(chờ commit)*
+- [x] **#3 Sửa người thụ hưởng (`PATCH /v1/beneficiaries/{id}`)** — backend + BFF + sửa inline trên `/beneficiaries` *(chờ commit)*
+- [x] **#4 Audit before/after khi sửa Hạn mức & Phí** — migration `V9__create_transfer_policy_audit.sql` + `GET /v1/transfer-policies/audit` + bảng lịch sử trên `admin-portal /limits` *(chờ commit)*
+- [x] **#5 Liên kết bảo mật tài khoản trên `/profile`** — nút đổi mật khẩu / quản lý phiên sang Keycloak Account Console *(chờ commit)*
+
+### Nhóm B — Tính năng ngân hàng số mới (MVP-compatible, VND)
+- [x] **#6 Dashboard KPI thực tế (`admin-portal` `/` & `teller-portal` `/`)** — đếm real-time yêu cầu chờ duyệt và trạng thái quỹ tiền mặt *(chờ commit)*
+- [ ] **#7 Thông báo P2P nhận tiền & chuyển thành công (In-app)** *(deferred: cần Kafka event mới hoặc Phase 8 outbox)*
+- [x] **#8 Chuyển tiền định kỳ / hẹn giờ (Scheduled / Standing Orders)** — migration `V10__create_scheduled_transfers.sql`, `ScheduledTransferController`, BFF & UI `internet-banking /transfers/scheduled` *(chờ commit)*
+- [x] **#9 Mã QR nhận tiền nội bộ (Internal QR)** — mã payload `CBS-PAY|accountId|amount|VND` & deep-link P2P trên `/accounts/[accountId]` + nút nạp mã nhanh trên `/transfers/p2p` *(chờ commit)*
+
+### Nhóm C — Test chuyên biệt & Live E2E
+- [x] **#10 Integration tests chuyên biệt** — đã bổ sung & chạy PASS trên Testcontainers: `Beneficiaries` (`POST/PATCH/DELETE`), `TransferPolicy` (`403`/`200`) + `audit` (`V8`/`V9`), `ScheduledTransfers` (`V10`), `GET /v1/customers/duplicates`, và `listExports` *(chờ commit)*
+- [ ] **#11 Live E2E smoke test xuyên 3 portal**

@@ -563,6 +563,36 @@ class PartyEndpointIntegrationTests {
     }
 
     @Test
+    void duplicatesEndpointFindsCaseInsensitiveSoftMatchesWithinAuthorizedBranch() throws Exception {
+        UUID branchA = UUID.fromString("a8986a90-7d56-4e69-bf56-4819347adc49");
+        UUID branchB = UUID.fromString("b8986a90-7d56-4e69-bf56-4819347adc49");
+        UUID partyInA = UUID.randomUUID();
+        UUID partyInB = UUID.randomUUID();
+        insertLookupParty(partyInA, "INDIVIDUAL", "ACTIVE", "Nguyen Van Duplicate", branchA);
+        insertLookupParty(partyInB, "INDIVIDUAL", "ACTIVE", "Nguyen Van Duplicate", branchB);
+
+        when(jwtDecoder.decode("dup-teller")).thenReturn(jwt("dup-teller", "teller-dup", List.of()));
+        when(identityPrincipalClient.currentPrincipal("dup-teller")).thenReturn(
+                new IdentityPrincipal(UUID.randomUUID(), null, List.of(
+                        new IdentityGrant("party:lookup", "BRANCH", branchA.toString()))));
+
+        ResponseEntity<String> ok = restTemplate.exchange(
+                "/v1/customers/duplicates?branchId=" + branchA
+                        + "&partyType=INDIVIDUAL&displayName=nguyen van duplicate",
+                HttpMethod.GET, bearerEntity("dup-teller"), String.class);
+        assertThat(ok.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode root = objectMapper.readTree(ok.getBody());
+        assertThat(root.path("total").asInt()).isEqualTo(1);
+        assertThat(root.path("items").get(0).path("partyId").asText()).isEqualTo(partyInA.toString());
+
+        ResponseEntity<String> forbidden = restTemplate.exchange(
+                "/v1/customers/duplicates?branchId=" + branchB
+                        + "&partyType=INDIVIDUAL&displayName=Nguyen Van Duplicate",
+                HttpMethod.GET, bearerEntity("dup-teller"), String.class);
+        assertThat(forbidden.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
     void branchLookupRejectsInvalidLimitAndHandlesIdentityUnavailable() throws Exception {
         UUID branchA = UUID.fromString("a8986a90-7d56-4e69-bf56-4819347adc49");
         when(jwtDecoder.decode("lookup-ok")).thenReturn(jwt("lookup-ok", "teller", List.of()));

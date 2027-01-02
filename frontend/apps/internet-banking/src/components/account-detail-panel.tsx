@@ -18,6 +18,8 @@ export function AccountDetailPanel({ accountId }: { accountId: string }) {
   const [history, setHistory] = useState<RetailHistoryItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [shareAmount, setShareAmount] = useState("");
+  const [copiedShare, setCopiedShare] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -99,8 +101,56 @@ export function AccountDetailPanel({ accountId }: { accountId: string }) {
         </div>
         <div className="form-actions" style={{ padding: "0 22px 20px", flexWrap: "wrap" }}>
           <Link className="bank-button" href="/transfers/internal">Chuyển tiền nội bộ</Link>
+          <Link className="bank-button secondary" href="/transfers/p2p">Chuyển P2P</Link>
           <Link className="bank-button secondary" href="/transactions">Xem toàn bộ lịch sử</Link>
           <Link className="bank-button secondary" href="/accounts">Quay lại danh sách</Link>
+        </div>
+      </section>
+
+      <section className="bank-panel" aria-labelledby="account-receive-payload-title">
+        <div className="panel-heading">
+          <h2 id="account-receive-payload-title">Mã nhận tiền nội bộ (P2P Payload)</h2>
+          <StatusBadge tone="neutral">INTERNAL</StatusBadge>
+        </div>
+        <div className="bank-form" style={{ display: "grid", gap: 10 }}>
+          <label>
+            Số tiền đề nghị (VND, tùy chọn)
+            <input
+              inputMode="decimal"
+              value={shareAmount}
+              onChange={(e) => setShareAmount(e.target.value)}
+              placeholder="vd: 200000"
+            />
+          </label>
+          <code style={{ wordBreak: "break-all" }}>
+            {`CBS-PAY|${account.accountId}|${shareAmount.trim() || "0"}|VND`}
+          </code>
+          <div className="form-actions">
+            <button
+              className="bank-button secondary"
+              type="button"
+              onClick={() => {
+                const payload = `CBS-PAY|${account.accountId}|${shareAmount.trim() || "0"}|VND`;
+                void navigator.clipboard?.writeText(payload);
+                setCopiedShare(true);
+                setTimeout(() => setCopiedShare(false), 2000);
+              }}
+            >
+              {copiedShare ? "Đã sao chép mã" : "Sao chép mã nhận tiền"}
+            </button>
+            <button
+              className="bank-button secondary"
+              type="button"
+              onClick={() => {
+                const link = `${window.location.origin}/transfers/p2p?to=${account.accountId}${shareAmount.trim() ? `&amount=${encodeURIComponent(shareAmount.trim())}` : ""}`;
+                void navigator.clipboard?.writeText(link);
+                setCopiedShare(true);
+                setTimeout(() => setCopiedShare(false), 2000);
+              }}
+            >
+              Sao chép liên kết P2P
+            </button>
+          </div>
         </div>
       </section>
 

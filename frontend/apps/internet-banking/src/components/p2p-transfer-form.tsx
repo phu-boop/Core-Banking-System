@@ -34,6 +34,7 @@ export function P2pTransferForm() {
   const [sourceId, setSourceId] = useState("");
   const [destinationId, setDestinationId] = useState("");
   const [amount, setAmount] = useState("");
+  const [payloadInput, setPayloadInput] = useState("");
   const [recipient, setRecipient] = useState<RecipientSummary | null>(null);
   const [feeQuote, setFeeQuote] = useState<FeeQuote | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,6 +44,9 @@ export function P2pTransferForm() {
 
   useEffect(() => {
     let active = true;
+    const params = new URLSearchParams(window.location.search);
+    const toParam = params.get("to")?.trim();
+    const amountParam = params.get("amount")?.trim();
     void fetch("/api/accounts", { cache: "no-store" })
       .then(async (res) => {
         if (!active || !res.ok) return;
@@ -51,6 +55,8 @@ export function P2pTransferForm() {
           const vnd = parsed.filter((a) => a.status === "ACTIVE" && a.currency === "VND");
           setAccounts(vnd);
           if (vnd.length > 0) setSourceId(vnd[0].accountId);
+          if (toParam) setDestinationId(toParam);
+          if (amountParam) setAmount(amountParam);
         }
       })
       .catch(() => {});
@@ -203,6 +209,34 @@ export function P2pTransferForm() {
                 </option>
               ))}
             </select>
+          </label>
+          <label className="full-row">
+            Dán mã nhận tiền nhanh (<code>CBS-PAY|accountId|amount|VND</code>)
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <input
+                style={{ flex: "1 1 300px" }}
+                value={payloadInput}
+                onChange={(e) => setPayloadInput(e.target.value)}
+                placeholder="CBS-PAY|...|...|VND"
+              />
+              <button
+                className="bank-button secondary"
+                type="button"
+                onClick={() => {
+                  const parts = payloadInput.trim().split("|");
+                  if (parts[0] === "CBS-PAY" && parts[1]) {
+                    setDestinationId(parts[1].trim());
+                    if (parts[2] && Number(parts[2]) > 0) setAmount(parts[2].trim());
+                    setRecipient(null);
+                    setError(null);
+                  } else {
+                    setError("Mã nhận tiền không đúng định dạng CBS-PAY|accountId|amount|VND.");
+                  }
+                }}
+              >
+                Nạp từ mã
+              </button>
+            </div>
           </label>
           <label className="full-row">
             Account UUID người nhận

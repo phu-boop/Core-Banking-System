@@ -17,6 +17,21 @@ type LimitPolicy = {
   updatedAt: string;
 };
 
+type PolicyAuditEntry = {
+  auditId: string;
+  operationType: string;
+  beforeMaxPerTxnAmount: number;
+  beforeMaxDailyAmount: number;
+  beforeFeeMode: string;
+  beforeFeeValue: number;
+  afterMaxPerTxnAmount: number;
+  afterMaxDailyAmount: number;
+  afterFeeMode: string;
+  afterFeeValue: number;
+  actorSubject: string;
+  createdAt: string;
+};
+
 function formatVnd(value: number | null): string {
   if (value === null || Number.isNaN(value)) return "—";
   return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(value)} VND`;
@@ -42,7 +57,20 @@ export function TransferLimitsWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [auditEntries, setAuditEntries] = useState<PolicyAuditEntry[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/transfer-policies/audit", { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => {
+        if (!active || !response.ok) return;
+        const data = (await response.json()) as unknown;
+        if (active && Array.isArray(data)) setAuditEntries(data as PolicyAuditEntry[]);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [refreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -233,6 +261,49 @@ export function TransferLimitsWorkspace() {
           </form>
         </section>
       ) : null}
+
+      <section className="bank-panel" aria-labelledby="limits-audit-title">
+        <div className="panel-heading">
+          <h2 id="limits-audit-title">Lịch sử thay đổi chính sách (Before / After)</h2>
+          <StatusBadge tone="neutral">{`${auditEntries.length} BẢN GHI`}</StatusBadge>
+        </div>
+        {auditEntries.length === 0 ? (
+          <div className="state-box">Chưa có thay đổi nào được ghi nhận.</div>
+        ) : (
+          <div className="data-table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Thời điểm</th>
+                  <th>Loại</th>
+                  <th>Hạn mức trước → sau</th>
+                  <th>Phí trước → sau</th>
+                  <th>Người sửa</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditEntries.map((entry) => (
+                  <tr key={entry.auditId}>
+                    <td>{formatDate(entry.createdAt)}</td>
+                    <td><strong>{entry.operationType}</strong></td>
+                    <td>
+                      {formatVnd(entry.beforeMaxPerTxnAmount)} / {formatVnd(entry.beforeMaxDailyAmount)}
+                      {" → "}
+                      <strong>{formatVnd(entry.afterMaxPerTxnAmount)} / {formatVnd(entry.afterMaxDailyAmount)}</strong>
+                    </td>
+                    <td>
+                      {entry.beforeFeeMode} {entry.beforeFeeValue}
+                      {" → "}
+                      <strong>{entry.afterFeeMode} {entry.afterFeeValue}</strong>
+                    </td>
+                    <td><code>{entry.actorSubject}</code></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

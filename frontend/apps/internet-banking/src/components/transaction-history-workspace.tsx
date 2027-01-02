@@ -341,6 +341,7 @@ export function TransactionHistoryWorkspace() {
                   <thead>
                     <tr>
                       <th>Thời gian</th>
+                      <th>Chiều</th>
                       <th>Tài khoản nguồn</th>
                       <th>Tài khoản đích</th>
                       <th>Số tiền</th>
@@ -349,12 +350,19 @@ export function TransactionHistoryWorkspace() {
                     </tr>
                   </thead>
                   <tbody>
-                    {state.data.items.map((item) => (
+                    {state.data.items.map((item) => {
+                      const isIncoming = accountMap.has(item.destinationAccountId) && !accountMap.has(item.sourceAccountId);
+                      return (
                       <tr key={item.transferId}>
                         <td>{formatDateTime(item.createdAt)}</td>
+                        <td>
+                          <StatusBadge tone={isIncoming ? "success" : "neutral"}>
+                            {isIncoming ? "Tiền vào (+)" : "Tiền ra (-)"}
+                          </StatusBadge>
+                        </td>
                         <td>{accountLabel(item.sourceAccountId, accountMap)}</td>
                         <td>{accountLabel(item.destinationAccountId, accountMap)}</td>
-                        <td><strong>{formatVnd(item.amount)}</strong></td>
+                        <td><strong>{isIncoming ? "+" : ""}{formatVnd(item.amount)}</strong></td>
                         <td>
                           <StatusBadge tone={retailHistoryStatusTone(item.status)}>
                             {retailHistoryStatusLabel(item.status)}
@@ -371,7 +379,8 @@ export function TransactionHistoryWorkspace() {
                           </Link>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

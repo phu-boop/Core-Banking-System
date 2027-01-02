@@ -1,6 +1,7 @@
 package com.banking.platform.transfer.persistence;
 
 import com.banking.platform.transfer.application.TransferPolicyService.TransferLimitPolicy;
+import com.banking.platform.transfer.application.TransferPolicyService.TransferPolicyAuditEntry;
 import com.banking.platform.transfer.application.port.out.TransferPolicyRepository;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -119,5 +120,79 @@ public class JdbcTransferPolicyRepository implements TransferPolicyRepository {
                   AND created_at >= ?
                 """, BigDecimal.class, organizationId, operationType, Timestamp.from(since));
         return total == null ? BigDecimal.ZERO : total;
+    }
+
+    @Override
+    public void recordAudit(TransferLimitPolicy before, TransferLimitPolicy after, String actorSubject) {
+        jdbc.update("""
+                INSERT INTO transfer_schema.transfer_limit_policy_audit (
+                    audit_id, operation_type,
+                    before_max_per_txn_amount, before_max_daily_amount, before_fee_mode, before_fee_value,
+                    after_max_per_txn_amount, after_max_daily_amount, after_fee_mode, after_fee_value,
+                    actor_subject, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                UUID.randomUUID(),
+                after.operationType(),
+                before.maxPerTxnAmount(),
+                before.maxDailyAmount(),
+                before.feeMode(),
+                before.feeValue(),
+                after.maxPerTxnAmount(),
+                after.maxDailyAmount(),
+                after.feeMode(),
+                after.feeValue(),
+                actorSubject,
+                Timestamp.from(Instant.now()));
+    }
+
+    @Override
+    public List<TransferPolicyAuditEntry> listAudit(String operationType, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 100));
+        if (operationType != null && !operationType.isBlank()) {
+            return jdbc.query("""
+                    SELECT audit_id, operation_type,
+                           before_max_per_txn_amount, before_max_daily_amount, before_fee_mode, before_fee_value,
+                           after_max_per_txn_amount, after_max_daily_amount, after_fee_mode, after_fee_value,
+                           actor_subject, created_at
+                    FROM transfer_schema.transfer_limit_policy_audit
+                    WHERE operation_type = ?
+                    ORDER BY created_at DESC
+                    LIMIT ?
+                    """, (rs, rowNum) -> new TransferPolicyAuditEntry(
+                    rs.getObject("audit_id", UUID.class),
+                    rs.getString("operation_type"),
+                    rs.getBigDecimal("before_max_per_txn_amount"),
+                    rs.getBigDecimal("before_max_daily_amount"),
+                    rs.getString("before_fee_mode"),
+                    rs.getBigDecimal("before_fee_value"),
+                    rs.getBigDecimal("after_max_per_txn_amount"),
+                    rs.getBigDecimal("after_max_daily_amount"),
+                    rs.getString("after_fee_mode"),
+                    rs.getBigDecimal("after_fee_value"),
+                    rs.getString("actor_subject"),
+                    rs.getTimestamp("created_at").toInstant()), operationType.trim().toUpperCase(), safeLimit);
+        }
+        return jdbc.query("""
+                SELECT audit_id, operation_type,
+                       before_max_per_txn_amount, before_max_daily_amount, before_fee_mode, before_fee_value,
+                       after_max_per_txn_amount, after_max_daily_amount, after_fee_mode, after_fee_value,
+                       actor_subject, created_at
+                FROM transfer_schema.transfer_limit_policy_audit
+                ORDER BY created_at DESC
+                LIMIT ?
+                """, (rs, rowNum) -> new TransferPolicyAuditEntry(
+                rs.getObject("audit_id", UUID.class),
+                rs.getString("operation_type"),
+                rs.getBigDecimal("before_max_per_txn_amount"),
+                rs.getBigDecimal("before_max_daily_amount"),
+                rs.getString("before_fee_mode"),
+                rs.getBigDecimal("before_fee_value"),
+                rs.getBigDecimal("after_max_per_txn_amount"),
+                rs.getBigDecimal("after_max_daily_amount"),
+                rs.getString("after_fee_mode"),
+                rs.getBigDecimal("after_fee_value"),
+                rs.getString("actor_subject"),
+                rs.getTimestamp("created_at").toInstant()), safeLimit);
     }
 }
