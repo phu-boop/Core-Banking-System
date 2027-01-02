@@ -6,6 +6,27 @@ import {
 import { callReportingService, jsonNoStore, reportingErrorResponse } from "@/lib/reporting-api";
 import { getServerAccessToken, isSameOriginMutation } from "@/lib/server-session";
 
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ reportType: string }> },
+) {
+  const token = await getServerAccessToken();
+  if (!token) return jsonNoStore({ error: "unauthorized" }, 401);
+
+  const { reportType } = await params;
+  const normalized = normalizeReportType(reportType);
+  if (!normalized) return jsonNoStore({ error: "validation_failed" }, 400);
+
+  const rawLimit = Number(new URL(request.url).searchParams.get("limit") ?? "20");
+  const limit = Number.isInteger(rawLimit) && rawLimit >= 1 && rawLimit <= 100 ? rawLimit : 20;
+  const result = await callReportingService(
+    `/v1/reports/${normalized}/exports?limit=${limit}`,
+    token,
+  );
+  if (!result.ok) return reportingErrorResponse(result);
+  return jsonNoStore({ items: Array.isArray(result.payload) ? result.payload : [] }, 200);
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ reportType: string }> },

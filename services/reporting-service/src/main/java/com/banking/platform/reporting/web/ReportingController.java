@@ -49,6 +49,15 @@ public class ReportingController {
                 org, acc, branch, ch, from, to, page, pageSize));
     }
 
+    @GetMapping("/v1/reports/{reportType}/exports")
+    public java.util.List<ExportJob> listExports(
+            @PathVariable String reportType,
+            @RequestParam(defaultValue = "20") int limit,
+            @AuthenticationPrincipal Jwt jwt) {
+        authorization.requireRead(jwt, reportType);
+        return service.listExports(reportType, limit);
+    }
+
     @PostMapping("/v1/reports/{reportType}/exports")
     public ExportJob export(@PathVariable String reportType,
                             @RequestBody ExportRequest request,

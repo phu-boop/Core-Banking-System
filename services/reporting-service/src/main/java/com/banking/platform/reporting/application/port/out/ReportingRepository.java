@@ -12,5 +12,6 @@ public interface ReportingRepository {
     List<Map<String, Object>> findRows(String reportType, ReportRequest request);
     Optional<Instant> findSourceWatermark(String reportType, ReportRequest request);
     Optional<ExportJob> findExportByKey(String exportKey);
+    List<ExportJob> listExports(String reportType, int limit);
     ExportJob insertExport(String reportType, ExportRequest request);
 }

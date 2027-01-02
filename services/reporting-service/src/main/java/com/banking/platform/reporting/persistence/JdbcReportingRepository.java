@@ -94,6 +94,24 @@ public class JdbcReportingRepository implements ReportingRepository {
     }
 
     @Override
+    public List<ExportJob> listExports(String reportType, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 100));
+        return jdbc.query("""
+                SELECT * FROM reporting_schema.export_jobs
+                WHERE report_type = ?
+                ORDER BY created_at DESC
+                LIMIT ?
+                """, (rs, row) -> new ExportJob(
+                        rs.getObject("report_job_id", UUID.class),
+                        rs.getString("export_key"),
+                        rs.getString("report_type"),
+                        rs.getString("format"),
+                        rs.getString("status"),
+                        rs.getTimestamp("created_at").toInstant()),
+                reportType, safeLimit);
+    }
+
+    @Override
     public ExportJob insertExport(String reportType, ExportRequest request) {
         UUID id = UUID.randomUUID();
         jdbc.update("""

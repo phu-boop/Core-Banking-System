@@ -40,6 +40,11 @@ public class ReportingService {
                 repository.findRows(normalized, request), generatedAt, watermark);
     }
 
+    public java.util.List<ExportJob> listExports(String reportType, int limit) {
+        String normalized = normalizeReportType(reportType);
+        return repository.listExports(normalized, limit);
+    }
+
     public ExportJob export(String reportType, ExportRequest request) {
         String normalized = normalizeReportType(reportType);
         validateRange(request.from(), request.to());

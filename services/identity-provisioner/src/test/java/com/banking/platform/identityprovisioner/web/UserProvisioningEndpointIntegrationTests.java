@@ -125,6 +125,9 @@ class UserProvisioningEndpointIntegrationTests {
         registry.add("provisioner.security.cli-client-id", () -> "identity-provisioner-cli");
         // retail-seed disabled in this test suite
         registry.add("provisioner.retail-seed.enabled", () -> false);
+        // Disable scheduled publisher/reaper in integration tests to avoid fork hangs after Testcontainers teardown.
+        registry.add("provisioner.registration-otp.kafka.enabled", () -> "false");
+        registry.add("provisioner.self-registration.reaper-enabled", () -> "false");
     }
 
     @BeforeAll

@@ -114,4 +114,10 @@ export const adminNavigation = [
     description: "Thông báo nội bộ cá nhân",
     group: "Báo cáo & Kiểm toán",
   },
+  {
+    href: "/api-docs",
+    label: "API Docs",
+    description: "OpenAPI specs 12 services",
+    group: "Báo cáo & Kiểm toán",
+  },
 ];

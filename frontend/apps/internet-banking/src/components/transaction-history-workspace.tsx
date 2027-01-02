@@ -39,6 +39,11 @@ function formatDateTime(value: string): string {
   return parsed.toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" });
 }
 
+function escapeCsvCell(raw: string): string {
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralized.replaceAll('"', '""')}"`;
+}
+
 function accountLabel(accountId: string, accountMap: Map<string, AccountSummary>): string {
   const matched = accountMap.get(accountId);
   if (matched) return `${matched.maskedAccountNumber} (${matched.accountType})`;
@@ -155,6 +160,38 @@ export function TransactionHistoryWorkspace() {
   }
 
   const accountMap = new Map(accounts.map((account) => [account.accountId, account]));
+
+  function handleExportCsv() {
+    if (state.status !== "ready" || state.data.items.length === 0) return;
+    const header = [
+      "Transfer ID",
+      "Thời gian",
+      "Tài khoản nguồn",
+      "Tài khoản đích",
+      "Số tiền (VND)",
+      "Trạng thái",
+      "Mã lỗi",
+    ];
+    const rows = state.data.items.map((item) => [
+      item.transferId,
+      item.createdAt,
+      accountLabel(item.sourceAccountId, accountMap),
+      accountLabel(item.destinationAccountId, accountMap),
+      String(item.amount),
+      item.status,
+      item.failureCode ?? "",
+    ]);
+    const csv = `\uFEFF${[header, ...rows].map((row) => row.map((cell) => escapeCsvCell(String(cell))).join(",")).join("\n")}`;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `sao-ke-chuyen-tien-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
   const totalPages = state.status === "ready"
     ? Math.max(1, Math.ceil(state.data.total / state.data.size))
     : 1;
@@ -247,16 +284,26 @@ export function TransactionHistoryWorkspace() {
       <section className="bank-panel" aria-labelledby="history-results-title">
         <div className="panel-heading">
           <h2 id="history-results-title">Lịch sử chuyển tiền nội bộ</h2>
-          <button
-            className="bank-button secondary"
-            onClick={() => {
-              setState({ status: "loading" });
-              setRefreshKey((value) => value + 1);
-            }}
-            type="button"
-          >
-            Tải lại
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              className="bank-button secondary"
+              disabled={state.status !== "ready" || state.data.items.length === 0}
+              onClick={handleExportCsv}
+              type="button"
+            >
+              Xuất CSV
+            </button>
+            <button
+              className="bank-button secondary"
+              onClick={() => {
+                setState({ status: "loading" });
+                setRefreshKey((value) => value + 1);
+              }}
+              type="button"
+            >
+              Tải lại
+            </button>
+          </div>
         </div>
 
         {state.status === "loading" ? (

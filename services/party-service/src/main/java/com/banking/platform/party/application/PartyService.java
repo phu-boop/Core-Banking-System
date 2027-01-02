@@ -109,6 +109,17 @@ public class PartyService {
         return new PartyLookupResponse(branchId, items, total);
     }
 
+    @Transactional(readOnly = true)
+    public PartyLookupResponse findDuplicates(
+            UUID branchId, String displayName, PartyType partyType, String nationalIdHash) {
+        if (branchId == null || partyType == null || displayName == null || displayName.isBlank()) {
+            throw new InvalidPartyException("branchId, partyType and displayName are required");
+        }
+        String trimmedHash = nationalIdHash == null || nationalIdHash.isBlank() ? null : nationalIdHash.trim();
+        var items = repository.findDuplicateCandidates(branchId, displayName.trim(), partyType, trimmedHash);
+        return new PartyLookupResponse(branchId, items, items.size());
+    }
+
     @Transactional
     public PartyResponse update(UUID partyId, UpdatePartyRequest request, String actor,
                                String correlationId) {

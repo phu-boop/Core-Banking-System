@@ -21,6 +21,9 @@ public interface PartyRepository {
     long countByBranch(
             UUID branchId, String query, PartyType partyType, PartyStatus status);
 
+    List<PartySummaryResponse> findDuplicateCandidates(
+            UUID branchId, String displayName, PartyType partyType, String nationalIdHash);
+
     int update(UUID partyId, UpdatePartyCommand command);
 
     void recordAudit(

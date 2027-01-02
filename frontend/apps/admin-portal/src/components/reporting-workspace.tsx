@@ -47,6 +47,7 @@ export function ReportingWorkspace() {
 
   const [report, setReport] = useState<ReportResponse | null>(null);
   const [exportJob, setExportJob] = useState<ExportJob | null>(null);
+  const [exportHistory, setExportHistory] = useState<ExportJob[]>([]);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +86,49 @@ export function ReportingWorkspace() {
       return;
     }
     setReport(parsed);
+  }
+
+  async function loadExportHistory(targetType: ReportType = reportType) {
+    const result = await requestReportingBff(`/api/reports/${targetType}/exports?limit=20`);
+    if (result.ok) {
+      const payload = result.payload as { items?: ExportJob[] };
+      setExportHistory(Array.isArray(payload.items) ? payload.items : []);
+    }
+  }
+
+  function downloadRows(format: ExportFormat) {
+    if (!report || report.rows.length === 0) return;
+    let content = "";
+    let mime = "application/json;charset=utf-8;";
+    if (format === "JSON") {
+      content = JSON.stringify(report.rows, null, 2);
+    } else {
+      mime = "text/csv;charset=utf-8;";
+      const keys = Array.from(new Set(report.rows.flatMap((row) => Object.keys(row))));
+      const esc = (raw: string) => {
+        const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+        return `"${neutralized.replaceAll('"', '""')}"`;
+      };
+      const lines = [
+        keys.map(esc).join(","),
+        ...report.rows.map((row) =>
+          keys.map((k) => {
+            const val = row[k];
+            return esc(val === null || val === undefined ? "" : typeof val === "object" ? JSON.stringify(val) : String(val));
+          }).join(","),
+        ),
+      ];
+      content = `\uFEFF${lines.join("\n")}`;
+    }
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `report-${report.reportType.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.${format.toLowerCase()}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -130,6 +174,7 @@ export function ReportingWorkspace() {
       return;
     }
     setExportJob(parsed);
+    await loadExportHistory(reportType);
   }
 
   return (
@@ -211,6 +256,21 @@ export function ReportingWorkspace() {
             >
               {exporting ? "Đang tạo job..." : `Tạo export ${exportFormat}`}
             </button>
+            <button
+              className="bank-button secondary"
+              type="button"
+              disabled={!report || report.rows.length === 0}
+              onClick={() => downloadRows(exportFormat)}
+            >
+              {`Tải ngay (${exportFormat})`}
+            </button>
+            <button
+              className="bank-button secondary"
+              type="button"
+              onClick={() => void loadExportHistory(reportType)}
+            >
+              Lịch sử export
+            </button>
           </div>
         </form>
       </section>
@@ -233,6 +293,38 @@ export function ReportingWorkspace() {
             <dt className="muted">Loại / Định dạng</dt><dd>{exportJob.reportType} / {exportJob.format}</dd>
             <dt className="muted">Tạo lúc</dt><dd>{formatTimestamp(exportJob.createdAt)}</dd>
           </dl>
+        </section>
+      ) : null}
+
+      {exportHistory.length > 0 ? (
+        <section className="panel" aria-labelledby="export-history-heading">
+          <div className="panel-header">
+            <h2 id="export-history-heading">Lịch sử export jobs ({reportType})</h2>
+          </div>
+          <div className="data-table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Job ID</th>
+                  <th>Export Key</th>
+                  <th>Định dạng</th>
+                  <th>Trạng thái</th>
+                  <th>Thời điểm</th>
+                </tr>
+              </thead>
+              <tbody>
+                {exportHistory.map((job) => (
+                  <tr key={job.reportJobId}>
+                    <td><code>{job.reportJobId.slice(0, 8)}…</code></td>
+                    <td><code>{job.exportKey}</code></td>
+                    <td>{job.format}</td>
+                    <td><StatusBadge tone="success">{job.status}</StatusBadge></td>
+                    <td>{formatTimestamp(job.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       ) : null}
 

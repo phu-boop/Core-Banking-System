@@ -172,5 +172,29 @@
 - [x] **Quick-pick người thụ hưởng trên form chuyển tiền (`internet-banking`)** — dropdown chọn nhanh trên `/transfers/internal` (khớp tài khoản đủ điều kiện) và `/corporate` (tự điền `operationType`/`currency`/`operationReference`) *(chờ commit)*
 - [x] **Hộp thư thông báo nội bộ cho nhân viên (`teller-portal` & `admin-portal` `/inbox`)** — tái dùng `NotificationInboxController` (`/v1/notifications`, `/{id}/read`), BFF `/api/notifications/inbox/**`, bổ sung `NOTIFICATION_API_BASE_URL` cho `teller-portal` *(chờ commit)*
 - [x] **Đồng bộ `capabilities.mjs` & badge trang chủ (`teller-portal` & `admin-portal`)** — cập nhật trạng thái thực tế (`IMPLEMENTED`; riêng `admin/operations` là `PARTIALLY IMPLEMENTED` chờ outbox Phase 8) và cập nhật `capabilities.test.mjs` *(chờ commit)*
-- [x] **Limits & Fee Engine (MVP VND)** — migration `V8__create_limits_and_fees.sql`, `TransferPolicyService` (kiểm tra hạn mức/lần & ngày `Asia/Ho_Chi_Minh`, tính phí `FIXED`/`PERCENT` min/max), `GET/PUT /v1/transfer-policies`, `GET /v1/transfer-policies/quote`, UI `admin-portal` `/limits` và báo giá phí inline trên `internet-banking` *(chờ commit)*
-- [x] **Dọn nhãn `(PROPOSED)` cũ** trong `account-opening/feature-spec.md` & `user-provisioning/feature-spec.md` → `(IMPLEMENTED)` *(chờ commit)*
+- [x] **Limits & Fee Engine (MVP VND)** — migration `V8__create_limits_and_fees.sql`, `TransferPolicyService` (kiểm tra hạn mức/lần & ngày `Asia/Ho_Chi_Minh`, tính phí `FIXED`/`PERCENT` min/max), `GET/PUT /v1/transfer-policies`, `GET /v1/transfer-policies/quote`, UI `admin-portal` `/limits` và báo giá phí inline trên `internet-banking` *(đã commit `b204d27`)*
+- [x] **Dọn nhãn `(PROPOSED)` cũ** trong `account-opening/feature-spec.md` & `user-provisioning/feature-spec.md` → `(IMPLEMENTED)` *(đã commit `b204d27`)*
+
+---
+
+## Roadmap còn lại (sau commit `b204d27`)
+
+### Wave 1 — Quick Wins (Backend đã có endpoint, chỉ nối BFF + UI)
+- [x] **#1 Tự mở tài khoản (`internet-banking` `/accounts/open`)** — `POST /v1/accounts` (derive `partyId` từ `/v1/identity/me` ở server) *(chờ commit)*
+- [x] **#2 Tổ chức DN của tôi (`internet-banking` `/corporate/organization`)** — `GET /v1/organizations/current`, `/members/me`, `/members/me/mandates` + quick-pick org trên `/corporate` *(chờ commit)*
+- [x] **#3 Tra cứu số dư Ledger (`admin-portal` `/ledger`)** — `GET /internal/ledger/accounts/{accountId}/balance` *(chờ commit)*
+- [x] **#4 API Docs Hub (`admin-portal` `/api-docs`)** — `GET /specs/{serviceName}` qua `api-docs-service:8090` *(chờ commit)*
+- [x] **#5 Khóa/mở khóa TK khẩn cấp (`admin-portal` `/accounts`)** — `POST /v1/accounts/{accountId}/{block,unblock}` (`account:manage`) *(chờ commit)*
+- [x] **#6 Chi tiết & đối soát tiền mặt (`teller-portal` & `admin-portal`)** — `GET /v1/cash/transactions/{id}` và `POST .../reconcile` *(chờ commit)*
+
+### Wave 2 — Mở rộng nghiệp vụ
+- [x] **#7 Chuyển tiền nội bộ P2P (khác khách hàng)** — giữ nguyên invariant same-party ở `/v1/transfers/internal`; thêm `GET /internal/v1/accounts/{id}/recipient-summary` (`account-service`), `GET /v1/transfers/p2p/recipients/{id}` & `POST /v1/transfers/p2p` (`transfer-service`), BFF & trang `internet-banking` `/transfers/p2p` *(chờ commit)*
+- [x] **#8 Xuất sao kê CSV & biên lai in được (`internet-banking`)** — xuất CSV có chống formula-injection trên `/transactions`, bản in biên lai `@media print` trên `/transfers/[transferId]` *(chờ commit)*
+- [x] **#9 Lịch sử & tải file export báo cáo (`reporting-service` + `admin-portal`)** — thêm `GET /v1/reports/{reportType}/exports`, bảng lịch sử job và tải ngay CSV/JSON từ projection *(chờ commit)*
+- [x] **#10 Cảnh báo trùng lặp khách hàng soft-match (`party-service` + `teller-portal`)** — thêm `GET /v1/customers/duplicates` (branch-scoped, human review) và nút kiểm tra trùng trước khi tạo Party *(chờ commit)*
+- [x] **#11 Hạch toán GL thu phí chuyển tiền thực tế (`transfer-service` → `ledger-service`)** — thêm `postInternalJournalWithFee` (3-leg balanced double-entry nguyên tử) kích hoạt khi cấu hình `transfer.fee.gl-revenue-account-id` (`TRANSFER_FEE_GL_REVENUE_ACCOUNT_ID`), mặc định tắt khi chưa cấp GL fee account *(chờ commit)*
+- [x] **#12 Tạo/gửi thử thông báo thủ công (`admin-portal` `/notifications` `POST /internal/notifications`)** — thêm BFF `POST /api/notifications` và form tạo thông báo thủ công *(chờ commit)*
+
+### Wave 3 — Chất lượng & Live E2E
+- [x] **#13 Integration tests (Testcontainers)** — đã chạy tuần tự `mvn verify` PASS cả 5 service: `transfer-service`, `account-service`, `branch-service`, `reporting-service`, `party-service` (xác minh toàn bộ migration `V2`, `V7`, `V8`) *(chờ commit)*
+- [ ] **#14 Live E2E smoke test xuyên 3 portal** (điền 3 secret `cash-service/.env`, đồng bộ Keycloak `:8180`, cấp `transfer-policy:manage`)

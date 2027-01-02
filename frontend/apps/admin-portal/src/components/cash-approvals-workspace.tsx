@@ -18,6 +18,7 @@ export function CashApprovalsWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [detailTx, setDetailTx] = useState<Record<string, unknown> | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -41,6 +42,32 @@ export function CashApprovalsWorkspace() {
     });
     return () => { cancelled = true; };
   }, [tick]);
+
+  async function viewDetail(transactionId: string) {
+    if (detailTx && detailTx.transactionId === transactionId) {
+      setDetailTx(null);
+      return;
+    }
+    const res = await requestCashBff(`/api/cash/transactions/${transactionId}`);
+    if (!res.ok) {
+      setError(cashErrorMessage(res.problem?.code, res.error, res.problem?.detail));
+      return;
+    }
+    setDetailTx(res.payload as Record<string, unknown>);
+  }
+
+  async function reconcile(transactionId: string) {
+    setError(null);
+    setNotice(null);
+    const res = await requestCashBff(`/api/cash/transactions/${transactionId}/reconcile`, { method: "POST" });
+    if (!res.ok) {
+      setError(cashErrorMessage(res.problem?.code, res.error, res.problem?.detail));
+      return;
+    }
+    const updated = parseCashTransaction(res.payload);
+    setNotice(updated ? `Đã đối soát ${updated.transactionId}: ${cashStatusLabel(updated.status)}.` : "Đã đối soát.");
+    setTick((t) => t + 1);
+  }
 
   async function decide(transactionId: string, decision: "APPROVE" | "REJECT") {
     setError(null);
@@ -98,9 +125,13 @@ export function CashApprovalsWorkspace() {
                       placeholder="Nhập lý do..."
                     />
                   </td>
-                  <td style={{ display: "flex", gap: "0.5rem" }}>
+                  <td style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                     <button className="bank-button" type="button" onClick={() => void decide(tx.transactionId, "APPROVE")}>Duyệt</button>
                     <button className="bank-button secondary" type="button" onClick={() => void decide(tx.transactionId, "REJECT")}>Từ chối</button>
+                    <button className="bank-button secondary" type="button" onClick={() => void viewDetail(tx.transactionId)}>Chi tiết</button>
+                    {(tx.status === "UNKNOWN" || tx.status === "PROCESSING") ? (
+                      <button className="bank-button secondary" type="button" onClick={() => void reconcile(tx.transactionId)}>Đối soát</button>
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -108,6 +139,18 @@ export function CashApprovalsWorkspace() {
           </table>
         </div>
       )}
+      {detailTx ? (
+        <div className="state-box" style={{ marginTop: 16 }}>
+          <strong>Chi tiết giao dịch — <code>{String(detailTx.transactionId ?? "")}</code></strong>
+          <dl className="review-grid" style={{ marginTop: 8 }}>
+            <div><dt>Loại / Trạng thái</dt><dd>{String(detailTx.type ?? "—")} · {String(detailTx.status ?? "—")}</dd></div>
+            <div><dt>Số tiền</dt><dd>{String(detailTx.amount ?? "—")} {String(detailTx.currency ?? "VND")}</dd></div>
+            <div><dt>Receipt ID</dt><dd><code>{String(detailTx.receiptId ?? "—")}</code></dd></div>
+            <div><dt>Ledger Journal ID</dt><dd><code>{String(detailTx.ledgerJournalId ?? "—")}</code></dd></div>
+            <div><dt>Correlation ID</dt><dd><code>{String(detailTx.correlationId ?? "—")}</code></dd></div>
+          </dl>
+        </div>
+      ) : null}
     </section>
   );
 }

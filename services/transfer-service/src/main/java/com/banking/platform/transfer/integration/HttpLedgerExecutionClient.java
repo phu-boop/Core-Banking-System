@@ -74,6 +74,45 @@ public class HttpLedgerExecutionClient implements LedgerExecutionClient {
     }
 
     @Override
+    public UUID postInternalJournalWithFee(UUID transactionId, UUID sourceAccountId,
+                                           UUID destinationAccountId, UUID feeGlAccountId,
+                                           BigDecimal amount, BigDecimal feeAmount,
+                                           String operationKey, String correlationId) {
+        if (feeGlAccountId == null || feeAmount == null || feeAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return postInternalJournal(transactionId, sourceAccountId, destinationAccountId, amount, operationKey, correlationId);
+        }
+        BigDecimal totalDebit = amount.add(feeAmount);
+        Map<String, Object> request = Map.of(
+                "transactionId", transactionId,
+                "operationKey", operationKey,
+                "currency", "VND",
+                "enforceSufficientFunds", true,
+                "entries", List.of(
+                        Map.of("accountId", sourceAccountId, "side", "DEBIT", "amount", totalDebit),
+                        Map.of("accountId", destinationAccountId, "side", "CREDIT", "amount", amount),
+                        Map.of("accountId", feeGlAccountId, "side", "CREDIT", "amount", feeAmount)));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(accessToken());
+        headers.set("X-Correlation-Id", correlationId);
+        LedgerJournalResponse response;
+        try {
+            response = restTemplate.postForObject(
+                    ledgerBaseUrl + "/internal/ledger/journals",
+                    new HttpEntity<>(request, headers),
+                    LedgerJournalResponse.class);
+        } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden exception) {
+            throw new ServiceIdentityRejectedException(
+                    "Ledger service rejected the configured service identity",
+                    exception.getStatusCode().value());
+        }
+        if (response == null || response.journalId() == null) {
+            throw new IllegalStateException("Ledger returned no journal");
+        }
+        return response.journalId();
+    }
+
+    @Override
     public LedgerOperationResponse getByOperationKey(String operationKey) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(accessToken());

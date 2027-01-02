@@ -45,6 +45,14 @@ public class RetailTransferService {
     private final AccountEligibilityClient accounts;
     private final IdentityPrincipalClient identity;
     private final TransferPolicyService policies;
+    private UUID feeGlAccountId;
+
+    @org.springframework.beans.factory.annotation.Value("${transfer.fee.gl-revenue-account-id:}")
+    public void setFeeGlAccountId(String configured) {
+        if (configured != null && !configured.isBlank()) {
+            this.feeGlAccountId = UUID.fromString(configured.trim());
+        }
+    }
 
     public RetailTransferService(RetailTransferRepository repository,
                                  LedgerExecutionClient ledger) {
@@ -145,7 +153,7 @@ public class RetailTransferService {
                     OPERATION, payloadHash, actorUserId, transferId);
             ledger.verifyServiceIdentity();
             repository.updateStatus(transferId, TransferStatus.PROCESSING, null);
-            UUID journalId = ledger.postInternalJournal(
+            UUID journalId = postWithOptionalFee(
                     transactionId, request.sourceAccountId(),
                     request.destinationAccountId(), request.amount(),
                     idempotencyKey, correlationId);
@@ -156,6 +164,119 @@ public class RetailTransferService {
             LOGGER.error("Ledger rejected service identity; failing fast without ambiguous state, "
                     + "transferId={}, correlationId={}, upstreamStatus={}",
                     transferId, correlationId, exception.statusCode(), exception);
+            throw exception;
+        } catch (HttpClientErrorException.UnprocessableEntity exception) {
+            return fail(transferId, transactionId, actorUserId, "INSUFFICIENT_FUNDS",
+                    true, actor, "LEDGER_POST", correlationId);
+        } catch (HttpClientErrorException exception) {
+            return fail(transferId, transactionId, actorUserId, "LEDGER_REJECTED",
+                    false, actor, "LEDGER_POST", correlationId);
+        } catch (ResourceAccessException | HttpServerErrorException exception) {
+            markUnknown(transferId, actor, "LEDGER_POST", correlationId, exception);
+            return repository.find(transferId).orElseThrow();
+        } catch (DuplicateKeyException exception) {
+            return repository.find(transferId).orElseThrow();
+        } catch (RestClientException exception) {
+            markUnknown(transferId, actor, "LEDGER_POST", correlationId, exception);
+            return repository.find(transferId).orElseThrow();
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public AccountEligibilityClient.RecipientSummaryResponse lookupRecipient(
+            UUID accountId, String accessToken) {
+        if (accounts == null || accessToken == null) {
+            throw new TransferExceptions.NotFoundException(accountId);
+        }
+        AccountEligibilityClient.RecipientSummaryResponse recipient =
+                accounts.getRecipientSummary(accountId, accessToken);
+        if (recipient == null) {
+            throw new TransferExceptions.NotFoundException(accountId);
+        }
+        return recipient;
+    }
+
+    @Transactional
+    public RetailTransferRecord submitP2p(RetailTransferRequest request, String idempotencyKey,
+                                          String actor, String correlationId, String accessToken) {
+        validate(request);
+        String p2pOperation = "retail-p2p-transfer";
+        String businessScope = "branch:" + request.processingBranchId();
+        String payloadHash = payloadHash(request);
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new TransferExceptions.ValidationException("Idempotency-Key is required");
+        }
+
+        Optional<RetailIdempotencyRecord> replay = repository.findReplay(
+                idempotencyKey, actor, businessScope, p2pOperation);
+        if (replay.isPresent()) {
+            if (!replay.get().payloadHash().equals(payloadHash)) {
+                throw new TransferExceptions.ConflictException(
+                        "Idempotency-Key conflicts with a different payload");
+            }
+            return repository.find(replay.get().transferId())
+                    .orElseThrow(() -> new TransferExceptions.NotFoundException(
+                            replay.get().transferId()));
+        }
+
+        UUID actorUserId = null;
+        if (accessToken != null && accounts != null && identity != null) {
+            var principal = identity.get(accessToken);
+            if (principal == null || principal.userId() == null || principal.partyId() == null) {
+                throw new TransferExceptions.ConflictException(
+                        "Authenticated Identity principal is not active");
+            }
+            actorUserId = principal.userId();
+            var source = accounts.get(request.sourceAccountId(), accessToken);
+            if (source == null) {
+                throw new TransferExceptions.NotFoundException(request.sourceAccountId());
+            }
+            if (!principal.partyId().equals(source.partyId())) {
+                throw new TransferExceptions.ConflictException(
+                        "Source account must belong to the authenticated Party");
+            }
+            if (!"ACTIVE".equals(source.status()) || !"VND".equals(source.currency())) {
+                throw new TransferExceptions.ValidationException(
+                        "Source account must be ACTIVE and VND");
+            }
+            var recipient = accounts.getRecipientSummary(request.destinationAccountId(), accessToken);
+            if (recipient == null) {
+                throw new TransferExceptions.NotFoundException(request.destinationAccountId());
+            }
+            if (!recipient.eligible()) {
+                throw new TransferExceptions.ValidationException(
+                        "Destination account is not eligible for VND P2P transfer");
+            }
+        }
+        if (policies != null) {
+            policies.enforceRetailLimit(request.sourceAccountId(), request.amount());
+        }
+
+        UUID transferId = UUID.randomUUID();
+        UUID transactionId = UUID.randomUUID();
+        Instant now = Instant.now();
+        RetailTransferRecord record = new RetailTransferRecord(
+                transferId, transactionId, request.operationType(),
+                request.sourceAccountId(), request.destinationAccountId(),
+                request.processingBranchId(), request.amount(), "VND",
+                TransferStatus.ACCEPTED, null, correlationId, now, now);
+        repository.insert(record);
+        repository.audit(transferId, actor, "P2P_SUBMIT", "ACCEPTED", correlationId);
+
+        try {
+            repository.saveIdempotency(idempotencyKey, actor, businessScope,
+                    p2pOperation, payloadHash, actorUserId, transferId);
+            ledger.verifyServiceIdentity();
+            repository.updateStatus(transferId, TransferStatus.PROCESSING, null);
+            UUID journalId = postWithOptionalFee(
+                    transactionId, request.sourceAccountId(),
+                    request.destinationAccountId(), request.amount(),
+                    idempotencyKey, correlationId);
+            repository.updateStatus(transferId, TransferStatus.SETTLED, journalId);
+            repository.audit(transferId, actor, "LEDGER_POST", "SETTLED", correlationId);
+            return repository.find(transferId).orElseThrow();
+        } catch (ServiceIdentityRejectedException exception) {
+            LOGGER.error("Ledger rejected service identity during P2P transfer, transferId={}", transferId, exception);
             throw exception;
         } catch (HttpClientErrorException.UnprocessableEntity exception) {
             return fail(transferId, transactionId, actorUserId, "INSUFFICIENT_FUNDS",
@@ -292,6 +413,23 @@ public class RetailTransferService {
             }
         }
         return get(transferId);
+    }
+
+    private UUID postWithOptionalFee(UUID transactionId, UUID sourceAccountId,
+                                     UUID destinationAccountId, BigDecimal amount,
+                                     String operationKey, String correlationId) {
+        if (feeGlAccountId != null && policies != null) {
+            var policy = policies.findRequired("INTERNAL");
+            BigDecimal fee = TransferPolicyService.calculateFee(policy, amount);
+            if (fee.compareTo(BigDecimal.ZERO) > 0) {
+                return ledger.postInternalJournalWithFee(
+                        transactionId, sourceAccountId, destinationAccountId,
+                        feeGlAccountId, amount, fee, operationKey, correlationId);
+            }
+        }
+        return ledger.postInternalJournal(
+                transactionId, sourceAccountId, destinationAccountId,
+                amount, operationKey, correlationId);
     }
 
     private void markUnknown(UUID transferId, String actor, String action,

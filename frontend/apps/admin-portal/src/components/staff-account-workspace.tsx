@@ -40,6 +40,10 @@ export function StaffAccountWorkspace() {
   const [state, setState] = useState<LookupState>({ status: "loading" });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [actionReason, setActionReason] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -112,6 +116,37 @@ export function StaffAccountWorkspace() {
       }, 2000);
     } catch {
       // Clipboard may be unavailable.
+    }
+  }
+
+  async function handleAccountMutation(accountId: string, action: "block" | "unblock") {
+    const label = action === "block" ? "KHÓA" : "MỞ KHÓA";
+    if (!window.confirm(`Xác nhận ${label} khẩn cấp tài khoản ${accountId}?`)) return;
+    setActionBusy(true);
+    setActionError(null);
+    setActionMessage(null);
+    try {
+      const response = await fetch(`/api/staff/accounts/${accountId}/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify(actionReason.trim() ? { reason: actionReason.trim() } : {}),
+      });
+      const payload = (await response.json().catch(() => null)) as { detail?: string } | null;
+      if (!response.ok) {
+        setActionError(
+          response.status === 403
+            ? "Thiếu quyền account:manage trên tài khoản này (403)."
+            : payload?.detail ?? `Không thể thực hiện ${label.toLowerCase()} tài khoản (${response.status}).`,
+        );
+        return;
+      }
+      setActionMessage(`Đã ${label.toLowerCase()} tài khoản thành công.`);
+      setActionReason("");
+      setRefreshKey((value) => value + 1);
+    } finally {
+      setActionBusy(false);
     }
   }
 
@@ -361,8 +396,41 @@ export function StaffAccountWorkspace() {
               <span>{formatDate(selected.updatedAt)}</span>
             </div>
           </div>
+          <div style={{ padding: "0 22px 16px", display: "grid", gap: 10 }}>
+            <label>
+              Lý do khóa/mở khóa khẩn cấp (<code>account:manage</code>)
+              <input
+                maxLength={255}
+                value={actionReason}
+                onChange={(event) => setActionReason(event.target.value)}
+                placeholder="Nhập lý do (tùy chọn nhưng khuyến nghị cho audit)"
+              />
+            </label>
+            {actionError ? <p className="field-error" style={{ margin: 0 }} role="alert">{actionError}</p> : null}
+            {actionMessage ? <p style={{ margin: 0, fontWeight: 600 }} role="status">{actionMessage}</p> : null}
+          </div>
           <div className="form-actions" style={{ padding: "0 22px 20px", flexWrap: "wrap" }}>
-            <Link className="bank-button" href="/accounts/lifecycle-approvals">
+            {selected.status === "ACTIVE" ? (
+              <button
+                className="bank-button"
+                disabled={actionBusy}
+                onClick={() => void handleAccountMutation(selected.accountId, "block")}
+                type="button"
+              >
+                Khóa khẩn cấp
+              </button>
+            ) : null}
+            {selected.status === "BLOCKED" ? (
+              <button
+                className="bank-button"
+                disabled={actionBusy}
+                onClick={() => void handleAccountMutation(selected.accountId, "unblock")}
+                type="button"
+              >
+                Mở khóa khẩn cấp
+              </button>
+            ) : null}
+            <Link className="bank-button secondary" href="/accounts/lifecycle-approvals">
               Duyệt vòng đời TK
             </Link>
             <Link className="bank-button secondary" href="/accounts/approvals">

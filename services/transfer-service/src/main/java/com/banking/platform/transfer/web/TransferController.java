@@ -50,6 +50,24 @@ public class TransferController {
                 correlationId(servletRequest), jwt.getTokenValue());
     }
 
+    @GetMapping("/p2p/recipients/{accountId}")
+    public com.banking.platform.transfer.integration.AccountEligibilityClient.RecipientSummaryResponse lookupP2pRecipient(
+            @PathVariable UUID accountId,
+            @AuthenticationPrincipal Jwt jwt) {
+        channelAuthorization.requireActivePrincipal(jwt);
+        return retailService.lookupRecipient(accountId, jwt.getTokenValue());
+    }
+
+    @PostMapping("/p2p")
+    public RetailTransferRecord submitP2p(@RequestBody RetailTransferRequest request,
+                                          @RequestHeader(name = "Idempotency-Key") String idempotencyKey,
+                                          @AuthenticationPrincipal Jwt jwt,
+                                          HttpServletRequest servletRequest) {
+        channelAuthorization.requireP2pSubmit(jwt, request.processingBranchId(), request.sourceAccountId());
+        return retailService.submitP2p(request, idempotencyKey, jwt.getSubject(),
+                correlationId(servletRequest), jwt.getTokenValue());
+    }
+
     @GetMapping("/internal")
     public RetailTransferPageResponse listInternal(
             @RequestParam(required = false) UUID accountId,

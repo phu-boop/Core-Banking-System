@@ -48,6 +48,23 @@ public class AccountEligibilityController {
                 account.status() == AccountStatus.ACTIVE);
     }
 
+    @GetMapping("/{accountId}/recipient-summary")
+    public RecipientSummaryResponse recipientSummary(
+            @PathVariable UUID accountId,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) {
+            throw new org.springframework.security.access.AccessDeniedException("Authenticated caller required");
+        }
+        AccountResponse account = service.get(accountId);
+        return new RecipientSummaryResponse(
+                account.accountId(),
+                maskAccountNumber(account.accountNumber()),
+                account.accountType(),
+                account.currency(),
+                account.status(),
+                account.status() == AccountStatus.ACTIVE && "VND".equals(account.currency()));
+    }
+
     private static String maskAccountNumber(String accountNumber) {
         if (accountNumber == null || accountNumber.length() <= 4) return "****";
         return "****" + accountNumber.substring(accountNumber.length() - 4);
@@ -56,6 +73,15 @@ public class AccountEligibilityController {
     public record StaffAccountEligibilityResponse(
             UUID accountId,
             String maskedAccountNumber,
+            String currency,
+            AccountStatus status,
+            boolean eligible) {
+    }
+
+    public record RecipientSummaryResponse(
+            UUID accountId,
+            String maskedAccountNumber,
+            String accountType,
             String currency,
             AccountStatus status,
             boolean eligible) {

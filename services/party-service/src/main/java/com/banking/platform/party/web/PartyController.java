@@ -63,6 +63,17 @@ public class PartyController {
         return partyService.lookupByBranch(branchId, q, partyType, status, limit);
     }
 
+    @GetMapping("/duplicates")
+    public PartyLookupResponse duplicates(
+            @RequestParam UUID branchId,
+            @RequestParam String displayName,
+            @RequestParam PartyType partyType,
+            @RequestParam(required = false) String nationalIdHash,
+            @AuthenticationPrincipal Jwt jwt) {
+        partyAuthorization.requireBranchLookup(jwt.getTokenValue(), branchId);
+        return partyService.findDuplicates(branchId, displayName, partyType, nationalIdHash);
+    }
+
     @GetMapping("/{partyId}")
     public PartyResponse get(
             @PathVariable UUID partyId, @AuthenticationPrincipal Jwt jwt) {

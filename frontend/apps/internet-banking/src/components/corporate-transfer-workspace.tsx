@@ -48,8 +48,30 @@ export function CorporateTransferWorkspace() {
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("VND");
   const [pendingKey, setPendingKey] = useState<{ fingerprint: string; key: string } | null>(null);
+  const [listOrgId, setListOrgId] = useState("");
   const [beneficiaries, setBeneficiaries] = useState<SavedBeneficiary[]>([]);
+  const [myOrgs, setMyOrgs] = useState<{ organizationId: string; name?: string }[]>([]);
   const [feeQuote, setFeeQuote] = useState<FeeQuote | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/corporate/organizations/current", { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => {
+        if (!active || !response.ok) return;
+        const data = (await response.json()) as { items?: { organizationId: string; name?: string }[] };
+        if (active && Array.isArray(data.items) && data.items.length > 0) {
+          setMyOrgs(data.items);
+          setOrganizationId((prev) => prev || data.items![0].organizationId);
+          setListOrgId((prev) => prev || data.items![0].organizationId);
+        }
+      })
+      .catch(() => {
+        // Non-blocking quick-pick; manual UUID input still works.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const valid = /^(?:0|[1-9]\d{0,16})(?:\.\d{1,2})?$/.test(amount.trim()) && Number(amount.trim()) > 0;
@@ -93,7 +115,6 @@ export function CorporateTransferWorkspace() {
   }, []);
 
   const [lookupId, setLookupId] = useState("");
-  const [listOrgId, setListOrgId] = useState("");
   const [listStatus, setListStatus] = useState("");
   const [orgTransfers, setOrgTransfers] = useState<CorporateTransferRecord[] | null>(null);
   const [orgTotal, setOrgTotal] = useState(0);
@@ -247,6 +268,26 @@ export function CorporateTransferWorkspace() {
           <div style={{ display: "grid", gap: "0.9rem", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
             <label className="form-field">
               <span>Organization ID (UUID)</span>
+              {myOrgs.length > 0 ? (
+                <select
+                  className="bank-input"
+                  value={myOrgs.some((o) => o.organizationId === organizationId) ? organizationId : ""}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      setOrganizationId(e.target.value);
+                      setListOrgId(e.target.value);
+                    }
+                  }}
+                  style={{ marginBottom: "0.35rem" }}
+                >
+                  <option value="">— Chọn tổ chức của bạn —</option>
+                  {myOrgs.map((org) => (
+                    <option key={org.organizationId} value={org.organizationId}>
+                      {org.name ?? "Doanh nghiệp"} ({org.organizationId.slice(0, 8)}…)
+                    </option>
+                  ))}
+                </select>
+              ) : null}
               <input
                 className="bank-input"
                 value={organizationId}
@@ -254,6 +295,7 @@ export function CorporateTransferWorkspace() {
                 placeholder="UUID tổ chức"
                 required
               />
+              <small className="muted"><Link href="/corporate/organization">Xem tổ chức & mandates của tôi</Link></small>
             </label>
             <label className="form-field">
               <span>Loại giao dịch</span>

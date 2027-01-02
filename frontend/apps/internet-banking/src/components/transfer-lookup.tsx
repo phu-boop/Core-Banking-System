@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { parseRetailTransfer, type RetailTransfer } from "@corebank/api-contracts";
 import { parseProblem, toastForError } from "@/lib/api-error";
+import { StatusBadge } from "@corebank/ui/status-badge";
 
 export function TransferLookup({ transferId }: { transferId: string }) {
   const [state, setState] = useState<"loading" | "ready" | "unauthorized" | "forbidden" | "error">("loading");
@@ -56,12 +57,38 @@ export function TransferLookup({ transferId }: { transferId: string }) {
       </section>
     );
   }
+
   return (
-    <section className="bank-panel state-box">
-      <strong>Trạng thái: {transfer.status}</strong>
-      <p>Mã giao dịch: <code>{transfer.transactionId}</code></p>
-      <p>Mã chuyển tiền: <code>{transfer.transferId}</code></p>
-      {transfer.ledgerJournalId ? <p>Ledger journal: <code>{transfer.ledgerJournalId}</code></p> : null}
+    <section className="bank-panel" id="printable-transfer-receipt">
+      <style>{`
+        @media print {
+          aside, header, .no-print { display: none !important; }
+          #printable-transfer-receipt { border: 1px solid #000; box-shadow: none; }
+        }
+      `}</style>
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">BIÊN LAI CHUYỂN TIỀN NỘI BỘ</p>
+          <h2>Core Banking System</h2>
+        </div>
+        <StatusBadge tone={transfer.status === "SETTLED" ? "success" : transfer.status === "FAILED" ? "danger" : "warning"}>
+          {transfer.status}
+        </StatusBadge>
+      </div>
+      <dl className="review-grid" style={{ padding: "0 22px 18px" }}>
+        <div><dt>Mã chuyển tiền (Transfer ID)</dt><dd><code>{transfer.transferId}</code></dd></div>
+        <div><dt>Mã giao dịch (Transaction ID)</dt><dd><code>{transfer.transactionId}</code></dd></div>
+        <div><dt>Ledger Journal ID</dt><dd><code>{transfer.ledgerJournalId ?? "Chưa ghi sổ"}</code></dd></div>
+        <div><dt>Thời điểm in</dt><dd>{new Date().toLocaleString("vi-VN")}</dd></div>
+      </dl>
+      <div className="form-actions no-print" style={{ padding: "0 22px 20px", flexWrap: "wrap" }}>
+        <button className="bank-button" type="button" onClick={() => window.print()}>
+          In biên lai
+        </button>
+        <Link className="bank-button secondary" href="/transactions">
+          Về lịch sử giao dịch
+        </Link>
+      </div>
     </section>
   );
 }

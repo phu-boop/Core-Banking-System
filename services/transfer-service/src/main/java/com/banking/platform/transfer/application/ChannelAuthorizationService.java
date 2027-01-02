@@ -61,6 +61,27 @@ public class ChannelAuthorizationService {
         }
     }
 
+    public void requireP2pSubmit(Jwt jwt, UUID processingBranchId, UUID sourceAccountId) {
+        List<String> missingPermissions = new ArrayList<>();
+        IdentityPrincipalClient.IdentityPrincipal principal = activePrincipal(jwt);
+        if (principal == null || principal.partyId() == null) {
+            missingPermissions.add("active identity principal");
+        }
+        if (!hasSelfTransferSubmitGrant(principal)) {
+            missingPermissions.add("transfer:submit (SELF scope)");
+        }
+        if (!hasAccountPermission(principal, sourceAccountId)) {
+            missingPermissions.add("account:read or account:manage (source, ACCOUNT scope)");
+        }
+        if (!hasBranchPermission(principal, processingBranchId)) {
+            missingPermissions.add("branch:read or branch:manage (processing branch, BRANCH scope)");
+        }
+        if (!missingPermissions.isEmpty()) {
+            logger.warn("P2P transfer authorization denied; missingPermissions={}", missingPermissions);
+            throw new AccessDeniedException("Required P2P transfer permissions are missing");
+        }
+    }
+
     public void requireActivePrincipal(Jwt jwt) {
         activePrincipal(jwt);
     }

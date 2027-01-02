@@ -120,9 +120,10 @@ export function AccountDirectory({ limit }: { limit?: number }) {
           <p className="eyebrow">ACCOUNT SERVICE · LEDGER</p>
           <h2 id="accounts-heading">Tài khoản của bạn</h2>
         </div>
-        {state.status === "ready" ? (
-          <span>{state.accounts.length} tài khoản</span>
-        ) : null}
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          {state.status === "ready" ? <span>{state.accounts.length} tài khoản</span> : null}
+          <Link className="bank-button secondary" href="/accounts/open">+ Mở tài khoản</Link>
+        </div>
       </div>
       {state.status === "loading" ? (
         <div className="state-box" role="status">Đang tải tài khoản…</div>

@@ -30,6 +30,8 @@ export function CashHistoryWorkspace() {
   const [auditTxId, setAuditTxId] = useState<string | null>(null);
   const [auditItems, setAuditItems] = useState<CashAuditEntry[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
+  const [detailTx, setDetailTx] = useState<Record<string, unknown> | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +64,28 @@ export function CashHistoryWorkspace() {
     }
     parseCashTransaction(res.payload);
     setRefreshTick((t) => t + 1);
+  }
+
+  async function handleViewDetail(transactionId: string) {
+    if (detailTx && detailTx.transactionId === transactionId) {
+      setDetailTx(null);
+      return;
+    }
+    setDetailLoading(true);
+    try {
+      const response = await fetch(`/api/cash/transactions/${transactionId}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        setDetailTx(null);
+        setError("Không thể tải chi tiết giao dịch tiền mặt.");
+        return;
+      }
+      setDetailTx((await response.json()) as Record<string, unknown>);
+    } finally {
+      setDetailLoading(false);
+    }
   }
 
   async function handleViewAudit(transactionId: string) {
@@ -124,6 +148,9 @@ export function CashHistoryWorkspace() {
                           Đối soát
                         </button>
                       ) : null}
+                      <button className="bank-button secondary" type="button" onClick={() => void handleViewDetail(tx.transactionId)}>
+                        {detailTx?.transactionId === tx.transactionId ? "Ẩn chi tiết" : "Chi tiết"}
+                      </button>
                       <button className="bank-button secondary" type="button" onClick={() => void handleViewAudit(tx.transactionId)}>
                         {auditTxId === tx.transactionId ? "Ẩn audit" : "Audit"}
                       </button>
@@ -135,6 +162,20 @@ export function CashHistoryWorkspace() {
           </table>
         </div>
       )}
+      {detailLoading ? <p className="muted">Đang tải chi tiết…</p> : null}
+      {detailTx ? (
+        <div className="state-box" style={{ marginTop: 16 }}>
+          <strong>Chi tiết giao dịch — <code>{String(detailTx.transactionId ?? "")}</code></strong>
+          <dl className="review-grid" style={{ marginTop: 8 }}>
+            <div><dt>Loại / Trạng thái</dt><dd>{String(detailTx.type ?? "—")} · {String(detailTx.status ?? "—")}</dd></div>
+            <div><dt>Số tiền</dt><dd>{String(detailTx.amount ?? "—")} {String(detailTx.currency ?? "VND")}</dd></div>
+            <div><dt>Receipt ID</dt><dd><code>{String(detailTx.receiptId ?? "—")}</code></dd></div>
+            <div><dt>Ledger Journal ID</dt><dd><code>{String(detailTx.ledgerJournalId ?? "—")}</code></dd></div>
+            <div><dt>Correlation ID</dt><dd><code>{String(detailTx.correlationId ?? "—")}</code></dd></div>
+            <div><dt>Cập nhật</dt><dd>{detailTx.updatedAt ? new Date(String(detailTx.updatedAt)).toLocaleString("vi-VN") : "—"}</dd></div>
+          </dl>
+        </div>
+      ) : null}
       {auditTxId ? (
         <div className="state-box" style={{ marginTop: 16 }}>
           <strong>Audit trail — <code>{auditTxId}</code></strong>

@@ -138,6 +138,9 @@ class ProvisioningEndpointIntegrationTests {
         registry.add("provisioner.retail-seed.keycloak-admin-client-id", () -> "keycloak-seeder");
         registry.add("provisioner.retail-seed.keycloak-admin-client-secret",
                 () -> "keycloak-seeder-secret-123");
+        // Disable scheduled publisher/reaper in integration tests to avoid fork hangs after Testcontainers teardown.
+        registry.add("provisioner.registration-otp.kafka.enabled", () -> "false");
+        registry.add("provisioner.self-registration.reaper-enabled", () -> "false");
     }
 
     @Test

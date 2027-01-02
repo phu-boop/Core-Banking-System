@@ -103,6 +103,45 @@ public class JdbcPartyRepository implements PartyRepository {
         return total == null ? 0L : total;
     }
 
+    @Override
+    public List<PartySummaryResponse> findDuplicateCandidates(
+            UUID branchId, String displayName, PartyType partyType, String nationalIdHash) {
+        boolean hasHash = nationalIdHash != null && !nationalIdHash.isBlank();
+        String sql = hasHash
+                ? """
+                SELECT DISTINCT p.party_id, p.party_type, p.status, p.display_name, p.managing_branch_id, p.created_at
+                FROM party_schema.party p
+                LEFT JOIN party_schema.individual_profile ip ON ip.party_id = p.party_id
+                WHERE p.managing_branch_id = ?
+                  AND p.party_type = ?
+                  AND (LOWER(btrim(p.display_name)) = LOWER(btrim(?)) OR ip.national_id_hash = ?)
+                ORDER BY p.created_at DESC
+                LIMIT 10
+                """
+                : """
+                SELECT party_id, party_type, status, display_name, managing_branch_id, created_at
+                FROM party_schema.party
+                WHERE managing_branch_id = ?
+                  AND party_type = ?
+                  AND LOWER(btrim(display_name)) = LOWER(btrim(?))
+                ORDER BY created_at DESC
+                LIMIT 10
+                """;
+        Object[] args = hasHash
+                ? new Object[]{branchId, partyType.name(), displayName, nationalIdHash.trim()}
+                : new Object[]{branchId, partyType.name(), displayName};
+        return jdbcTemplate.query(
+                sql,
+                (rs, rowNum) -> new PartySummaryResponse(
+                        rs.getObject("party_id", UUID.class),
+                        PartyType.valueOf(rs.getString("party_type")),
+                        PartyStatus.valueOf(rs.getString("status")),
+                        rs.getString("display_name"),
+                        rs.getObject("managing_branch_id", UUID.class),
+                        rs.getTimestamp("created_at").toInstant()),
+                args);
+    }
+
     private static String buildBranchFilter(
             UUID branchId, String query, PartyType partyType, PartyStatus status,
             List<Object> params) {

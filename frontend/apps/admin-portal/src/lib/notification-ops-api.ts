@@ -21,7 +21,7 @@ export function jsonNoStore(body: unknown, status = 200) {
 export async function proxyNotificationOps(
   path: string,
   accessToken: string,
-  options: { method?: "GET" | "POST" } = {},
+  options: { method?: "GET" | "POST"; body?: unknown } = {},
 ) {
   const configured = process.env.NOTIFICATION_API_BASE_URL;
   if (!configured) return jsonNoStore({ error: "configuration_missing" }, 503);
@@ -46,7 +46,9 @@ export async function proxyNotificationOps(
         Accept: "application/json, application/problem+json",
         Authorization: `Bearer ${accessToken}`,
         "X-Correlation-Id": crypto.randomUUID(),
+        ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
       },
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(8_000),

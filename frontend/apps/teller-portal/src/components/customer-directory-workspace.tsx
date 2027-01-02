@@ -72,6 +72,8 @@ export function CustomerDirectoryWorkspace() {
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [createNotice, setCreateNotice] = useState<string | null>(null);
+  const [dupChecking, setDupChecking] = useState(false);
+  const [dupCandidates, setDupCandidates] = useState<{ partyId: string; displayName: string; status: string }[] | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -222,6 +224,36 @@ export function CustomerDirectoryWorkspace() {
     }
   }
 
+  async function handleCheckDuplicates() {
+    if (!createDisplayName.trim()) {
+      setCreateError("Nhập tên hiển thị trước khi kiểm tra trùng lặp.");
+      return;
+    }
+    setCreateError(null);
+    setDupChecking(true);
+    try {
+      const qs = new URLSearchParams({
+        displayName: createDisplayName.trim(),
+        partyType: createType,
+        ...(createHash.trim() ? { nationalIdHash: createHash.trim() } : {}),
+      });
+      const response = await fetch(`/api/customers/duplicates?${qs.toString()}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        setCreateError("Không thể kiểm tra trùng lặp lúc này.");
+        return;
+      }
+      const data = (await response.json()) as {
+        items?: { partyId: string; displayName: string; status: string }[];
+      };
+      setDupCandidates(Array.isArray(data.items) ? data.items : []);
+    } finally {
+      setDupChecking(false);
+    }
+  }
+
   async function handleCreateParty(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setCreateError(null);
@@ -349,7 +381,31 @@ export function CustomerDirectoryWorkspace() {
               ) : null}
             </div>
             {createError ? <p className="field-error" role="alert">{createError}</p> : null}
-            <div className="form-actions">
+            {dupCandidates !== null ? (
+              dupCandidates.length === 0 ? (
+                <p className="muted-note" role="status">Không phát hiện hồ sơ nghi ngờ trùng lặp trong chi nhánh.</p>
+              ) : (
+                <div className="state-box" role="alert" style={{ marginBottom: 12 }}>
+                  <strong>Cảnh báo: Phát hiện {dupCandidates.length} hồ sơ nghi ngờ trùng lặp (cần rà soát thủ công)</strong>
+                  <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                    {dupCandidates.map((c) => (
+                      <li key={c.partyId}>
+                        <strong>{c.displayName}</strong> · {c.status} · <code>{c.partyId}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            ) : null}
+            <div className="form-actions" style={{ gap: 8 }}>
+              <button
+                className="bank-button secondary"
+                disabled={dupChecking || createBusy}
+                onClick={() => void handleCheckDuplicates()}
+                type="button"
+              >
+                {dupChecking ? "Đang kiểm tra…" : "Kiểm tra trùng lặp"}
+              </button>
               <button className="bank-button" disabled={createBusy} type="submit">
                 {createBusy ? "Đang tạo…" : "Tạo Party"}
               </button>

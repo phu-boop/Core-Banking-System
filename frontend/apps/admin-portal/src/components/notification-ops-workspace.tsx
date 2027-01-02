@@ -38,6 +38,9 @@ export function NotificationOpsWorkspace() {
   const [lookupId, setLookupId] = useState("");
   const [notification, setNotification] = useState<NotificationDetail | null>(null);
   const [attempts, setAttempts] = useState<NotificationAttempt[]>([]);
+  const [recipientRef, setRecipientRef] = useState("");
+  const [templateCode, setTemplateCode] = useState("OPS_TEST_EMAIL");
+  const [channel, setChannel] = useState("EMAIL");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -81,6 +84,42 @@ export function NotificationOpsWorkspace() {
     setBusy(true);
     try {
       await loadNotification(trimmed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!recipientRef.trim() || !templateCode.trim() || busy) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const response = await fetch("/api/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({
+          recipientRef: recipientRef.trim(),
+          templateCode: templateCode.trim(),
+          channel,
+        }),
+      });
+      if (!response.ok) {
+        setError(
+          response.status === 403
+            ? "Tạo thông báo yêu cầu SCOPE_notifications.write (403)."
+            : "Không thể tạo thông báo thủ công.",
+        );
+        return;
+      }
+      const created = (await response.json()) as NotificationDetail;
+      setNotice(`Đã tạo notification ${created.notificationId}.`);
+      setLookupId(created.notificationId);
+      setRecipientRef("");
+      await loadNotification(created.notificationId);
     } finally {
       setBusy(false);
     }
@@ -135,6 +174,47 @@ export function NotificationOpsWorkspace() {
             />
             <button className="bank-button" disabled={busy} type="submit">
               {busy ? "Đang tải…" : "Tra cứu"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="bank-panel" aria-labelledby="notif-create-title">
+        <div className="panel-heading">
+          <h2 id="notif-create-title">Tạo / gửi thử thông báo thủ công</h2>
+          <StatusBadge tone="neutral">POST /internal/notifications</StatusBadge>
+        </div>
+        <form className="bank-form" onSubmit={(event) => void handleCreate(event)}>
+          <div className="form-grid">
+            <label>
+              Recipient Ref (userId / email)
+              <input
+                value={recipientRef}
+                onChange={(event) => setRecipientRef(event.target.value)}
+                placeholder="vd: user@example.com hoặc UUID"
+                required
+              />
+            </label>
+            <label>
+              Template Code
+              <input
+                value={templateCode}
+                onChange={(event) => setTemplateCode(event.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Kênh gửi
+              <select value={channel} onChange={(event) => setChannel(event.target.value)}>
+                <option value="EMAIL">EMAIL</option>
+                <option value="IN_APP">IN_APP</option>
+                <option value="SMS">SMS</option>
+              </select>
+            </label>
+          </div>
+          <div className="form-actions">
+            <button className="bank-button" disabled={busy} type="submit">
+              Tạo thông báo
             </button>
           </div>
         </form>

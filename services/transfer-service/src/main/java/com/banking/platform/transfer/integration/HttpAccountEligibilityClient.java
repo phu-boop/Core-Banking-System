@@ -34,4 +34,17 @@ public class HttpAccountEligibilityClient implements AccountEligibilityClient {
                 AccountEligibilityResponse.class);
         return response.getBody();
     }
+
+    @Override
+    public RecipientSummaryResponse getRecipientSummary(UUID accountId, String accessToken) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(accessToken);
+        ResponseEntity<RecipientSummaryResponse> response = restTemplate.exchange(
+                accountBaseUrl + "/internal/v1/accounts/" + accountId + "/recipient-summary",
+                HttpMethod.GET,
+                new HttpEntity<>(headers),
+                RecipientSummaryResponse.class);
+        return response.getBody();
+    }
 }

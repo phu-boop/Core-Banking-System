@@ -39,6 +39,14 @@ export function LedgerOpsWorkspace() {
   const [lookupValue, setLookupValue] = useState("");
   const [journal, setJournal] = useState<JournalRecord | null>(null);
   const [reasonCode, setReasonCode] = useState("");
+  const [balanceAccountId, setBalanceAccountId] = useState("");
+  const [balanceResult, setBalanceResult] = useState<{
+    accountId: string;
+    balance?: string | number;
+    postedBalance?: string | number;
+    currency?: string;
+    asOf?: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -121,10 +129,76 @@ export function LedgerOpsWorkspace() {
     }
   }
 
+  async function handleBalanceLookup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    const trimmed = balanceAccountId.trim();
+    if (!isUuid(trimmed)) {
+      setError("Account ID phải là UUID hợp lệ.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/ledger/accounts/${trimmed}/balance`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        setBalanceResult(null);
+        setError(
+          response.status === 403
+            ? "Cần quyền ledger-service:ledger-balance-reader để xem số dư Ledger (403)."
+            : response.status === 404
+              ? "Không tìm thấy số dư Ledger cho tài khoản này (404)."
+              : "Không thể tra cứu số dư Ledger.",
+        );
+        return;
+      }
+      setBalanceResult((await response.json()) as {
+        accountId: string;
+        balance?: string | number;
+        postedBalance?: string | number;
+        currency?: string;
+        asOf?: string;
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const lines = journal?.lines ?? journal?.entries ?? [];
 
   return (
     <div className="provisioning-stack">
+      <section className="bank-panel" aria-labelledby="ledger-balance-title">
+        <div className="panel-heading">
+          <h2 id="ledger-balance-title">Đối chiếu số dư Ledger theo Account ID</h2>
+          <StatusBadge tone="neutral">ledger-balance-reader</StatusBadge>
+        </div>
+        <form className="bank-form" onSubmit={(event) => void handleBalanceLookup(event)} noValidate>
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+            <input
+              style={{ flex: "1 1 320px" }}
+              placeholder="Nhập UUID accountId"
+              value={balanceAccountId}
+              onChange={(event) => setBalanceAccountId(event.target.value)}
+              required
+            />
+            <button className="bank-button secondary" disabled={busy} type="submit">
+              Kiểm tra số dư
+            </button>
+          </div>
+        </form>
+        {balanceResult ? (
+          <div className="form-grid" style={{ padding: "0 22px 20px" }}>
+            <div><p className="muted-note">Account ID</p><code>{balanceResult.accountId}</code></div>
+            <div><p className="muted-note">Số dư đã ghi sổ</p><strong>{String(balanceResult.postedBalance ?? balanceResult.balance ?? "0")} {balanceResult.currency ?? "VND"}</strong></div>
+            <div><p className="muted-note">Thời điểm</p><span>{formatDate(balanceResult.asOf)}</span></div>
+          </div>
+        ) : null}
+      </section>
+
       <section className="bank-panel" aria-labelledby="ledger-lookup-title">
         <div className="panel-heading">
           <h2 id="ledger-lookup-title">Tra cứu bút toán Ledger</h2>
