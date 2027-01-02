@@ -23,7 +23,7 @@ This directory is the provider-neutral deployment catalog for Phase 8. The local
 | admin-portal | 3001 | Available | `local/admin-portal.yaml` |
 | teller-portal | 3002 | Available | `local/teller-portal.yaml` |
 
-`service-template` is a template (`8080` default) and is not a production workload. All runtime services use unique ports across Local Development, Docker, and Kubernetes; see [PORT-REGISTRY.md](../../docs/architecture/PORT-REGISTRY.md).
+`service-template` is a template (`8080` default) and is not a production workload. All runtime services use unique ports across Local Development, Docker, and Kubernetes; see [Port Registry](../../docs/operations/ports-and-services.md).
 
 ## Runtime prerequisites
 

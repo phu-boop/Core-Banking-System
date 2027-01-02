@@ -1,8 +1,8 @@
 # Frontend Gap Review and Incremental Plan
 
-**Reviewed:** 2027-01-02  
+**Reviewed:** 2027-01-02
 **Status:** PARTIALLY IMPLEMENTED — the listed code/documentation tasks are recorded complete; live E2E remains pending runtime prerequisites. This dated plan is not a live verification result.
-**Scope:** `teller-portal`, `admin-portal`, `internet-banking`, and their related feature specs  
+**Scope:** `teller-portal`, `admin-portal`, `internet-banking`, and their related feature specs
 **Constraint:** No CI/CD changes.
 
 ## Findings
@@ -49,4 +49,3 @@
 - [x] Implement Account Opening maker-only cancellation: backend endpoint, migration V5, Teller BFF and inline UI action; `AccountOpeningEndpointIntegrationTests` passes 10/10.
 - [x] Reconcile the account-opening feature spec with current API/UI/cancellation behavior; distinguish historical baseline from remaining production decisions.
 - [ ] Complete live E2E after runtime prerequisites are met.
-

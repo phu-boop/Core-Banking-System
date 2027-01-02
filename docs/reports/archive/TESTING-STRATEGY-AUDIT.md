@@ -1,9 +1,9 @@
 # Backend Testing Strategy — Audit, TO-BE Design & T0–T5.1 Implementation Record
 
-**Status:** Sections 1–8 are the original read-only AS-IS audit and TO-BE design (dated 2026-12-29); Section 9 records the approved, **uncommitted** implementation of T0–T3, the T4 offline slice, and T5.1 in this working tree. Section 12 records post-audit corrections to stale findings and the T4/T5.1 implementation records. **Reading rule:** quantitative AS-IS numbers and proposed pipeline sketches in §1–§8 are historical snapshots; current status is always §9 + §12.1 + §12.5 + §12.6 + §12.7. §12.8 (T5.2 plan) and §12.9 (verifier coupling review) are read-only analysis awaiting approval. No deploy/apply, software install, migration execution, secret change, commit, or push was performed.  
-**Date:** 2026-12-29 (original audit); 2026-12-30 (T4 offline slice & T5.1 status sync)  
-**Scope:** 14 Spring Boot services under `services/`, shared `platform-error-contract`, CLI under `tools/identity-provisioner-cli`, and the backend execution path in `.github/workflows/ci.yml`. Frontend tests are referenced only where they bound backend verification claims (currently the 4 Internet Banking BFF contracts).  
-**Evidence rule:** Every AS-IS statement cites concrete files/classes/methods/workflows. Every TO-BE proposal states rationale, cost, and trade-off.  
+**Status:** Sections 1–8 are the original read-only AS-IS audit and TO-BE design (dated 2026-12-29); Section 9 records the approved, **uncommitted** implementation of T0–T3, the T4 offline slice, and T5.1 in this working tree. Section 12 records post-audit corrections to stale findings and the T4/T5.1 implementation records. **Reading rule:** quantitative AS-IS numbers and proposed pipeline sketches in §1–§8 are historical snapshots; current status is always §9 + §12.1 + §12.5 + §12.6 + §12.7. §12.8 (T5.2 plan) and §12.9 (verifier coupling review) are read-only analysis awaiting approval. No deploy/apply, software install, migration execution, secret change, commit, or push was performed.
+**Date:** 2026-12-29 (original audit); 2026-12-30 (T4 offline slice & T5.1 status sync)
+**Scope:** 14 Spring Boot services under `services/`, shared `platform-error-contract`, CLI under `tools/identity-provisioner-cli`, and the backend execution path in `.github/workflows/ci.yml`. Frontend tests are referenced only where they bound backend verification claims (currently the 4 Internet Banking BFF contracts).
+**Evidence rule:** Every AS-IS statement cites concrete files/classes/methods/workflows. Every TO-BE proposal states rationale, cost, and trade-off.
 **Relationship to prior phases:** Consistent with the approved architecture (`GitHub Actions + Docker + GHCR + Local Minikube + Cloudflare Tunnel`, Minikube retained, prebuilt JAR images, runtime `flyway.enabled=false` with pre-deploy migration Job, CI/Publish/CD separation). This document does **not** implement any prior-phase open decisions (D5–D10).
 
 ---
@@ -381,7 +381,7 @@ env:
 
 ## 9. Implementation Roadmap by Phase
 
-Aligned with the existing 7-phase CI/CD roadmap (`docs/devops/ci-cd/local-kubernetes/implementation-roadmap.md`) but scoped strictly to testing.
+Aligned with the existing 7-phase CI/CD roadmap (`docs/operations/ci-cd/implementation-roadmap.md`) but scoped strictly to testing.
 
 | Phase | Scope (TO-BE) | Exit criteria | Est. effort | Depends on |
 |---|---|---|---|---|
@@ -444,7 +444,7 @@ Aligned with the existing 7-phase CI/CD roadmap (`docs/devops/ci-cd/local-kubern
 - `docs/reports/archive/SECURITY-HARDENING-REPORT.md` — test counts and not-run lists.
 - `docs/reports/archive/SOURCE_CODE_ANALYSIS-2026-12-23.md` — Kafka/security/migration architecture notes.
 - `docs/operations/runbooks/DR_DEPENDENCY_SMOKE_TEST_PLAN.md` — resilience scenario status.
-- `docs/devops/ci-cd/local-kubernetes/implementation-roadmap.md` — approved CI/CD phase & decision context.
+- `docs/operations/ci-cd/implementation-roadmap.md` — approved CI/CD phase & decision context.
 
 ### Official external documentation
 - [Spring Boot 3.5 — Testing](https://docs.spring.io/spring-boot/3.5/reference/testing/index.html)

@@ -1,7 +1,7 @@
 # Feature Specification: Teller Cash Operations (Deposit, Withdrawal, Receipts & History)
 
 **Feature Branch:** `phase-teller-cash` (historical)
-**Created:** 2027-01-01  
+**Created:** 2027-01-01
 **Status:** IMPLEMENTED — source and focused test evidence are recorded in the 2027-01-02 plan. **Live deployment/E2E:** UNVERIFIED; the plan records missing Cash credentials and stopped services.
 **Owner Boundary:** Teller Channel (`teller-portal`), Checker (`admin-portal`), Core Ledger (`ledger-service` — nội bộ)
 

@@ -46,7 +46,7 @@ cat > "${out_dir}/manifest.json" <<EOF
   "created_at_utc": "${stamp}",
   "databases": ["core_banking", "keycloak"],
   "format": "pg_dump --format=custom --no-owner --no-privileges",
-  "restore": "MANUAL ONLY - xem docs/devops/ci-cd/local-kubernetes/operations-runbook.md"
+  "restore": "MANUAL ONLY - xem docs/operations/runbooks/local-kubernetes.md"
 }
 EOF
 echo "Backup complete: ${out_dir}"

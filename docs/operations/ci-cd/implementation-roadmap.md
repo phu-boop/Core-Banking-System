@@ -178,7 +178,7 @@
 8. Có cần Sonar/CodeQL/Argo CD ở giai đoạn 1-2 không?
 
 ## 7) Definition of Done cho phase tài liệu (phase hiện tại)
-- [x] Có bộ tài liệu CI/CD trong `docs/devops/ci-cd/`.
+- [x] Có bộ tài liệu CI/CD trong `docs/operations/ci-cd/`.
 - [x] Có audit AS-IS dựa trên evidence repo.
 - [x] Có đề xuất TO-BE + GAP + UNKNOWN/NEED VERIFICATION.
 - [x] Có roadmap triển khai theo phase.
